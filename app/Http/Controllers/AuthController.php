@@ -1,0 +1,63 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\View\View;
+
+class AuthController extends Controller
+{
+    public function showLogin(): View
+    {
+        return view('auth.login');
+    }
+
+    public function login(Request $request): RedirectResponse
+    {
+        $credentials = $request->validate([
+            'username' => 'required|string|max:120',
+            'password' => 'required|string',
+        ], [
+            'username.required' => 'Username wajib diisi.',
+            'password.required' => 'Password wajib diisi.',
+        ]);
+
+        $login = trim($credentials['username']);
+        $password = $credentials['password'];
+        $remember = $request->boolean('remember');
+
+        $attempted = Auth::attempt(['username' => $login, 'password' => $password], $remember);
+
+        if (! $attempted && filter_var($login, FILTER_VALIDATE_EMAIL)) {
+            $attempted = Auth::attempt(['email' => $login, 'password' => $password], $remember);
+        }
+
+        if (! $attempted) {
+            $attempted = Auth::attempt(['name' => $login, 'password' => $password], $remember);
+        }
+
+        if ($attempted) {
+            $request->session()->regenerate();
+
+            return redirect()->intended(route('dashboard'));
+        }
+
+        return back()
+            ->withErrors(['username' => 'Username atau password tidak sesuai.'])
+            ->onlyInput('username');
+    }
+
+    public function logout(Request $request): RedirectResponse
+    {
+        Auth::logout();
+
+        $request->session()->invalidate();
+        $request->session()->regenerateToken();
+
+        return redirect()
+            ->route('login')
+            ->with('success', 'Anda telah keluar dari sistem.');
+    }
+}

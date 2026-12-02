@@ -1,0 +1,574 @@
+@import 'tailwindcss';
+
+@source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
+@source '../../storage/framework/views/*.php';
+@source '../views/**/*.blade.php';
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+    --font-sans: 'Plus Jakarta Sans', 'Segoe UI', ui-sans-serif, system-ui, sans-serif;
+    --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+:root {
+    --sakinah-espresso: #3B2322;
+    --sakinah-deep: #241414;
+    --sakinah-cyan: #0E94D4;
+    --sakinah-magenta: #B80C6E;
+    --sakinah-yellow: #E8D400;
+    --sakinah-paper: #FFFFFF;
+    --sakinah-rule: #E5E7EB;
+}
+
+html.dark {
+    color-scheme: dark;
+    --sakinah-paper: #141010;
+    --sakinah-rule: #352725;
+}
+
+body {
+    background-color: var(--sakinah-paper);
+    color: #1E293B;
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+}
+
+html.dark body {
+    background-color: #141010;
+    color: #F5EFE8;
+}
+
+.tabular-nums {
+    font-variant-numeric: tabular-nums;
+}
+
+/* Registration CMYK bar khas Percetakan Sakinah */
+.cmyk-bar {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    height: 3px;
+    width: 100%;
+}
+.cmyk-bar > span:nth-child(1) { background: #0E94D4; }
+.cmyk-bar > span:nth-child(2) { background: #B80C6E; }
+.cmyk-bar > span:nth-child(3) { background: #E8D400; }
+.cmyk-bar > span:nth-child(4) { background: #3B2322; }
+
+@layer components {
+    /* Form & Button components */
+    .sakinah-card {
+        background: #ffffff;
+        border: 1px solid var(--sakinah-rule);
+        border-radius: 14px;
+        box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05);
+    }
+    html.dark .sakinah-card {
+        background: #1E1615;
+        border-color: #352725;
+        box-shadow: 0 2px 10px rgba(0, 0, 0, 0.35);
+    }
+
+    .sakinah-input {
+        width: 100%;
+        border: 1px solid #CBD5E1;
+        background: #FFFFFF;
+        border-radius: 9px;
+        padding: 0.5rem 0.75rem;
+        font-size: 0.84rem;
+        color: #0F172A;
+        transition: border-color 0.15s, box-shadow 0.15s;
+    }
+    .sakinah-input:focus {
+        outline: none;
+        border-color: #0E94D4;
+        box-shadow: 0 0 0 3px rgba(14, 148, 212, 0.16);
+    }
+    html.dark .sakinah-input {
+        background: #281E1D;
+        border-color: #463532;
+        color: #F5EFE8;
+    }
+    html.dark .sakinah-input::placeholder {
+        color: #8D7B75;
+    }
+
+    .sakinah-label {
+        display: block;
+        font-size: 0.72rem;
+        font-weight: 700;
+        letter-spacing: 0.02em;
+        color: #475569;
+        margin-bottom: 0.28rem;
+    }
+    html.dark .sakinah-label {
+        color: #C7B8B1;
+    }
+
+    .btn-sakinah {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 0.45rem;
+        background: linear-gradient(135deg, #0E82C4 0%, #523285 50%, #B80C6E 100%);
+        color: #FFFFFF;
+        font-weight: 700;
+        font-size: 0.84rem;
+        padding: 0.55rem 1rem;
+        border-radius: 10px;
+        box-shadow: 0 4px 12px rgba(14, 130, 196, 0.2);
+        transition: opacity 0.15s, transform 0.1s;
+        cursor: pointer;
+    }
+    .btn-sakinah:hover { opacity: 0.94; }
+    html.dark .btn-sakinah {
+        background: linear-gradient(135deg, #4C2E2B 0%, #2B1918 100%);
+        border: 1px solid #63403C;
+        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+    }
+
+    .btn-espresso {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 0.4rem;
+        background: #3B2322;
+        color: #FFFFFF;
+        font-weight: 600;
+        font-size: 0.8125rem;
+        padding: 0.5rem 0.95rem;
+        border-radius: 9px;
+        transition: background-color 0.15s, transform 0.1s;
+        cursor: pointer;
+    }
+    .btn-espresso:hover { background: #2A1817; }
+    html.dark .btn-espresso {
+        background: #4C2E2B;
+    }
+    html.dark .btn-espresso:hover {
+        background: #5E3A36;
+    }
+
+    .btn-magenta {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 0.4rem;
+        background: #B80C6E;
+        color: #FFFFFF;
+        font-weight: 600;
+        font-size: 0.8125rem;
+        padding: 0.5rem 0.95rem;
+        border-radius: 9px;
+        transition: background-color 0.15s;
+        cursor: pointer;
+    }
+    .btn-magenta:hover { background: #9B0A5C; }
+
+    .btn-cyan {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 0.4rem;
+        background: #0E94D4;
+        color: #FFFFFF;
+        font-weight: 600;
+        font-size: 0.8125rem;
+        padding: 0.5rem 0.95rem;
+        border-radius: 9px;
+        transition: background-color 0.15s;
+        cursor: pointer;
+    }
+    .btn-cyan:hover { background: #0B7EB5; }
+
+    .btn-paper {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 0.4rem;
+        background: #FFFFFF;
+        border: 1px solid #CBD5E1;
+        color: #1E293B;
+        font-weight: 600;
+        font-size: 0.8125rem;
+        padding: 0.48rem 0.9rem;
+        border-radius: 9px;
+        transition: background-color 0.15s, border-color 0.15s;
+        cursor: pointer;
+    }
+    .btn-paper:hover { background: #F8FAFC; border-color: #94A3B8; }
+    html.dark .btn-paper {
+        background: #281E1D;
+        border-color: #463532;
+        color: #F5EFE8;
+    }
+    html.dark .btn-paper:hover {
+        background: #332625;
+        border-color: #5C4743;
+    }
+}
+
+/* Nota Paper Sheet (Selalu kertas putih & tinta hitam) */
+.nota-page {
+    position: relative;
+    background: #ffffff !important;
+    color: #000000 !important;
+    overflow: hidden;
+    box-shadow: 0 4px 20px rgba(36, 20, 20, 0.08);
+    border: 1px solid #DFD7CB;
+}
+
+@media print {
+    @page { margin: 0; }
+    body {
+        background: #ffffff !important;
+        margin: 0 !important;
+        padding: 0 !important;
+    }
+    .no-print,
+    aside,
+    header,
+    footer,
+    nav,
+    #mobileBottomNav,
+    #sakinahDialogOverlay,
+    #sidebarTooltip,
+    #topLoadingBar,
+    #themePaperCrease {
+        display: none !important;
+    }
+    .print-main {
+        margin: 0 !important;
+        padding: 0 !important;
+        max-width: none !important;
+    }
+    .nota-wrap {
+        background: transparent !important;
+        padding: 0 !important;
+        border: none !important;
+        overflow: visible !important;
+    }
+    .nota-portrait-preview {
+        box-shadow: none !important;
+        border: none !important;
+        border-radius: 0 !important;
+        margin: 0 !important;
+        padding: 18pt 0 0 0 !important;
+        min-height: auto !important;
+        page-break-after: always;
+    }
+    .nota-page {
+        box-shadow: none !important;
+        border: none !important;
+        page-break-after: always;
+        break-after: page;
+    }
+    .nota-page:last-child,
+    .nota-portrait-preview:last-child {
+        page-break-after: auto;
+        break-after: auto;
+    }
+}
+
+/* Desktop Collapsible Sidebar (Icon-only Rail) */
+@media (min-width: 1024px) {
+    html.sidebar-collapsed #appSidebar {
+        width: 4.85rem;
+    }
+    html.sidebar-collapsed #appSidebar .sidebar-brand-wrap {
+        justify-content: space-between;
+        padding-left: 0.7rem;
+        padding-right: 0.65rem;
+        gap: 0.35rem;
+    }
+    html.sidebar-collapsed #appSidebar .sidebar-logo-box {
+        width: 2rem;
+        height: 2rem;
+        padding: 0.25rem;
+        border-radius: 0.55rem;
+    }
+    html.sidebar-collapsed #appSidebar .sidebar-brand-text,
+    html.sidebar-collapsed #appSidebar .sidebar-group-label,
+    html.sidebar-collapsed #appSidebar .sidebar-link-label,
+    html.sidebar-collapsed #appSidebar .sidebar-footer-text {
+        display: none;
+    }
+    html.sidebar-collapsed #appSidebar .sidebar-group-divider {
+        display: block;
+    }
+    html.sidebar-collapsed #appSidebar .sidebar-nav {
+        padding-left: 0.625rem;
+        padding-right: 0.625rem;
+    }
+    html.sidebar-collapsed #appSidebar .sidebar-link {
+        justify-content: center;
+        padding-left: 0;
+        padding-right: 0;
+        border-left-width: 0;
+        border-radius: 0.75rem;
+    }
+    html.sidebar-collapsed #appSidebar .sidebar-link.is-active {
+        background-color: rgba(255, 255, 255, 0.22);
+        box-shadow: inset 3px 0 0 #ffffff;
+    }
+    html.dark.sidebar-collapsed #appSidebar .sidebar-link.is-active {
+        background-color: #3B2322;
+        box-shadow: inset 3px 0 0 #0E94D4;
+    }
+    html.sidebar-collapsed #appSidebar .sidebar-footer-wrap {
+        padding: 0.75rem 0.625rem;
+    }
+    html.sidebar-collapsed #appSidebar .sidebar-footer-compact {
+        display: flex;
+    }
+}
+
+/* Subtle dark scrollbar if viewport height is ultra-short */
+.sidebar-scroll {
+    scrollbar-width: thin;
+    scrollbar-color: rgba(255, 255, 255, 0.16) transparent;
+}
+.sidebar-scroll::-webkit-scrollbar {
+    width: 4px;
+}
+.sidebar-scroll::-webkit-scrollbar-track {
+    background: transparent;
+}
+.sidebar-scroll::-webkit-scrollbar-thumb {
+    background: rgba(255, 255, 255, 0.18);
+    border-radius: 9999px;
+}
+
+/* ========================================================================
+ * DARK MODE: Sidebar Coklat Espresso + Seluruh Workspace & Komponen
+ * ======================================================================== */
+html.dark #appSidebar {
+    background: linear-gradient(180deg, #241414 0%, #1B0F0F 100%) !important;
+    border-right: 1px solid #352523;
+}
+html.dark #appSidebar .sidebar-link.is-active {
+    background-color: #3B2322 !important;
+    border-left-color: #0E94D4 !important;
+    color: #FFFFFF !important;
+}
+html.dark #appSidebar .sidebar-link:not(.is-active) {
+    color: #D6CAC3 !important;
+}
+html.dark #appSidebar .sidebar-link:not(.is-active):hover {
+    background-color: rgba(255, 255, 255, 0.07) !important;
+    color: #FFFFFF !important;
+}
+html.dark #appSidebar .sidebar-group-label {
+    color: #9E8B84 !important;
+}
+html.dark #appSidebar .sidebar-brand-wrap,
+html.dark #appSidebar .sidebar-footer-wrap,
+html.dark #appSidebar .sidebar-group-divider {
+    border-color: rgba(255, 255, 255, 0.1) !important;
+}
+
+html.dark #mobileBottomNav {
+    background-color: rgba(27, 20, 20, 0.95) !important;
+    border-color: #352725 !important;
+}
+
+html.dark #sakinahDialogCard {
+    background-color: #1E1615 !important;
+    border-color: #3A2B29 !important;
+}
+
+/* Global Dark Theme Surface / Text / Border Mapping (Kecuali .nota-page & logo) */
+html.dark .bg-white:not(.nota-page):not(.keep-light-logo):not(.nota-portrait-preview) {
+    background-color: #1E1615 !important;
+}
+html.dark .bg-white\/95:not(.nota-page) {
+    background-color: rgba(27, 20, 20, 0.95) !important;
+}
+html.dark .bg-\[\#FAF7F2\],
+html.dark .bg-\[\#FAF7F2\]\/60,
+html.dark .bg-\[\#FAF7F2\]\/80,
+html.dark .bg-\[\#FDFBF8\],
+html.dark .bg-\[\#FFFDF9\],
+html.dark .bg-slate-50,
+html.dark .bg-slate-100 {
+    background-color: #261C1B !important;
+}
+html.dark .bg-\[\#F3EFE8\] {
+    background-color: #2D2220 !important;
+}
+html.dark .bg-\[\#EAE4DA\] {
+    background-color: #120E0E !important;
+}
+html.dark .hover\:bg-\[\#FAF7F2\]:hover,
+html.dark .hover\:bg-\[\#FAF7F2\]\/80:hover,
+html.dark .hover\:bg-slate-100:hover {
+    background-color: #2D2220 !important;
+}
+
+html.dark .text-\[\#241414\]:not(.nota-page *),
+html.dark .text-\[\#1F1615\]:not(.nota-page *),
+html.dark .text-slate-900,
+html.dark .text-slate-700 {
+    color: #F5EFE8 !important;
+}
+html.dark .text-\[\#3B2322\]:not(.nota-page *),
+html.dark .text-\[\#4B3B38\]:not(.nota-page *) {
+    color: #E7DCD3 !important;
+}
+html.dark .text-\[\#5C4B48\]:not(.nota-page *),
+html.dark .text-\[\#6E5C59\]:not(.nota-page *),
+html.dark .text-slate-600,
+html.dark .text-slate-500 {
+    color: #B7A69F !important;
+}
+html.dark .text-\[\#94827C\],
+html.dark .text-slate-400 {
+    color: #9A8882 !important;
+}
+html.dark .text-\[\#B80C6E\] {
+    color: #F472B6 !important;
+}
+html.dark .text-\[\#0E82C4\] {
+    color: #38BDF8 !important;
+}
+
+html.dark .border-\[\#E6DFD5\],
+html.dark .border-\[\#EFE9E0\],
+html.dark .border-\[\#F1ECE4\],
+html.dark .border-slate-200 {
+    border-color: #352725 !important;
+}
+html.dark .border-\[\#DDD5CA\],
+html.dark .border-\[\#D9D0C4\],
+html.dark .border-slate-300 {
+    border-color: #463532 !important;
+}
+html.dark .divide-\[\#EFE9E0\] > :not(:last-child) {
+    border-color: #352725 !important;
+}
+
+/* Status, Alert, & Pipeline Badges in Dark Mode */
+html.dark .bg-sky-50,
+html.dark .bg-sky-50\/40,
+html.dark .bg-sky-50\/50,
+html.dark .bg-sky-50\/70 {
+    background-color: rgba(14, 148, 212, 0.16) !important;
+}
+html.dark .border-sky-200,
+html.dark .border-sky-300 {
+    border-color: rgba(56, 189, 248, 0.35) !important;
+}
+html.dark .text-sky-800,
+html.dark .text-sky-900 {
+    color: #7DD3FC !important;
+}
+
+html.dark .bg-indigo-50,
+html.dark .bg-indigo-50\/50 {
+    background-color: rgba(99, 102, 241, 0.16) !important;
+}
+html.dark .border-indigo-200,
+html.dark .border-indigo-300 {
+    border-color: rgba(129, 140, 248, 0.35) !important;
+}
+html.dark .text-indigo-800,
+html.dark .text-indigo-900 {
+    color: #A5B4FC !important;
+}
+
+html.dark .bg-pink-50,
+html.dark .bg-pink-50\/50 {
+    background-color: rgba(184, 12, 110, 0.18) !important;
+}
+html.dark .border-pink-200,
+html.dark .border-pink-300 {
+    border-color: rgba(244, 114, 182, 0.35) !important;
+}
+html.dark .text-pink-900 {
+    color: #F9A8D4 !important;
+}
+
+html.dark .bg-amber-50,
+html.dark .bg-amber-50\/50,
+html.dark .bg-amber-100 {
+    background-color: rgba(245, 158, 11, 0.16) !important;
+}
+html.dark .border-amber-200,
+html.dark .border-amber-300 {
+    border-color: rgba(251, 191, 36, 0.35) !important;
+}
+html.dark .text-amber-700,
+html.dark .text-amber-800,
+html.dark .text-amber-900 {
+    color: #FCD34D !important;
+}
+
+html.dark .bg-emerald-50,
+html.dark .bg-emerald-50\/50,
+html.dark .bg-emerald-100 {
+    background-color: rgba(16, 185, 129, 0.16) !important;
+}
+html.dark .border-emerald-200,
+html.dark .border-emerald-300 {
+    border-color: rgba(52, 211, 153, 0.35) !important;
+}
+html.dark .text-emerald-700,
+html.dark .text-emerald-800,
+html.dark .text-emerald-900,
+html.dark .text-emerald-950 {
+    color: #6EE7B7 !important;
+}
+
+html.dark .bg-rose-50,
+html.dark .bg-rose-50\/40,
+html.dark .bg-rose-100 {
+    background-color: rgba(244, 63, 94, 0.16) !important;
+}
+html.dark .border-rose-200,
+html.dark .border-rose-300 {
+    border-color: rgba(251, 113, 133, 0.35) !important;
+}
+html.dark .text-rose-600,
+html.dark .text-rose-700,
+html.dark .text-rose-800,
+html.dark .text-rose-900,
+html.dark .text-rose-950 {
+    color: #FDA4AF !important;
+}
+
+html.dark select option {
+    background-color: #281E1D;
+    color: #F5EFE8;
+}
+
+/* ========================================================================
+ * Animasi Perpindahan Mode seperti Lembaran Kertas (Bawah Kanan -> Atas Kiri)
+ * ======================================================================== */
+@keyframes sakinahPaperSweep {
+    0% {
+        clip-path: polygon(205% 0%, 400% 100%, 100% 400%, 0% 205%);
+    }
+    100% {
+        clip-path: polygon(95% -110%, 290% -10%, -10% 290%, -110% 95%);
+    }
+}
+
+::view-transition-old(root),
+::view-transition-new(root) {
+    animation: none;
+    mix-blend-mode: normal;
+}
+
+html.theme-transitioning,
+html.theme-transitioning * {
+    transition: none !important;
+}
+
+html.theme-transitioning::view-transition-old(root) {
+    z-index: 1;
+}
+
+html.theme-transitioning::view-transition-new(root) {
+    z-index: 2;
+    animation: sakinahPaperSweep 480ms cubic-bezier(0.25, 0.8, 0.25, 1) both;
+    will-change: clip-path;
+}

@@ -1,0 +1,592 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\Customer;
+use App\Models\HppCalculation;
+use App\Models\Order;
+use App\Models\OrderPayment;
+use App\Models\Product;
+use App\Models\Setting;
+use App\Models\StockMovement;
+use App\Models\User;
+use App\Services\HppCalculatorService;
+use App\Services\NotaFormatter;
+use App\Services\NotaLayoutBuilder;
+use Database\Seeders\DatabaseSeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Tests\TestCase;
+
+class PercetakanAppTest extends TestCase
+{
+    use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->seed(DatabaseSeeder::class);
+        $this->actingAs(User::where('username', 'admin')->firstOrFail());
+    }
+
+    public function test_dashboard_and_main_pages_render_ok(): void
+    {
+        foreach (['/', '/orders', '/orders/create', '/monitor', '/hpp', '/customers', '/products', '/reports', '/settings'] as $url) {
+            $this->get($url)->assertOk();
+        }
+    }
+
+    public function test_create_order_with_cm_m_mm_calculates_exact_totals(): void
+    {
+        $cust = Customer::first();
+        $flexy = Product::where('code', '0200200003')->first(); // 25,000 / m2
+
+        $res = $this->post('/orders', [
+            'customer_id' => (string) $cust->id,
+            'title' => 'Order Uji Ukuran',
+            'creator_name' => 'Rizky',
+            'discount' => 0,
+            'tax_percent' => 0,
+            'other_cost' => 0,
+            'items' => [
+                [
+                    'product_id' => $flexy->id,
+                    'description' => 'Item CM',
+                    'qty' => 1,
+                    'width' => 100,
+                    'height' => 100,
+                    'dimension_unit' => 'cm', // 1m x 1m = 25,000
+                    'design_fee' => 0,
+                    'other_fee' => 0,
+                ],
+                [
+                    'product_id' => $flexy->id,
+                    'description' => 'Item Meter',
+                    'qty' => 1,
+                    'width' => 4.05,
+                    'height' => 1,
+                    'dimension_unit' => 'm', // 4.05m x 1m = 101,250
+                    'design_fee' => 0,
+                    'other_fee' => 0,
+                ],
+                [
+                    'product_id' => $flexy->id,
+                    'description' => 'Item MM',
+                    'qty' => 1,
+                    'width' => 1000,
+                    'height' => 1000,
+                    'dimension_unit' => 'mm', // 100cm x 100cm = 25,000
+                    'design_fee' => 5000,
+                    'other_fee' => 0,
+                ],
+            ],
+        ]);
+
+        $order = Order::latest('id')->first();
+        $res->assertRedirect(route('orders.show', $order));
+        $this->assertEquals(156250, $order->total);
+        $this->assertStringStartsWith('SO', $order->order_no);
+    }
+
+    public function test_nota_layout_max_5_items_per_page_and_pdf_renders(): void
+    {
+        $this->assertEquals([5, 2], NotaLayoutBuilder::paginate(7));
+        $this->assertEquals('SERATUS SATU RIBU RUPIAH', NotaFormatter::terbilang(101000));
+
+        $order = Order::first();
+        $builder = app(NotaLayoutBuilder::class);
+        $pages = $builder->build($order);
+        $this->assertCount(1, $pages);
+        $this->assertNull($pages[0]['watermark']);
+        $headerLabels = array_column($pages[0]['texts'], 'text');
+        $this->assertContains('Nama Pesanan', $headerLabels);
+
+        $pdfL = $this->get("/orders/{$order->id}/pdf?orientation=landscape");
+        $pdfL->assertOk();
+        $this->assertStringStartsWith('%PDF', $pdfL->getContent());
+
+        $pdfP = $this->get("/orders/{$order->id}/pdf?orientation=portrait");
+        $pdfP->assertOk();
+        $this->assertStringStartsWith('%PDF', $pdfP->getContent());
+    }
+
+    public function test_export_excel_generates_valid_xlsx_with_screenshot_columns(): void
+    {
+        $res = $this->get('/orders/export');
+        $res->assertOk();
+        $bin = $res->getContent();
+
+        // PK header untuk file ZIP/XLSX valid + verifikasi entry worksheet & workbook terbaca ZIP
+        $this->assertSame("PK\x03\x04", substr($bin, 0, 4));
+        $this->assertNotFalse(strpos($bin, 'xl/worksheets/sheet1.xml'));
+        $this->assertNotFalse(strpos($bin, 'xl/worksheets/sheet2.xml'));
+        $this->assertNotFalse(strpos($bin, 'xl/workbook.xml'));
+
+        // Dekompresi entry pertama (sheet1.xml) dari Local File Header ZIP & pastikan kolom persis gambar ada
+        $nameLen = unpack('v', substr($bin, 26, 2))[1];
+        $extraLen = unpack('v', substr($bin, 28, 2))[1];
+        $compSize = unpack('V', substr($bin, 18, 4))[1];
+        $compressedSheet1 = substr($bin, 30 + $nameLen + $extraLen, $compSize);
+        $sheet1Xml = gzinflate($compressedSheet1);
+        $this->assertNotFalse($sheet1Xml);
+        foreach (['No.Order', 'Tgl.Order', 'Estimasi', 'Pelanggan', 'NoTelp', 'Jml Total', 'Status', 'Keterangan'] as $col) {
+            $this->assertStringContainsString($col, $sheet1Xml);
+        }
+    }
+
+    public function test_monitor_status_update_records_log_and_keterangan(): void
+    {
+        $order = Order::where('status', '!=', 'selesai')->first();
+        $this->post("/orders/{$order->id}/status", [
+            'status' => 'selesai',
+            'note' => 'Update status order',
+            'actor_name' => 'Operator 1',
+        ])->assertRedirect();
+
+        $order->refresh();
+        $this->assertSame('selesai', $order->status);
+        $this->assertSame('Selesai - Update status order', $order->status_note);
+        $this->assertDatabaseHas('order_logs', [
+            'order_id' => $order->id,
+            'to_status' => 'selesai',
+            'actor_name' => 'Operator 1',
+        ]);
+    }
+
+    public function test_hpp_calculator_area_and_sheet_imposition(): void
+    {
+        $svc = app(HppCalculatorService::class);
+        // A3+ (31x47 cm) diisi kartu nama (9x5.5 cm, bleed 3mm):
+        // normal: floor(31/9.3)=3 * floor(47/5.8)=8 => 24
+        // rotated: floor(31/5.8)=5 * floor(47/9.3)=5 => 25 -> maks 25 pcs/lmbr
+        $this->assertEquals(25, HppCalculatorService::maxPerSheet(31, 47, 9, 5.5, 3));
+
+        $area = $svc->calculateArea([
+            'qty' => 1,
+            'width' => 300,
+            'height' => 100,
+            'dim_unit' => 'cm',
+            'waste_percent' => 10,
+            'material_cost_m2' => 10000,
+            'ink_cost_m2' => 2000,
+            'finishing_per_pcs' => 3000,
+            'labor_machine_total' => 5000,
+            'design_fee' => 0,
+            'margin_percent' => 50,
+        ]);
+        // bahan: 3 * 1.1 * 10000 = 33000, tinta: 3 * 2000 = 6000, finishing: 3000, labor: 5000 => 47000
+        $this->assertEquals(47000, $area['total_hpp']);
+        $this->assertEquals(94000, $area['recommended_price_total']);
+
+        $this->post('/hpp', [
+            'title' => 'Kartu Nama A3+',
+            'mode' => 'sheet',
+            'qty' => 100,
+            'margin_percent' => 40,
+            'sheet_width_cm' => 31,
+            'sheet_height_cm' => 47,
+            'item_width_cm' => 9,
+            'item_height_cm' => 5.5,
+            'bleed_mm' => 3,
+            'fit_per_sheet' => 0,
+            'insheet_sheets' => 2,
+            'paper_cost_sheet' => 1500,
+            'print_cost_sheet' => 1500,
+            'print_sides' => 1,
+            'setup_plate_cost' => 0,
+            'finishing_total' => 6000,
+            'save_as_product' => 1,
+        ])->assertRedirect();
+
+        $this->assertDatabaseHas('hpp_calculations', ['title' => 'Kartu Nama A3+', 'mode' => 'sheet']);
+        $this->assertDatabaseHas('products', ['name' => 'KARTU NAMA A3+']);
+    }
+
+    public function test_upload_and_reset_nota_logo(): void
+    {
+        $file = UploadedFile::fake()->image('logo-baru.png', 200, 100);
+        $this->post('/settings/logo', ['logo' => $file])->assertRedirect();
+
+        $settings = Setting::current();
+        $this->assertNotNull($settings->logo_path);
+        $this->assertFileExists(public_path($settings->logo_path));
+
+        $uploadedFile = public_path($settings->logo_path);
+        $this->delete('/settings/logo')->assertRedirect();
+        $this->assertNull($settings->fresh()->logo_path);
+        $this->assertFileDoesNotExist($uploadedFile);
+    }
+
+    public function test_hpp_calculator_can_link_and_update_existing_product(): void
+    {
+        $flexy = Product::where('code', '0200200003')->firstOrFail();
+
+        $this->post('/hpp', [
+            'selected_product_id' => $flexy->id,
+            'title' => 'FLEXY CHINA 3x1 m',
+            'mode' => 'area',
+            'qty' => 1,
+            'width' => 300,
+            'height' => 100,
+            'dim_unit' => 'cm',
+            'waste_percent' => 10,
+            'material_cost_m2' => 10000,
+            'ink_cost_m2' => 2000,
+            'finishing_per_pcs' => 3000,
+            'labor_machine_total' => 5000,
+            'design_fee' => 0,
+            'margin_percent' => 50,
+            'update_selected_product' => 1,
+        ])->assertRedirect();
+
+        $hpp = HppCalculation::latest('id')->firstOrFail();
+        $this->assertSame($flexy->id, $hpp->product_id);
+        $this->assertSame(47000, $hpp->total_hpp);
+
+        // Total 3 m2: HPP/m2 = round(47000 / 3) = 15667, Rec/m2 = round(94000 / 3) = 31333
+        $flexy->refresh();
+        $this->assertSame(15667, $flexy->cost_price);
+        $this->assertSame(31333, $flexy->price);
+    }
+
+    public function test_guest_is_redirected_and_admin_can_login_and_logout(): void
+    {
+        auth()->logout();
+
+        $this->get('/')->assertRedirect(route('login'));
+        $this->get('/orders')->assertRedirect(route('login'));
+        $this->get('/login')->assertOk();
+
+        $this->post('/login', [
+            'username' => 'admin',
+            'password' => 'salah123',
+        ])->assertSessionHasErrors('username');
+        $this->assertGuest();
+
+        $this->post('/login', [
+            'username' => 'admin',
+            'password' => 'sakinah2027',
+        ])->assertRedirect(route('orders.index'));
+        $this->assertAuthenticated();
+
+        $this->get('/')->assertOk();
+
+        $this->post('/logout')->assertRedirect(route('login'));
+        $this->assertGuest();
+    }
+
+    public function test_orders_and_monitor_support_customer_grouping_search_sort_and_filtered_notas(): void
+    {
+        $yogya = Customer::where('name', 'YOGYA KARAWANG')->firstOrFail();
+
+        // Filter daftar pesanan & tampilan nota khusus YOGYA KARAWANG
+        $notaRes = $this->get('/orders?'.http_build_query([
+            'customer_id' => $yogya->id,
+            'view' => 'nota',
+            'sort' => 'total_desc',
+        ]));
+        $notaRes->assertOk();
+        $notaRes->assertSee('SO2612-00001');
+        $notaRes->assertDontSee('SO2612-00002');
+
+        // Grouping & sortir di Daftar Pesanan
+        foreach (['customer', 'status', 'date'] as $groupBy) {
+            $this->get('/orders?'.http_build_query([
+                'group_by' => $groupBy,
+                'sort' => 'status',
+            ]))->assertOk();
+        }
+
+        // Grouping, search, dan sortir di Monitor Status
+        $monRes = $this->get('/monitor?'.http_build_query([
+            'q' => 'YOGYA',
+            'customer_id' => $yogya->id,
+            'group_by' => 'customer',
+            'sort' => 'customer_asc',
+        ]));
+        $monRes->assertOk();
+        $monRes->assertSee('YOGYA KARAWANG');
+        $monRes->assertSee('SO2612-00001');
+        $monRes->assertDontSee('SO2612-00002');
+    }
+
+    public function test_order_payment_status_dropdown_toggle_and_filter(): void
+    {
+        $unpaidOrder = Order::where('order_no', 'SO2612-00003')->firstOrFail();
+        $this->assertGreaterThan(0, $unpaidOrder->due);
+
+        // Filter belum lunas
+        $this->get('/orders?payment=belum')
+            ->assertOk()
+            ->assertSee('SO2612-00003')
+            ->assertDontSee('SO2612-00001');
+
+        // Ubah langsung lewat dropdown ke LUNAS
+        $this->post("/orders/{$unpaidOrder->id}/payment", [
+            'payment_status' => 'lunas',
+        ])->assertRedirect();
+
+        $unpaidOrder->refresh();
+        $this->assertSame(0, $unpaidOrder->due);
+        $this->assertSame($unpaidOrder->total, $unpaidOrder->paid);
+
+        // Filter sudah lunas
+        $this->get('/orders?payment=lunas')
+            ->assertOk()
+            ->assertSee('SO2612-00003')
+            ->assertSee('SO2612-00001');
+
+        // Kembalikan lewat dropdown ke BELUM LUNAS
+        $this->post("/orders/{$unpaidOrder->id}/payment", [
+            'payment_status' => 'belum',
+        ])->assertRedirect();
+
+        $unpaidOrder->refresh();
+        $this->assertSame($unpaidOrder->total, $unpaidOrder->due);
+        $this->assertSame(0, $unpaidOrder->paid);
+
+        // Ubah status dari dropdown Daftar Pesanan -> otomatis terupdate di Monitor
+        $this->post("/orders/{$unpaidOrder->id}/status", [
+            'status' => 'selesai',
+            'actor_name' => 'Admin Sakinah',
+        ])->assertRedirect();
+
+        $unpaidOrder->refresh();
+        $this->assertSame('selesai', $unpaidOrder->status);
+        $this->get('/monitor?q=SO2612-00003')
+            ->assertOk()
+            ->assertSee('SO2612-00003');
+    }
+
+    public function test_stock_deduction_on_order_restore_on_cancel_and_manual_adjustment(): void
+    {
+        $cust = Customer::firstOrFail();
+        $flexy = Product::where('code', '0200200003')->firstOrFail();
+        $flexy->update(['track_stock' => true, 'stock' => 50, 'min_stock' => 10]);
+
+        $this->get('/stocks')->assertOk()->assertSee($flexy->name);
+
+        // Buat order 4m x 1m (qty 1 = 4 m2) -> stok berkurang jadi 46
+        $this->post('/orders', [
+            'customer_id' => (string) $cust->id,
+            'title' => 'Order Potong Stok',
+            'creator_name' => 'Kasir',
+            'items' => [
+                [
+                    'product_id' => $flexy->id,
+                    'description' => 'Banner Uji Stok',
+                    'qty' => 1,
+                    'width' => 4,
+                    'height' => 1,
+                    'dimension_unit' => 'm',
+                    'design_fee' => 0,
+                    'other_fee' => 0,
+                ],
+            ],
+        ])->assertRedirect();
+
+        $order = Order::latest('id')->firstOrFail();
+        $flexy->refresh();
+        $this->assertEquals(46.0, (float) $flexy->stock);
+        $this->assertDatabaseHas('stock_movements', [
+            'product_id' => $flexy->id,
+            'order_id' => $order->id,
+            'type' => 'out',
+        ]);
+
+        // Ubah status order menjadi batal -> stok kembali ke 50
+        $this->post("/orders/{$order->id}/status", [
+            'status' => 'batal',
+            'actor_name' => 'Admin Sakinah',
+        ])->assertRedirect();
+
+        $flexy->refresh();
+        $this->assertEquals(50.0, (float) $flexy->stock);
+
+        // Penyesuaian stok masuk manual +25 -> jadi 75, lalu stock opname set ke 60
+        $this->post('/stocks/adjust', [
+            'product_id' => $flexy->id,
+            'type' => 'in',
+            'quantity' => 25,
+            'note' => 'Restock roll baru',
+        ])->assertRedirect();
+
+        $flexy->refresh();
+        $this->assertEquals(75.0, (float) $flexy->stock);
+
+        $this->post('/stocks/adjust', [
+            'product_id' => $flexy->id,
+            'type' => 'adjust',
+            'quantity' => 60,
+            'note' => 'Stock opname gudang',
+        ])->assertRedirect();
+
+        $flexy->refresh();
+        $this->assertEquals(60.0, (float) $flexy->stock);
+        $this->assertGreaterThanOrEqual(4, StockMovement::where('product_id', $flexy->id)->count());
+    }
+
+    public function test_installment_payment_with_cash_change_receivables_and_cashbook(): void
+    {
+        $unpaidOrder = Order::where('order_no', 'SO2612-00003')->firstOrFail();
+        $this->assertGreaterThan(0, $unpaidOrder->due);
+
+        $this->get('/receivables')->assertOk()->assertSee('SO2612-00003');
+
+        // Bayar cicilan Rp 100.000 dengan uang tunai diterima Rp 150.000 (kembalian Rp 50.000)
+        $this->post("/orders/{$unpaidOrder->id}/payment", [
+            'installment_amount' => 100000,
+            'method' => 'tunai',
+            'cash_received' => 150000,
+            'reference' => 'CICIL-01',
+            'note' => 'Cicilan tahap 1',
+        ])->assertRedirect();
+
+        $unpaidOrder->refresh();
+        $this->assertSame(100000, (int) $unpaidOrder->cash_paid);
+
+        $payment = OrderPayment::where('order_id', $unpaidOrder->id)->latest('id')->firstOrFail();
+        $this->assertSame(100000, (int) $payment->amount);
+        $this->assertSame(150000, (int) $payment->cash_received);
+        $this->assertSame(50000, (int) $payment->change_amount);
+
+        // Kas Harian mencatat transaksi cicilan tersebut
+        $this->get('/cashbook')
+            ->assertOk()
+            ->assertSee('SO2612-00003')
+            ->assertSee('CICIL-01');
+
+        // Route thermal sudah dihapus
+        $this->get("/orders/{$unpaidOrder->id}/thermal")->assertNotFound();
+    }
+
+    public function test_role_access_between_kasir_and_admin_and_user_management(): void
+    {
+        // Admin bisa mengakses manajemen user & menambah akun kasir baru
+        $this->get('/users')->assertOk()->assertSee('kasir');
+
+        $this->post('/users', [
+            'name' => 'Kasir Shift 2',
+            'username' => 'kasir2',
+            'role' => 'kasir',
+            'password' => 'rahasia123',
+        ])->assertRedirect();
+
+        $this->assertDatabaseHas('users', [
+            'username' => 'kasir2',
+            'role' => 'kasir',
+        ]);
+
+        // Login sebagai kasir: boleh buka rute operasional, dilarang (403) ke HPP, Laporan Laba, Pengaturan, dan User
+        $kasir = User::where('username', 'kasir')->firstOrFail();
+
+        $this->actingAs($kasir);
+
+        foreach (['/', '/orders', '/monitor', '/receivables', '/stocks', '/products', '/customers', '/cashbook'] as $allowedUrl) {
+            $this->get($allowedUrl)->assertOk();
+        }
+
+        foreach (['/hpp', '/reports', '/settings', '/users'] as $adminOnlyUrl) {
+            $this->get($adminOnlyUrl)->assertForbidden();
+        }
+    }
+
+    public function test_pos_card_grid_and_floating_modal_json_order_creation(): void
+    {
+        $cust = Customer::firstOrFail();
+        $flexy = Product::where('code', '0200200003')->firstOrFail();
+        $flexy->update(['track_stock' => true, 'stock' => 40]);
+
+        $this->get('/orders/create')
+            ->assertOk()
+            ->assertSee('posProductGrid')
+            ->assertSee('posOrderModal')
+            ->assertSee('posSuccessToast')
+            ->assertSee($flexy->name);
+
+        $this->get('/orders/create?mode=classic')
+            ->assertOk()
+            ->assertSee('orderForm');
+
+        $res = $this->postJson('/orders', [
+            'customer_id' => (string) $cust->id,
+            'title' => 'Order Via Modal Mengambang',
+            'creator_name' => 'Kasir Sakinah',
+            'cash_paid' => 40000,
+            'items' => [
+                [
+                    'product_id' => $flexy->id,
+                    'description' => 'Spanduk Modal',
+                    'qty' => 1,
+                    'width' => 200,
+                    'height' => 100,
+                    'dimension_unit' => 'cm',
+                    'unit_price' => 20000,
+                    'unit_hpp' => 10000,
+                    'design_fee' => 0,
+                    'other_fee' => 0,
+                ],
+            ],
+        ]);
+
+        $res->assertCreated()
+            ->assertJsonPath('ok', true)
+            ->assertJsonPath('order.total', 40000)
+            ->assertJsonPath('order.due', 0);
+
+        $this->assertStringContainsString('berhasil dibuat', (string) $res->json('message'));
+
+        $flexy->refresh();
+        $this->assertEquals(38.0, (float) $flexy->stock);
+    }
+
+    public function test_receivables_card_grid_and_floating_modal_json_payment(): void
+    {
+        $unpaidOrder = Order::where('order_no', 'SO2612-00003')->firstOrFail();
+
+        $this->get('/receivables')
+            ->assertOk()
+            ->assertSee('receivablesGrid')
+            ->assertSee('receivableModal')
+            ->assertSee('recSuccessToast')
+            ->assertSee('SO2612-00003');
+
+        $res = $this->postJson("/orders/{$unpaidOrder->id}/payment", [
+            'installment_amount' => 50000,
+            'method' => 'tunai',
+            'cash_received' => 100000,
+            'reference' => 'MODAL-PIUTANG',
+            'note' => 'Cicilan via modal kotak piutang',
+        ]);
+
+        $res->assertOk()
+            ->assertJsonPath('ok', true)
+            ->assertJsonPath('order.order_no', 'SO2612-00003')
+            ->assertJsonPath('payment.amount', 50000)
+            ->assertJsonPath('payment.change_amount', 50000);
+
+        $this->assertStringContainsString('berhasil dicatat', (string) $res->json('message'));
+
+        $unpaidCount = Order::where('status', '!=', 'batal')
+            ->where('total', '>', 0)
+            ->whereRaw('(down_payment + cash_paid + noncash_paid) < total')
+            ->count();
+        $this->assertGreaterThanOrEqual(2, $unpaidCount);
+
+        // Mode Print Semua Nota Piutang
+        $allRes = $this->get('/receivables?view=nota')
+            ->assertOk()
+            ->assertSee('notaPreviewShell')
+            ->assertSee("Semua Nota Piutang: {$unpaidCount} nota")
+            ->assertSee('SO2612-00003');
+        $this->assertSame($unpaidCount, $allRes->viewData('notaOrdersCount'));
+
+        // Mode Print Nota Tertentu (hanya 1 nota yang dipilih)
+        $singleRes = $this->get("/receivables?view=nota&order_ids={$unpaidOrder->id}")
+            ->assertOk()
+            ->assertSee('notaPreviewShell')
+            ->assertSee('Nota Tertentu: 1 nota')
+            ->assertSee('SO2612-00003');
+        $this->assertSame(1, $singleRes->viewData('notaOrdersCount'));
+    }
+}
