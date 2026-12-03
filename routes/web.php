@@ -20,14 +20,17 @@ Route::middleware('guest')->group(function () {
     Route::post('/login', [AuthController::class, 'login'])->name('login.attempt');
 });
 
-Route::middleware('auth')->group(function () {
+Route::middleware(['auth', 'active'])->group(function () {
     Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
 
     Route::get('/', [DashboardController::class, 'index'])->name('dashboard');
 
-    // Daftar Pesanan, Export Excel & Nota
-    Route::get('/orders/export', [OrderController::class, 'exportExcel'])->name('orders.export');
-    Route::resource('orders', OrderController::class);
+    // Pesanan Operasional (Kasir & Admin) — Export, Edit & Hapus dikunci khusus Admin
+    Route::get('/orders', [OrderController::class, 'index'])->name('orders.index');
+    Route::get('/orders/create', [OrderController::class, 'create'])->name('orders.create');
+    Route::post('/orders', [OrderController::class, 'store'])->name('orders.store');
+    Route::get('/orders/export', [OrderController::class, 'exportExcel'])->middleware('admin')->name('orders.export');
+    Route::get('/orders/{order}', [OrderController::class, 'show'])->name('orders.show');
     Route::post('/orders/{order}/status', [OrderController::class, 'updateStatus'])->name('orders.status');
     Route::post('/orders/{order}/payment', [OrderController::class, 'recordPayment'])->name('orders.payment');
     Route::get('/orders/{order}/pdf', [OrderController::class, 'pdf'])->name('orders.pdf');
@@ -35,23 +38,35 @@ Route::middleware('auth')->group(function () {
     // Monitor Status Produksi
     Route::get('/monitor', [MonitorController::class, 'index'])->name('monitor.index');
 
-    // Stok Barang, Piutang & Kas Harian (dapat diakses Kasir & Admin)
+    // Stok Barang (Read-only untuk Kasir), Piutang & Kas Harian
     Route::get('/stocks', [StockController::class, 'index'])->name('stocks.index');
-    Route::post('/stocks/adjust', [StockController::class, 'adjust'])->name('stocks.adjust');
     Route::get('/receivables', [ReceivableController::class, 'index'])->name('receivables.index');
     Route::get('/cashbook', [CashReportController::class, 'index'])->name('cashbook.index');
 
-    // Master Data
-    Route::resource('customers', CustomerController::class)->only(['index', 'store', 'update', 'destroy']);
-    Route::resource('products', ProductController::class)->only(['index', 'store', 'update', 'destroy']);
+    // Master Pelanggan (Kasir boleh lihat/tambah/edit kontak; hapus khusus Admin)
+    Route::resource('customers', CustomerController::class)->only(['index', 'store', 'update']);
 
-    // Khusus Owner / Admin: Kalkulator HPP, Laporan Laba, Pengaturan Nota & Akun Pengguna
+    // Daftar Harga / Bahan (Read-only untuk Kasir; kelola harga & stok khusus Admin)
+    Route::get('/products', [ProductController::class, 'index'])->name('products.index');
+
+    // Khusus Owner / Admin
     Route::middleware('admin')->group(function () {
+        Route::get('/orders/{order}/edit', [OrderController::class, 'edit'])->name('orders.edit');
+        Route::put('/orders/{order}', [OrderController::class, 'update'])->name('orders.update');
+        Route::patch('/orders/{order}', [OrderController::class, 'update']);
+        Route::delete('/orders/{order}', [OrderController::class, 'destroy'])->name('orders.destroy');
+
+        Route::post('/stocks/adjust', [StockController::class, 'adjust'])->name('stocks.adjust');
+
+        Route::resource('products', ProductController::class)->only(['store', 'update', 'destroy']);
+        Route::delete('/customers/{customer}', [CustomerController::class, 'destroy'])->name('customers.destroy');
+
         Route::get('/hpp', [HppController::class, 'index'])->name('hpp.index');
         Route::post('/hpp', [HppController::class, 'store'])->name('hpp.store');
         Route::delete('/hpp/{hpp}', [HppController::class, 'destroy'])->name('hpp.destroy');
 
         Route::get('/reports', [ReportController::class, 'index'])->name('reports.index');
+        Route::get('/reports/export', [ReportController::class, 'exportExcel'])->name('reports.export');
 
         Route::get('/settings', [SettingController::class, 'index'])->name('settings.index');
         Route::post('/settings', [SettingController::class, 'update'])->name('settings.update');
@@ -59,5 +74,6 @@ Route::middleware('auth')->group(function () {
         Route::delete('/settings/logo', [SettingController::class, 'resetLogo'])->name('settings.logo.reset');
 
         Route::resource('users', UserController::class)->only(['index', 'store', 'update', 'destroy']);
+        Route::post('/users/{user}/toggle-active', [UserController::class, 'toggleActive'])->name('users.toggle-active');
     });
 });

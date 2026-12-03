@@ -33,6 +33,7 @@ class UserController extends Controller
             'name' => trim($data['name']),
             'username' => strtolower(trim($data['username'])),
             'role' => $data['role'],
+            'is_active' => true,
             'email' => strtolower(trim($data['username'])).'@percetakan-sakinah.test',
             'password' => $data['password'],
         ]);
@@ -63,6 +64,20 @@ class UserController extends Controller
         $user->update($attrs);
 
         return back()->with('success', "Akun {$user->username} berhasil diperbarui.");
+    }
+
+    public function toggleActive(Request $request, User $user): RedirectResponse
+    {
+        if ($user->id === $request->user()?->id) {
+            return back()->with('error', 'Akun yang sedang Anda gunakan tidak dapat dinonaktifkan.');
+        }
+
+        $next = ! $user->isActive();
+        $user->update(['is_active' => $next]);
+
+        $statusLabel = $next ? 'diaktifkan kembali' : 'dinonaktifkan';
+
+        return back()->with('success', "Akun {$user->username} berhasil {$statusLabel}.");
     }
 
     public function destroy(Request $request, User $user): RedirectResponse

@@ -25,7 +25,18 @@
         </div>
 
         <div class="flex flex-wrap items-center gap-2">
-            <a href="{{ route('orders.edit', $order) }}" class="btn-paper">Edit Order</a>
+            @if ($orderWa = NotaFormatter::orderWhatsappUrl($order, $settings))
+                <a href="{{ $orderWa }}"
+                   target="_blank"
+                   rel="noopener noreferrer"
+                   class="inline-flex items-center gap-1.5 rounded-lg bg-[#25D366] px-3 py-2 text-xs font-bold text-white shadow-2xs hover:bg-[#1EBE5D] transition">
+                    @include('partials.whatsapp-icon', ['class' => 'h-3.5 w-3.5'])
+                    <span>{{ $order->status === 'selesai' ? 'WA Pesanan Selesai' : 'WhatsApp Konsumen' }}</span>
+                </a>
+            @endif
+            @if (auth()->user()?->isAdmin())
+                <a href="{{ route('orders.edit', $order) }}" class="btn-paper">Edit Order</a>
+            @endif
             <button type="button" onclick="window.print()" class="btn-espresso">Cetak Langsung (Print)</button>
             <a href="{{ route('orders.pdf', ['order' => $order, 'orientation' => 'landscape']) }}" target="_blank" class="btn-cyan">PDF Landscape</a>
             <a href="{{ route('orders.pdf', ['order' => $order, 'orientation' => 'portrait']) }}" target="_blank" class="btn-magenta">PDF Portrait A4</a>
@@ -82,35 +93,59 @@
                     </form>
                 @endif
             </div>
-            <form method="POST" action="{{ route('orders.payment', $order) }}" class="space-y-2.5">
-                @csrf
-                <div class="grid grid-cols-2 gap-2">
-                    <div>
-                        <label class="sakinah-label">Uang Muka / DP</label>
-                        <input type="number" min="0" name="down_payment" value="{{ $order->down_payment }}" class="sakinah-input font-mono">
+            @if (auth()->user()?->isAdmin())
+                <form method="POST" action="{{ route('orders.payment', $order) }}" class="space-y-2.5">
+                    @csrf
+                    <div class="grid grid-cols-2 gap-2">
+                        <div>
+                            <label class="sakinah-label">Uang Muka / DP</label>
+                            <input type="number" min="0" name="down_payment" value="{{ $order->down_payment }}" class="sakinah-input font-mono">
+                        </div>
+                        <div>
+                            <label class="sakinah-label">Tunai</label>
+                            <input type="number" min="0" name="cash_paid" id="showCashPaid" value="{{ $order->cash_paid }}" oninput="calcShowChange()" class="sakinah-input font-mono">
+                        </div>
+                        <div>
+                            <label class="sakinah-label">Non Tunai</label>
+                            <input type="number" min="0" name="noncash_paid" value="{{ $order->noncash_paid }}" class="sakinah-input font-mono">
+                        </div>
+                        <div>
+                            <label class="sakinah-label">Ref</label>
+                            <input type="text" name="payment_ref" value="{{ $order->payment_ref }}" class="sakinah-input">
+                        </div>
                     </div>
-                    <div>
-                        <label class="sakinah-label">Tunai</label>
-                        <input type="number" min="0" name="cash_paid" id="showCashPaid" value="{{ $order->cash_paid }}" oninput="calcShowChange()" class="sakinah-input font-mono">
+                    <div class="rounded-lg border border-[#E6DFD5] bg-[#FAF7F2] px-2.5 py-2 space-y-1">
+                        <div class="flex items-center justify-between gap-2 text-[11px]">
+                            <span class="font-bold text-[#5C4B48]">Hitung Kembalian Tunai</span>
+                            <span id="showCashChange" class="font-mono font-extrabold text-emerald-700">Rp 0</span>
+                        </div>
+                        <input type="number" min="0" id="showCashReceived" placeholder="Uang tunai diterima dari pelanggan..." oninput="calcShowChange()" class="sakinah-input font-mono text-xs">
                     </div>
-                    <div>
-                        <label class="sakinah-label">Non Tunai</label>
-                        <input type="number" min="0" name="noncash_paid" value="{{ $order->noncash_paid }}" class="sakinah-input font-mono">
+                    <button type="submit" class="btn-paper w-full">Update Pembayaran</button>
+                </form>
+            @else
+                <div class="space-y-2 text-xs">
+                    <div class="grid grid-cols-2 gap-2 rounded-lg border border-[#E6DFD5] bg-[#FAF7F2] p-2.5">
+                        <div>
+                            <div class="text-[10px] font-bold uppercase text-[#6E5C59]">Total Tagihan</div>
+                            <div class="font-mono font-bold text-[#241414]">{{ NotaFormatter::rupiah($order->total) }}</div>
+                        </div>
+                        <div>
+                            <div class="text-[10px] font-bold uppercase text-[#6E5C59]">Sudah Dibayar</div>
+                            <div class="font-mono font-bold text-emerald-700">{{ NotaFormatter::rupiah($order->paid) }}</div>
+                        </div>
                     </div>
-                    <div>
-                        <label class="sakinah-label">Ref</label>
-                        <input type="text" name="payment_ref" value="{{ $order->payment_ref }}" class="sakinah-input">
-                    </div>
+                    @if ($order->due > 0)
+                        <div class="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] font-semibold text-amber-900">
+                            Sisa tagihan: <span class="font-mono font-bold">{{ NotaFormatter::rupiah($order->due) }}</span>. Klik <strong>Tandai Lunas</strong> di atas saat pelanggan melunasi.
+                        </div>
+                    @else
+                        <div class="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-[11px] font-semibold text-emerald-800">
+                            Pesanan sudah lunas ({{ $order->payment_ref ?: 'Tunai' }}). Koreksi nominal pembayaran hanya dapat dilakukan Admin.
+                        </div>
+                    @endif
                 </div>
-                <div class="rounded-lg border border-[#E6DFD5] bg-[#FAF7F2] px-2.5 py-2 space-y-1">
-                    <div class="flex items-center justify-between gap-2 text-[11px]">
-                        <span class="font-bold text-[#5C4B48]">Hitung Kembalian Tunai</span>
-                        <span id="showCashChange" class="font-mono font-extrabold text-emerald-700">Rp 0</span>
-                    </div>
-                    <input type="number" min="0" id="showCashReceived" placeholder="Uang tunai diterima dari pelanggan..." oninput="calcShowChange()" class="sakinah-input font-mono text-xs">
-                </div>
-                <button type="submit" class="btn-paper w-full">Update Pembayaran</button>
-            </form>
+            @endif
         </div>
 
         {{-- Riwayat Timeline & Profit --}}

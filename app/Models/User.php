@@ -10,7 +10,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 
-#[Fillable(['name', 'username', 'role', 'email', 'password'])]
+#[Fillable(['name', 'username', 'role', 'is_active', 'email', 'password'])]
 #[Hidden(['password', 'remember_token'])]
 class User extends Authenticatable
 {
@@ -27,6 +27,11 @@ class User extends Authenticatable
         return ($this->role ?? 'admin') === 'admin';
     }
 
+    public function isActive(): bool
+    {
+        return $this->is_active ?? true;
+    }
+
     /**
      * Get the attributes that should be cast.
      *
@@ -36,6 +41,7 @@ class User extends Authenticatable
     {
         return [
             'email_verified_at' => 'datetime',
+            'is_active' => 'boolean',
             'password' => 'hashed',
         ];
     }

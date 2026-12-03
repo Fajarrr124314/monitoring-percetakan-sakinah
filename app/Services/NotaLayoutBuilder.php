@@ -183,7 +183,10 @@ class NotaLayoutBuilder
                 $y = 186.7 + $row * $i;
                 $t(37.83, $y, (string) ($start + $i + 1), 8.5, ['align' => 'right']);
                 $t(44.5, $y, $it->product_code, 8.5, ['maxWidth' => 100]);
-                $t(148, $y, $it->description ?: '-', 8.5, ['maxWidth' => 108]);
+                $itemDesc = trim((string) $it->description) !== ''
+                    ? $it->description
+                    : (trim((string) $order->title) !== '' ? $order->title : '-');
+                $t(148, $y, $itemDesc, 8.5, ['maxWidth' => 104]);
                 $t(265.48, $y, (string) $it->qty, 8.5, ['align' => 'right']);
                 $dim = $it->pricing_unit === 'm2'
                     ? NotaFormatter::meters($it->width_cm).'x'.NotaFormatter::meters($it->height_cm).' '.$it->unit_label

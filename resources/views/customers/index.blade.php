@@ -50,7 +50,18 @@
                             <span class="ml-2 font-mono text-[#6E5C59]">{{ $c->phone ?: 'Tanpa NoTelp' }}</span>
                             <span class="ml-2 text-[#6E5C59]">{{ implode(', ', array_filter([$c->address, $c->city, $c->province])) }}</span>
                         </div>
-                        <div class="flex items-center gap-3">
+                        <div class="flex items-center gap-2.5">
+                            @if ($custWa = \App\Services\NotaFormatter::whatsappUrl($c->phone, "Halo {$c->name}, dari " . ($businessName ?? 'Percetakan Sakinah') . '.'))
+                                <a href="{{ $custWa }}"
+                                   target="_blank"
+                                   rel="noopener noreferrer"
+                                   onclick="event.stopPropagation();"
+                                   title="Hubungi {{ $c->name }} via WhatsApp ({{ $c->phone }})"
+                                   class="inline-flex items-center gap-1 rounded-full bg-[#25D366] px-2.5 py-1 text-[11px] font-bold text-white shadow-2xs hover:bg-[#1EBE5D] transition">
+                                    @include('partials.whatsapp-icon', ['class' => 'h-3 w-3 shrink-0'])
+                                    <span>WA</span>
+                                </a>
+                            @endif
                             <span class="rounded-full bg-[#F3EFE8] px-2.5 py-0.5 font-mono text-[11px] font-bold text-[#3B2322]">{{ $c->orders_count }} order</span>
                             <span class="font-semibold text-[#0E94D4] group-open:hidden">Edit</span>
                         </div>
@@ -84,7 +95,7 @@
                                 <input type="text" name="address" value="{{ $c->address }}" class="sakinah-input">
                             </div>
                         </form>
-                        @if ($c->orders_count === 0)
+                        @if ($c->orders_count === 0 && auth()->user()?->isAdmin())
                             <form method="POST"
                                   action="{{ route('customers.destroy', $c) }}"
                                   class="mt-2 text-right"

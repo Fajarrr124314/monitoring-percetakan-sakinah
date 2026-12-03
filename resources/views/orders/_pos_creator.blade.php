@@ -300,8 +300,8 @@
 
                 <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
                     <div>
-                        <label class="sakinah-label">Harga Satuan (Rp)</label>
-                        <input type="number" min="0" id="mItemPrice" value="0" oninput="recalcModalItem()" class="sakinah-input font-mono">
+                        <label class="sakinah-label">Harga Satuan (Rp) @if (! $isAdmin) <span class="text-[10px] font-normal text-[#6E5C59]">(Terkunci)</span> @endif</label>
+                        <input type="number" min="0" id="mItemPrice" value="0" oninput="recalcModalItem()" @if (! $isAdmin) readonly @endif class="sakinah-input font-mono @if (! $isAdmin) bg-slate-100/80 text-slate-600 cursor-not-allowed dark:bg-[#2F2321]/60 @endif">
                         <input type="hidden" id="mItemHpp" value="0">
                     </div>
                     <div>
@@ -355,9 +355,9 @@
 
                 {{-- Informasi Pelanggan & Order --}}
                 <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                    <div class="sm:col-span-2">
+                    <div>
                         <label class="sakinah-label">Pelanggan *</label>
-                        <select id="mCustomerId" onchange="toggleModalNewCustomer()" class="sakinah-input">
+                        <select id="mCustomerId" onchange="toggleModalNewCustomer(true)" class="sakinah-input">
                             @foreach ($customers as $c)
                                 <option value="{{ $c->id }}">
                                     {{ $c->name }}{{ $c->phone ? " ({$c->phone})" : '' }}
@@ -365,6 +365,10 @@
                             @endforeach
                             <option value="new">+ Tambah Pelanggan Baru...</option>
                         </select>
+                    </div>
+                    <div id="mCustomerPhoneWrap">
+                        <label class="sakinah-label">No. HP / WhatsApp <span class="text-[10px] font-normal text-emerald-700 dark:text-emerald-300">(untuk WA Selesai)</span></label>
+                        <input type="text" id="mCustomerPhone" placeholder="Contoh: 081234567890" class="sakinah-input font-mono">
                     </div>
 
                     {{-- Inline Pelanggan Baru --}}
@@ -432,8 +436,8 @@
                             </div>
                             <div class="grid grid-cols-3 gap-2">
                                 <div>
-                                    <label class="sakinah-label">Diskon (Rp)</label>
-                                    <input type="number" min="0" id="mDiscount" value="0" oninput="recalcModalTotals()" class="sakinah-input font-mono">
+                                    <label class="sakinah-label">Diskon (Rp) @if (! $isAdmin) <span class="text-[10px] font-normal text-[#6E5C59]">(Terkunci)</span> @endif</label>
+                                    <input type="number" min="0" id="mDiscount" value="0" oninput="recalcModalTotals()" @if (! $isAdmin) readonly @endif class="sakinah-input font-mono @if (! $isAdmin) bg-slate-100/80 text-slate-500 cursor-not-allowed dark:bg-[#2F2321]/60 @endif">
                                 </div>
                                 <div>
                                     <label class="sakinah-label">PPN (%)</label>
@@ -460,37 +464,61 @@
                             @endif
                         </div>
 
-                        <div class="space-y-2.5 text-xs">
-                            <div class="text-[11px] font-extrabold uppercase tracking-wide text-slate-600 dark:text-[#C7B8B1]">Pembayaran Awal (Opsional)</div>
-                            <div class="grid grid-cols-2 gap-2">
-                                <div>
-                                    <label class="sakinah-label">Uang Muka / DP</label>
-                                    <input type="number" min="0" id="mDownPayment" value="0" oninput="recalcModalChange()" class="sakinah-input font-mono">
-                                </div>
-                                <div>
-                                    <label class="sakinah-label">Tunai</label>
-                                    <input type="number" min="0" id="mCashPaid" value="0" oninput="recalcModalChange()" class="sakinah-input font-mono">
-                                </div>
-                                <div>
-                                    <label class="sakinah-label">Non Tunai (Transfer)</label>
-                                    <input type="number" min="0" id="mNoncashPaid" value="0" oninput="recalcModalChange()" class="sakinah-input font-mono">
-                                </div>
-                                <div>
-                                    <label class="sakinah-label">Ref Pembayaran</label>
-                                    <input type="text" id="mPaymentRef" placeholder="BCA / Cash" class="sakinah-input">
-                                </div>
+                        <div class="space-y-3 text-xs">
+                            <div class="text-[11px] font-extrabold uppercase tracking-wide text-slate-600 dark:text-[#C7B8B1]">Pembayaran Kasir</div>
+
+                            <div>
+                                <label class="sakinah-label">Metode Pembayaran</label>
+                                <select id="mPayMethod" onchange="onModalPayMethodChange()" class="sakinah-input font-semibold">
+                                    <option value="cash">Cash (Tunai)</option>
+                                    <option value="transfer">Transfer / QRIS</option>
+                                    <option value="unpaid">Belum Bayar (Piutang)</option>
+                                </select>
                             </div>
-                            <div class="rounded-xl border border-slate-200 bg-white p-2.5 space-y-1.5 dark:border-[#3A2B29] dark:bg-[#1E1615]">
-                                <div class="flex items-center justify-between gap-2">
-                                    <label class="text-[11px] font-bold text-slate-600 dark:text-[#C7B8B1]">Uang Diterima Kasir</label>
-                                    <button type="button" onclick="fillModalExactCash()" class="text-[10px] font-bold text-[#0E94D4] hover:underline cursor-pointer">
-                                        Uang Pas Tagihan
-                                    </button>
+
+                            <div id="mMoneyInputGroup" class="space-y-2">
+                                <div class="flex flex-wrap items-center justify-between gap-1.5">
+                                    <label id="mMoneyLabel" class="sakinah-label mb-0">Uang Cash dari Konsumen (Rp)</label>
+                                    <div class="flex items-center gap-1.5">
+                                        <button type="button" onclick="fillModalExactMoney()" class="rounded-md bg-sky-50 px-2 py-0.5 text-[10px] font-bold text-[#0E82C4] hover:bg-sky-100 dark:bg-sky-950/40 dark:text-[#67E8F9] cursor-pointer">
+                                            Uang Pas
+                                        </button>
+                                        <button type="button" id="mBtnHalfDp" onclick="fillModalHalfMoney()" class="rounded-md bg-amber-50 px-2 py-0.5 text-[10px] font-bold text-amber-800 hover:bg-amber-100 dark:bg-amber-950/40 dark:text-amber-300 cursor-pointer">
+                                            DP 50%
+                                        </button>
+                                    </div>
                                 </div>
-                                <input type="number" min="0" id="mCashReceived" placeholder="Masukkan uang tunai diterima..." oninput="recalcModalChange()" class="sakinah-input font-mono text-xs">
-                                <div class="flex items-center justify-between text-xs">
-                                    <span class="text-slate-500 dark:text-[#B8A8A0]">Kembalian Tunai:</span>
-                                    <span id="mCashChangeLbl" class="font-mono font-extrabold text-emerald-700 tabular-nums dark:text-emerald-400">Rp 0</span>
+                                <input type="number"
+                                       min="0"
+                                       id="mCustomerMoney"
+                                       placeholder="Masukkan uang dari konsumen..."
+                                       oninput="recalcModalChange()"
+                                       class="sakinah-input font-mono text-sm font-bold">
+                                <p class="text-[10px] text-slate-500 dark:text-[#B8A8A0]">
+                                    Isi sesuai/lebih dari Total Tagihan untuk <strong>Lunas</strong>, atau isi sebagian untuk <strong>DP (Belum Lunas)</strong>.
+                                </p>
+                            </div>
+
+                            <div id="mTransferRefGroup" class="hidden">
+                                <label class="sakinah-label">Bank / Catatan Transfer (Opsional)</label>
+                                <input type="text" id="mPaymentRef" placeholder="Contoh: BCA / BRI / QRIS" class="sakinah-input">
+                            </div>
+
+                            {{-- Ringkasan Status & Kembalian Live --}}
+                            <div class="rounded-xl border border-slate-200 bg-white p-3 space-y-1.5 dark:border-[#3A2B29] dark:bg-[#1E1615]">
+                                <div class="flex items-center justify-between gap-2">
+                                    <span class="text-[11px] font-semibold text-slate-500 dark:text-[#B8A8A0]">Status Pembayaran:</span>
+                                    <span id="mPayStatusBadge" class="rounded-full bg-amber-100 px-2.5 py-0.5 text-[10px] font-extrabold text-amber-800 dark:bg-amber-950/50 dark:text-amber-300">
+                                        BELUM LUNAS
+                                    </span>
+                                </div>
+                                <div id="mPayDueRow" class="flex items-center justify-between gap-2">
+                                    <span class="text-[11px] text-slate-500 dark:text-[#B8A8A0]">Sisa Tagihan (Piutang):</span>
+                                    <span id="mPayDueLbl" class="font-mono text-xs font-extrabold text-[#B80C6E] tabular-nums dark:text-[#F472B6]">Rp 0</span>
+                                </div>
+                                <div id="mPayChangeRow" class="flex items-center justify-between gap-2 border-t border-slate-100 pt-1.5 dark:border-[#322422]">
+                                    <span class="text-xs font-bold text-slate-700 dark:text-[#E5D7CF]">Kembalian Konsumen:</span>
+                                    <span id="mCashChangeLbl" class="font-mono text-sm font-extrabold text-emerald-700 tabular-nums dark:text-emerald-400">Rp 0</span>
                                 </div>
                             </div>
                         </div>
@@ -668,6 +696,7 @@ function openCartCheckoutModal() {
     posEditingIndex = null;
     renderCartSummaryStep2();
     recalcModalTotals();
+    toggleModalNewCustomer(false);
     switchPosStep(2);
     showPosModal();
 }
@@ -810,6 +839,7 @@ function goToPosStep2() {
 
     renderCartSummaryStep2();
     recalcModalTotals();
+    toggleModalNewCustomer(false);
     switchPosStep(2);
 }
 
@@ -955,11 +985,20 @@ function updateCartIndicators() {
     }
 }
 
-function toggleModalNewCustomer() {
+function toggleModalNewCustomer(syncPhone = false) {
     const sel = document.getElementById('mCustomerId');
     const box = document.getElementById('mNewCustomerBox');
-    if (sel && box) {
-        box.classList.toggle('hidden', sel.value !== 'new');
+    const phoneWrap = document.getElementById('mCustomerPhoneWrap');
+    const phoneInp = document.getElementById('mCustomerPhone');
+    if (!sel) return;
+
+    const isNew = sel.value === 'new';
+    if (box) box.classList.toggle('hidden', !isNew);
+    if (phoneWrap) phoneWrap.classList.toggle('hidden', isNew);
+
+    if (!isNew && phoneInp && (syncPhone || phoneInp.value === '')) {
+        const cust = POS_CUSTOMERS.find(c => String(c.id) === String(sel.value));
+        phoneInp.value = cust?.phone || '';
     }
 }
 
@@ -991,19 +1030,133 @@ function recalcModalTotals() {
     recalcModalChange();
 }
 
-function fillModalExactCash() {
-    const t = posCurrentOrderTotal || 0;
-    document.getElementById('mCashPaid').value = t;
-    document.getElementById('mCashReceived').value = t;
+function onModalPayMethodChange() {
+    const method = document.getElementById('mPayMethod')?.value || 'cash';
+    const moneyGroup = document.getElementById('mMoneyInputGroup');
+    const refGroup = document.getElementById('mTransferRefGroup');
+    const moneyLabel = document.getElementById('mMoneyLabel');
+    const moneyInp = document.getElementById('mCustomerMoney');
+
+    if (method === 'unpaid') {
+        moneyGroup?.classList.add('hidden');
+        refGroup?.classList.add('hidden');
+        if (moneyInp) moneyInp.value = '';
+    } else if (method === 'transfer') {
+        moneyGroup?.classList.remove('hidden');
+        refGroup?.classList.remove('hidden');
+        if (moneyLabel) moneyLabel.textContent = 'Nominal Transfer dari Konsumen (Rp)';
+        if (moneyInp && (moneyInp.value === '' || Number(moneyInp.value) === 0) && posCurrentOrderTotal > 0) {
+            moneyInp.value = posCurrentOrderTotal;
+        }
+    } else {
+        moneyGroup?.classList.remove('hidden');
+        refGroup?.classList.add('hidden');
+        if (moneyLabel) moneyLabel.textContent = 'Uang Cash dari Konsumen (Rp)';
+    }
     recalcModalChange();
 }
 
+function fillModalExactMoney() {
+    const inp = document.getElementById('mCustomerMoney');
+    if (inp) inp.value = posCurrentOrderTotal || 0;
+    recalcModalChange();
+}
+
+function fillModalHalfMoney() {
+    const inp = document.getElementById('mCustomerMoney');
+    const half = Math.max(0, Math.round((posCurrentOrderTotal || 0) / 2));
+    if (inp) inp.value = half;
+    recalcModalChange();
+}
+
+function computeSimplePaymentBreakdown() {
+    const total = Math.max(0, posCurrentOrderTotal || 0);
+    const method = document.getElementById('mPayMethod')?.value || 'cash';
+    const moneyRaw = parseInt(document.getElementById('mCustomerMoney')?.value) || 0;
+    const customRef = (document.getElementById('mPaymentRef')?.value || '').trim();
+
+    if (method === 'unpaid' || moneyRaw <= 0) {
+        return {
+            method,
+            money: 0,
+            down_payment: 0,
+            cash_paid: 0,
+            noncash_paid: 0,
+            payment_ref: '',
+            paid: 0,
+            due: total,
+            change: 0,
+            statusKind: 'unpaid',
+        };
+    }
+
+    if (method === 'transfer') {
+        const paid = Math.min(moneyRaw, total);
+        const isLunas = total > 0 && paid >= total;
+        return {
+            method,
+            money: moneyRaw,
+            down_payment: isLunas ? 0 : paid,
+            cash_paid: 0,
+            noncash_paid: isLunas ? paid : 0,
+            payment_ref: customRef || (isLunas ? 'Transfer' : 'DP Transfer'),
+            paid,
+            due: Math.max(0, total - paid),
+            change: 0,
+            statusKind: isLunas ? 'lunas_transfer' : 'dp_transfer',
+        };
+    }
+
+    // Cash (Tunai)
+    const isLunas = total === 0 || moneyRaw >= total;
+    const paid = isLunas ? total : moneyRaw;
+    const change = isLunas ? Math.max(0, moneyRaw - total) : 0;
+
+    return {
+        method: 'cash',
+        money: moneyRaw,
+        down_payment: isLunas ? 0 : paid,
+        cash_paid: isLunas ? paid : 0,
+        noncash_paid: 0,
+        payment_ref: isLunas ? 'Cash' : 'DP Cash',
+        paid,
+        due: Math.max(0, total - paid),
+        change,
+        statusKind: isLunas ? 'lunas_cash' : 'dp_cash',
+    };
+}
+
 function recalcModalChange() {
-    const paid = parseInt(document.getElementById('mCashPaid')?.value) || 0;
-    const recv = parseInt(document.getElementById('mCashReceived')?.value) || 0;
-    const change = Math.max(0, recv - paid);
-    const lbl = document.getElementById('mCashChangeLbl');
-    if (lbl) lbl.textContent = posFormatRp(change);
+    const pay = computeSimplePaymentBreakdown();
+    const badge = document.getElementById('mPayStatusBadge');
+    const dueRow = document.getElementById('mPayDueRow');
+    const dueLbl = document.getElementById('mPayDueLbl');
+    const chgRow = document.getElementById('mPayChangeRow');
+    const chgLbl = document.getElementById('mCashChangeLbl');
+
+    if (badge) {
+        badge.className = 'rounded-full px-2.5 py-0.5 text-[10px] font-extrabold ';
+        if (pay.statusKind === 'lunas_cash' || pay.statusKind === 'lunas_transfer') {
+            badge.className += 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300';
+            badge.textContent = pay.statusKind === 'lunas_cash' ? 'LUNAS (CASH)' : 'LUNAS (TRANSFER)';
+        } else if (pay.statusKind === 'dp_cash' || pay.statusKind === 'dp_transfer') {
+            badge.className += 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300';
+            badge.textContent = pay.statusKind === 'dp_cash' ? 'DP CASH · BELUM LUNAS' : 'DP TRANSFER · BELUM LUNAS';
+        } else {
+            badge.className += 'bg-rose-100 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300';
+            badge.textContent = 'BELUM LUNAS (PIUTANG)';
+        }
+    }
+
+    if (dueRow && dueLbl) {
+        dueRow.classList.toggle('hidden', pay.due <= 0);
+        dueLbl.textContent = posFormatRp(pay.due);
+    }
+
+    if (chgRow && chgLbl) {
+        chgRow.classList.toggle('hidden', pay.method !== 'cash');
+        chgLbl.textContent = posFormatRp(pay.change);
+    }
 }
 
 function hidePosModalErrors() {
@@ -1043,16 +1196,34 @@ function showPosSuccessToast(data) {
     const showLink = document.getElementById('toastShowLink');
 
     const o = data.order || {};
+    const cashChange = Number(window.__lastPosCashChange || 0);
     meta.textContent = `${o.order_no || ''} · ${o.customer_name || '-'}`;
-    const statusBayar = (o.due || 0) <= 0
-        ? '<span class="font-extrabold text-emerald-700 dark:text-emerald-300">LUNAS</span>'
-        : `<span class="font-extrabold text-[#B80C6E] dark:text-[#F472B6]">Sisa Tagihan: ${posFormatRp(o.due)}</span>`;
+
+    let statusBayar = '<span class="font-extrabold text-emerald-700 dark:text-emerald-300">LUNAS</span>';
+    if ((o.due || 0) > 0 && (o.paid || 0) > 0) {
+        statusBayar = `<span class="font-extrabold text-amber-700 dark:text-amber-300">DP / BELUM LUNAS (Sisa: ${posFormatRp(o.due)})</span>`;
+    } else if ((o.due || 0) > 0) {
+        statusBayar = `<span class="font-extrabold text-[#B80C6E] dark:text-[#F472B6]">BELUM LUNAS (Sisa: ${posFormatRp(o.due)})</span>`;
+    }
+
+    const changeRow = cashChange > 0
+        ? `<div class="mt-0.5 flex items-center justify-between gap-2">
+               <span class="text-slate-600 dark:text-[#D5C7C0]">Kembalian Cash:</span>
+               <span class="font-mono font-extrabold text-emerald-700 dark:text-emerald-300">${posFormatRp(cashChange)}</span>
+           </div>`
+        : '';
 
     summary.innerHTML = `
         <div class="flex items-center justify-between gap-2">
             <span class="text-slate-600 dark:text-[#D5C7C0]">Total Order:</span>
             <span class="font-mono font-extrabold text-slate-900 dark:text-white">${posFormatRp(o.total || 0)}</span>
         </div>
+        ${(o.paid || 0) > 0 ? `
+        <div class="mt-0.5 flex items-center justify-between gap-2">
+            <span class="text-slate-600 dark:text-[#D5C7C0]">Sudah Dibayar:</span>
+            <span class="font-mono font-bold text-slate-800 dark:text-[#E5D7CF]">${posFormatRp(o.paid || 0)}</span>
+        </div>` : ''}
+        ${changeRow}
         <div class="mt-0.5 flex items-center justify-between gap-2">
             <span class="text-slate-600 dark:text-[#D5C7C0]">Status Pembayaran:</span>
             <span>${statusBayar}</span>
@@ -1111,11 +1282,9 @@ function resetStep2Fields() {
     document.getElementById('mDueAt').value = '';
     document.getElementById('mDiscount').value = 0;
     document.getElementById('mOtherCost').value = 0;
-    document.getElementById('mDownPayment').value = 0;
-    document.getElementById('mCashPaid').value = 0;
-    document.getElementById('mNoncashPaid').value = 0;
+    document.getElementById('mPayMethod').value = 'cash';
+    document.getElementById('mCustomerMoney').value = '';
     document.getElementById('mPaymentRef').value = '';
-    document.getElementById('mCashReceived').value = '';
     document.getElementById('mNcName').value = '';
     document.getElementById('mNcPhone').value = '';
     document.getElementById('mNcAddress').value = '';
@@ -1123,7 +1292,10 @@ function resetStep2Fields() {
     if (sel && sel.options.length > 0 && sel.value === 'new') {
         sel.selectedIndex = 0;
     }
-    toggleModalNewCustomer();
+    const phoneInp = document.getElementById('mCustomerPhone');
+    if (phoneInp) phoneInp.value = '';
+    toggleModalNewCustomer(true);
+    onModalPayMethodChange();
 }
 
 async function submitPosOrder() {
@@ -1139,8 +1311,12 @@ async function submitPosOrder() {
         return;
     }
 
+    const pay = computeSimplePaymentBreakdown();
+    window.__lastPosCashChange = pay.change;
+
     const payload = {
         customer_id: customerVal,
+        customer_phone: document.getElementById('mCustomerPhone')?.value.trim() || '',
         nc_name: document.getElementById('mNcName').value.trim(),
         nc_phone: document.getElementById('mNcPhone').value.trim(),
         nc_city: document.getElementById('mNcCity').value.trim(),
@@ -1155,10 +1331,11 @@ async function submitPosOrder() {
         discount: parseInt(document.getElementById('mDiscount').value) || 0,
         tax_percent: parseFloat(document.getElementById('mTaxPct').value) || 0,
         other_cost: parseInt(document.getElementById('mOtherCost').value) || 0,
-        down_payment: parseInt(document.getElementById('mDownPayment').value) || 0,
-        cash_paid: parseInt(document.getElementById('mCashPaid').value) || 0,
-        noncash_paid: parseInt(document.getElementById('mNoncashPaid').value) || 0,
-        payment_ref: document.getElementById('mPaymentRef').value.trim(),
+        down_payment: pay.down_payment,
+        cash_paid: pay.cash_paid,
+        noncash_paid: pay.noncash_paid,
+        cash_received: pay.method === 'cash' ? pay.money : 0,
+        payment_ref: pay.payment_ref,
         items: posCart.map(it => ({
             product_id: it.product_id,
             description: it.description,

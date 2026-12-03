@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Customer;
 use App\Models\Order;
+use App\Models\Setting;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
@@ -102,6 +103,7 @@ class MonitorController extends Controller
             'customerGroups' => $customerGroups,
             'customers' => $customers,
             'nextMap' => $nextMap,
+            'businessName' => Setting::current()->business_name,
             'tvMode' => $request->boolean('tv'),
             'overdueCount' => $orders->filter(fn ($o) => $o->status !== 'selesai' && $o->due_at && $o->due_at->isPast())->count(),
             'filters' => [

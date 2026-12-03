@@ -21,6 +21,7 @@ class DatabaseSeeder extends Seeder
                 'name' => 'Admin Sakinah',
                 'username' => 'admin',
                 'role' => 'admin',
+                'is_active' => true,
                 'email' => 'admin@percetakan-sakinah.test',
                 'password' => 'sakinah2027',
             ]
@@ -32,6 +33,7 @@ class DatabaseSeeder extends Seeder
                 'name' => 'Kasir Sakinah',
                 'username' => 'kasir',
                 'role' => 'kasir',
+                'is_active' => true,
                 'email' => 'kasir@percetakan-sakinah.test',
                 'password' => 'kasir2027',
             ]

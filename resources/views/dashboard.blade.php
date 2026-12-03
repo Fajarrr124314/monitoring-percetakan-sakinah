@@ -12,31 +12,43 @@
 <div class="space-y-6">
     {{-- KPI Strip --}}
     <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <div class="sakinah-card p-5 border-t-3 border-t-[#0E94D4]">
-            <div class="text-[11px] font-bold uppercase tracking-wider text-[#6E5C59]">Omzet Bulan Ini</div>
-            <div class="mt-1.5 font-mono text-2xl font-extrabold text-[#241414] tabular-nums">{{ NotaFormatter::rupiah($monthRevenue) }}</div>
-            <div class="mt-2 flex items-center justify-between text-xs text-[#6E5C59]">
-                <span>Kas Masuk Hari Ini:</span>
-                <a href="{{ route('cashbook.index') }}" class="font-mono font-bold text-[#0E94D4] hover:underline tabular-nums">{{ NotaFormatter::rupiah($todayCashIn) }}</a>
-            </div>
-        </div>
-
         @if ($isAdmin)
+            <div class="sakinah-card p-5 border-t-3 border-t-[#0E94D4]">
+                <div class="text-[11px] font-bold uppercase tracking-wider text-[#6E5C59]">Omzet Bulan Ini</div>
+                <div class="mt-1.5 font-mono text-2xl font-extrabold text-[#241414] tabular-nums">{{ NotaFormatter::rupiah($monthRevenue) }}</div>
+                <div class="mt-2 flex items-center justify-between text-xs text-[#6E5C59]">
+                    <span>Kas Masuk Hari Ini:</span>
+                    <a href="{{ route('cashbook.index') }}" class="font-mono font-bold text-[#0E94D4] hover:underline tabular-nums">{{ NotaFormatter::rupiah($todayCashIn) }}</a>
+                </div>
+            </div>
+
             <div class="sakinah-card p-5 border-t-3 border-t-[#B80C6E]">
-                <div class="text-[11px] font-bold uppercase tracking-wider text-[#6E5C59]">Estimasi Laba Kotor</div>
+                <div class="flex items-center justify-between gap-2">
+                    <div class="text-[11px] font-bold uppercase tracking-wider text-[#6E5C59]">Estimasi Laba Bersih / Kotor</div>
+                    <a href="{{ route('reports.index') }}" class="text-[10px] font-bold text-[#0E94D4] hover:underline">Arsip Bulanan &rarr;</a>
+                </div>
                 <div class="mt-1.5 font-mono text-2xl font-extrabold text-emerald-700 tabular-nums">{{ NotaFormatter::rupiah($monthProfit) }}</div>
                 <div class="mt-2 flex items-center justify-between text-xs text-[#6E5C59]">
-                    <span>Margin Rata-rata:</span>
-                    <span class="font-bold text-[#3B2322]">{{ $monthRevenue > 0 ? round(($monthProfit / $monthRevenue) * 100, 1) : 0 }}%</span>
+                    <span>Modal HPP: <strong class="font-mono text-[#3B2322] tabular-nums">{{ NotaFormatter::rupiah($monthHpp) }}</strong></span>
+                    <span class="font-bold text-[#3B2322]">Margin {{ $monthRevenue > 0 ? round(($monthProfit / $monthRevenue) * 100, 1) : 0 }}%</span>
                 </div>
             </div>
         @else
-            <div class="sakinah-card p-5 border-t-3 border-t-[#B80C6E]">
+            <div class="sakinah-card p-5 border-t-3 border-t-[#0E94D4]">
                 <div class="text-[11px] font-bold uppercase tracking-wider text-[#6E5C59]">Kas Masuk Hari Ini</div>
                 <div class="mt-1.5 font-mono text-2xl font-extrabold text-emerald-700 tabular-nums">{{ NotaFormatter::rupiah($todayCashIn) }}</div>
                 <div class="mt-2 flex items-center justify-between text-xs text-[#6E5C59]">
                     <span>Buku Kas Harian:</span>
                     <a href="{{ route('cashbook.index') }}" class="font-bold text-[#0E94D4] hover:underline">Buka &rarr;</a>
+                </div>
+            </div>
+
+            <div class="sakinah-card p-5 border-t-3 border-t-[#B80C6E]">
+                <div class="text-[11px] font-bold uppercase tracking-wider text-[#6E5C59]">Order Hari Ini</div>
+                <div class="mt-1.5 font-mono text-2xl font-extrabold text-[#241414] tabular-nums">{{ number_format($todayOrderCount) }} Order</div>
+                <div class="mt-2 flex items-center justify-between text-xs text-[#6E5C59]">
+                    <span>Buat Order Baru:</span>
+                    <a href="{{ route('orders.index') }}" class="font-bold text-[#B80C6E] hover:underline">Kasir POS &rarr;</a>
                 </div>
             </div>
         @endif

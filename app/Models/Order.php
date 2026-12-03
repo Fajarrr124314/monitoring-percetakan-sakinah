@@ -20,6 +20,7 @@ class Order extends Model
     protected $fillable = [
         'order_no',
         'customer_id',
+        'customer_phone',
         'title',
         'order_date',
         'due_at',
@@ -95,6 +96,13 @@ class Order extends Model
     public function getStatusLabelAttribute(): string
     {
         return self::STATUSES[$this->status] ?? ucfirst($this->status);
+    }
+
+    public function getContactPhoneAttribute(): string
+    {
+        $direct = trim((string) ($this->customer_phone ?? ''));
+
+        return $direct !== '' ? $direct : trim((string) ($this->customer?->phone ?? ''));
     }
 
     public function getEstimatedProfitAttribute(): int

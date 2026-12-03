@@ -41,23 +41,47 @@
                             -
                         @endif
                     </td>
-                    <td class="px-3 py-2.5 font-mono text-[#6E5C59] whitespace-nowrap">{{ $o->customer?->phone ?: '-' }}</td>
+                    <td class="px-3 py-2.5 font-mono text-[#6E5C59] whitespace-nowrap">
+                        @if ($o->contact_phone !== '')
+                            <div class="inline-flex items-center gap-1.5">
+                                <span>{{ $o->contact_phone }}</span>
+                                @if ($rowWa = NotaFormatter::orderWhatsappUrl($o))
+                                    <a href="{{ $rowWa }}"
+                                       target="_blank"
+                                       rel="noopener noreferrer"
+                                       title="WhatsApp {{ $o->customer?->name ?? 'Konsumen' }} ({{ $o->contact_phone }})"
+                                       class="inline-flex items-center justify-center rounded-md bg-[#25D366] p-1 text-white hover:bg-[#1EBE5D] transition">
+                                        @include('partials.whatsapp-icon', ['class' => 'h-3 w-3'])
+                                    </a>
+                                @endif
+                            </div>
+                        @else
+                            -
+                        @endif
+                    </td>
                     <td class="px-3 py-2.5 text-right font-mono font-bold text-[#241414] tabular-nums whitespace-nowrap">{{ NotaFormatter::money($o->total) }}</td>
                     <td class="px-3 py-2.5 whitespace-nowrap">
                         @if ($o->status === 'batal')
                             <span class="rounded-full border border-rose-200 bg-rose-50 px-2 py-0.5 text-[10px] font-bold text-rose-700">Batal</span>
                         @else
-                            @php $isLunas = $o->due <= 0 && $o->total > 0; @endphp
-                            <form method="POST" action="{{ route('orders.payment', $o) }}" class="inline-block">
-                                @csrf
-                                <select name="payment_status"
-                                        onchange="this.form.submit()"
-                                        aria-label="Status Pembayaran {{ $o->order_no }}"
-                                        class="cursor-pointer rounded-lg border px-2 py-1 text-[11px] font-bold transition focus:outline-none {{ $isLunas ? 'border-emerald-300 bg-emerald-50 text-emerald-800' : 'border-amber-300 bg-amber-50 text-amber-900' }}">
-                                    <option value="belum" @selected(! $isLunas)>Belum Lunas</option>
-                                    <option value="lunas" @selected($isLunas)>Lunas</option>
-                                </select>
-                            </form>
+                            @php
+                                $isLunas = $o->due <= 0 && $o->total > 0;
+                                $canTogglePayment = (auth()->user()?->isAdmin() ?? false) || ! $isLunas;
+                            @endphp
+                            @if ($canTogglePayment)
+                                <form method="POST" action="{{ route('orders.payment', $o) }}" class="inline-block">
+                                    @csrf
+                                    <select name="payment_status"
+                                            onchange="this.form.submit()"
+                                            aria-label="Status Pembayaran {{ $o->order_no }}"
+                                            class="cursor-pointer rounded-lg border px-2 py-1 text-[11px] font-bold transition focus:outline-none {{ $isLunas ? 'border-emerald-300 bg-emerald-50 text-emerald-800' : 'border-amber-300 bg-amber-50 text-amber-900' }}">
+                                        <option value="belum" @selected(! $isLunas)>Belum Lunas</option>
+                                        <option value="lunas" @selected($isLunas)>Lunas</option>
+                                    </select>
+                                </form>
+                            @else
+                                <span class="inline-flex rounded-lg border border-emerald-300 bg-emerald-50 px-2 py-1 text-[11px] font-bold text-emerald-800">Lunas</span>
+                            @endif
                             @if ($o->due > 0)
                                 <div class="mt-0.5 font-mono text-[10px] font-semibold text-[#B80C6E]">
                                     Sisa {{ NotaFormatter::money($o->due) }}
@@ -93,20 +117,22 @@
                     <td class="px-3 py-2.5 text-right whitespace-nowrap">
                         <div class="inline-flex items-center gap-1.5">
                             <a href="{{ route('orders.show', $o) }}" class="rounded-md border border-[#DDD5CA] bg-white px-2 py-1 text-[11px] font-semibold text-[#3B2322] hover:bg-[#FAF7F2]">Nota</a>
-                            <a href="{{ route('orders.edit', $o) }}" class="rounded-md border border-[#DDD5CA] bg-white px-2 py-1 text-[11px] font-semibold text-[#0E94D4] hover:bg-sky-50">Edit</a>
-                            <form method="POST"
-                                  action="{{ route('orders.destroy', $o) }}"
-                                  class="inline"
-                                  data-confirm="Order beserta seluruh rincian item dan riwayatnya akan dihapus permanen."
-                                  data-confirm-title="Hapus Pesanan?"
-                                  data-confirm-label="Nomor Order"
-                                  data-confirm-detail="{{ $o->order_no }} · {{ $o->customer?->name ?? '-' }}"
-                                  data-confirm-button="Ya, Hapus Order"
-                                  data-confirm-tone="danger">
-                                @csrf
-                                @method('DELETE')
-                                <button type="submit" class="rounded-md border border-rose-200 bg-white px-2 py-1 text-[11px] font-semibold text-rose-700 hover:bg-rose-50 cursor-pointer">Hapus</button>
-                            </form>
+                            @if (auth()->user()?->isAdmin())
+                                <a href="{{ route('orders.edit', $o) }}" class="rounded-md border border-[#DDD5CA] bg-white px-2 py-1 text-[11px] font-semibold text-[#0E94D4] hover:bg-sky-50">Edit</a>
+                                <form method="POST"
+                                      action="{{ route('orders.destroy', $o) }}"
+                                      class="inline"
+                                      data-confirm="Order beserta seluruh rincian item dan riwayatnya akan dihapus permanen."
+                                      data-confirm-title="Hapus Pesanan?"
+                                      data-confirm-label="Nomor Order"
+                                      data-confirm-detail="{{ $o->order_no }} · {{ $o->customer?->name ?? '-' }}"
+                                      data-confirm-button="Ya, Hapus Order"
+                                      data-confirm-tone="danger">
+                                    @csrf
+                                    @method('DELETE')
+                                    <button type="submit" class="rounded-md border border-rose-200 bg-white px-2 py-1 text-[11px] font-semibold text-rose-700 hover:bg-rose-50 cursor-pointer">Hapus</button>
+                                </form>
+                            @endif
                         </div>
                     </td>
                 </tr>

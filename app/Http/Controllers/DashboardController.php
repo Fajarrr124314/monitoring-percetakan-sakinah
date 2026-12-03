@@ -77,11 +77,18 @@ class DashboardController extends Controller
             ->whereDate('paid_at', $now->toDateString())
             ->sum('amount');
 
+        $isAdmin = request()->user()?->isAdmin() ?? false;
+        $todayOrderCount = Order::query()
+            ->where('status', '!=', 'batal')
+            ->whereDate('order_date', $now->toDateString())
+            ->count();
+
         return view('dashboard', [
             'counts' => $counts,
-            'monthRevenue' => $monthRevenue,
-            'monthHpp' => $monthHpp,
-            'monthProfit' => $monthRevenue - $monthHpp,
+            'monthRevenue' => $isAdmin ? $monthRevenue : 0,
+            'monthHpp' => $isAdmin ? $monthHpp : 0,
+            'monthProfit' => $isAdmin ? ($monthRevenue - $monthHpp) : 0,
+            'todayOrderCount' => $todayOrderCount,
             'totalReceivable' => $totalReceivable,
             'dueSoonCount' => $dueSoonCount,
             'totalCustomers' => Customer::count(),

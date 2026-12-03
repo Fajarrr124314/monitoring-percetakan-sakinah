@@ -26,6 +26,7 @@
     </div>
 
     {{-- Form Cepat Mutasi Stok (Stok Masuk / Keluar / Opname) --}}
+    @if (auth()->user()?->isAdmin())
     <form method="POST" action="{{ route('stocks.adjust') }}" class="sakinah-card p-5 space-y-3">
         @csrf
         <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[#EFE9E0] pb-2.5">
@@ -68,6 +69,9 @@
             </div>
         </div>
     </form>
+    @else
+        <div class="sakinah-card p-3.5 text-xs text-[#6E5C59]">Mode baca stok untuk Kasir. Penyesuaian stok masuk, keluar manual, dan opname hanya dapat dilakukan oleh Admin.</div>
+    @endif
 
     <div class="grid grid-cols-1 gap-5 xl:grid-cols-3">
         {{-- Daftar Stok Bahan --}}

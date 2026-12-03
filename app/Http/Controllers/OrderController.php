@@ -254,7 +254,7 @@ class OrderController extends Controller
                     ['v' => NotaFormatter::dateNota($o->order_date), 's' => 5, 't' => 's'],
                     ['v' => $o->due_at ? NotaFormatter::dateNota($o->due_at) : '-', 's' => 5, 't' => 's'],
                     ['v' => $o->customer?->name ?? '-', 's' => 4, 't' => 's'],
-                    ['v' => $o->customer?->phone ?? '', 's' => 4, 't' => 's'],
+                    ['v' => $o->contact_phone, 's' => 4, 't' => 's'],
                     ['v' => (int) $o->total, 's' => 6, 't' => 'n'],
                     ['v' => $o->status_label, 's' => 5, 't' => 's'],
                     ['v' => $o->status_note ?: Order::defaultStatusNote($o->status), 's' => 4, 't' => 's'],
@@ -406,6 +406,10 @@ class OrderController extends Controller
     public function store(Request $request): RedirectResponse|JsonResponse
     {
         $validated = $this->validateOrder($request);
+        if (! $request->user()?->isAdmin()) {
+            $validated['enforce_catalog_prices'] = true;
+            $validated['discount'] = 0;
+        }
         $order = $this->orders->saveOrder($validated);
 
         if ($request->expectsJson()) {
@@ -419,6 +423,7 @@ class OrderController extends Controller
                     'order_no' => $order->order_no,
                     'title' => $order->title,
                     'customer_name' => $order->customer?->name ?? '-',
+                    'customer_phone' => $order->contact_phone,
                     'total' => (int) $order->total,
                     'paid' => (int) $order->paid,
                     'due' => (int) $order->due,
@@ -656,6 +661,10 @@ class OrderController extends Controller
                 return back()->with('success', "Pembayaran {$order->order_no} ditandai LUNAS.");
             }
 
+            if (! $request->user()?->isAdmin()) {
+                abort(403, 'Hanya Admin yang dapat membatalkan status lunas.');
+            }
+
             $order->update([
                 'down_payment' => 0,
                 'cash_paid' => 0,
@@ -698,6 +707,10 @@ class OrderController extends Controller
             ]);
 
             return back()->with('success', 'Pembayaran ditandai LUNAS.');
+        }
+
+        if (! $request->user()?->isAdmin()) {
+            abort(403, 'Hanya Admin yang dapat mengubah rincian pembayaran secara manual.');
         }
 
         $data = $request->validate([
@@ -767,6 +780,7 @@ class OrderController extends Controller
     {
         $rules = [
             'customer_id' => 'required|string',
+            'customer_phone' => 'nullable|string|max:50',
             'nc_name' => 'required_if:customer_id,new|nullable|string|max:150',
             'nc_phone' => 'nullable|string|max:50',
             'nc_address' => 'nullable|string|max:255',
@@ -785,6 +799,7 @@ class OrderController extends Controller
             'down_payment' => 'nullable|integer|min:0',
             'cash_paid' => 'nullable|integer|min:0',
             'noncash_paid' => 'nullable|integer|min:0',
+            'cash_received' => 'nullable|integer|min:0',
             'payment_ref' => 'nullable|string|max:120',
             'items' => 'required|array|min:1',
             'items.*.product_id' => 'required|exists:products,id',

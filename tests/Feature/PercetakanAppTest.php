@@ -502,6 +502,8 @@ class PercetakanAppTest extends TestCase
             ->assertSee('posProductGrid')
             ->assertSee('posOrderModal')
             ->assertSee('posSuccessToast')
+            ->assertSee('mPayMethod')
+            ->assertSee('mCustomerMoney')
             ->assertSee($flexy->name);
 
         $this->get('/orders/create?mode=classic')
@@ -513,6 +515,7 @@ class PercetakanAppTest extends TestCase
             'title' => 'Order Via Modal Mengambang',
             'creator_name' => 'Kasir Sakinah',
             'cash_paid' => 40000,
+            'cash_received' => 50000,
             'items' => [
                 [
                     'product_id' => $flexy->id,
@@ -534,10 +537,46 @@ class PercetakanAppTest extends TestCase
             ->assertJsonPath('order.total', 40000)
             ->assertJsonPath('order.due', 0);
 
+        $this->assertDatabaseHas('order_payments', [
+            'order_id' => $res->json('order.id'),
+            'amount' => 40000,
+            'cash_received' => 50000,
+            'change_amount' => 10000,
+        ]);
+
         $this->assertStringContainsString('berhasil dibuat', (string) $res->json('message'));
 
+        // Order dengan DP sebagian -> harus berstatus Belum Lunas (due > 0)
+        $dpRes = $this->postJson('/orders', [
+            'customer_id' => (string) $cust->id,
+            'title' => 'Order Dengan DP Sebagian',
+            'creator_name' => 'Kasir Sakinah',
+            'down_payment' => 15000,
+            'payment_ref' => 'DP Cash',
+            'items' => [
+                [
+                    'product_id' => $flexy->id,
+                    'description' => 'Spanduk DP',
+                    'qty' => 1,
+                    'width' => 200,
+                    'height' => 100,
+                    'dimension_unit' => 'cm',
+                    'unit_price' => 20000,
+                    'unit_hpp' => 10000,
+                    'design_fee' => 0,
+                    'other_fee' => 0,
+                ],
+            ],
+        ]);
+
+        $dpRes->assertCreated()
+            ->assertJsonPath('ok', true)
+            ->assertJsonPath('order.total', 40000)
+            ->assertJsonPath('order.paid', 15000)
+            ->assertJsonPath('order.due', 25000);
+
         $flexy->refresh();
-        $this->assertEquals(38.0, (float) $flexy->stock);
+        $this->assertEquals(36.0, (float) $flexy->stock);
     }
 
     public function test_receivables_card_grid_and_floating_modal_json_payment(): void
@@ -588,5 +627,246 @@ class PercetakanAppTest extends TestCase
             ->assertSee('Nota Tertentu: 1 nota')
             ->assertSee('SO2612-00003');
         $this->assertSame(1, $singleRes->viewData('notaOrdersCount'));
+    }
+
+    public function test_monthly_financial_archive_dashboard_reset_and_excel_export(): void
+    {
+        $cust = Customer::firstOrFail();
+        $flexy = Product::where('code', '0200200003')->firstOrFail();
+        $lastMonth = now('Asia/Jakarta')->subMonthNoOverflow()->startOfMonth()->addDays(5);
+        $lastMonthKey = $lastMonth->format('Y-m');
+
+        // Dashboard omzet & arsip bulan lalu sebelum tambah order bulan lalu
+        $initialRev = $this->get('/')->assertOk()->viewData('monthRevenue');
+        $beforeArchives = collect($this->get('/reports')->assertOk()->viewData('archives'));
+        $beforeLastMonthOmzet = (int) ($beforeArchives->firstWhere('month', $lastMonthKey)['omzet'] ?? 0);
+        $beforeLastMonthCount = (int) ($beforeArchives->firstWhere('month', $lastMonthKey)['count'] ?? 0);
+
+        // Buat order pada bulan lalu (seharusnya TIDAK masuk ke Omzet Bulan Ini di Dashboard, tapi masuk Arsip Bulanan)
+        $this->post('/orders', [
+            'customer_id' => (string) $cust->id,
+            'title' => 'Order Bulan Lalu',
+            'order_date' => $lastMonth->format('Y-m-d\TH:i'),
+            'cash_paid' => 50000,
+            'items' => [
+                [
+                    'product_id' => $flexy->id,
+                    'description' => 'Banner Bulan Lalu',
+                    'qty' => 2,
+                    'width' => 100,
+                    'height' => 100,
+                    'dimension_unit' => 'cm',
+                    'unit_price' => 25000,
+                    'unit_hpp' => 13500,
+                    'design_fee' => 0,
+                    'other_fee' => 0,
+                ],
+            ],
+        ])->assertRedirect();
+
+        // Omzet Bulan Ini di Dashboard tetap ter-reset untuk bulan berjalan (tidak tercampur bulan lalu)
+        $afterRev = $this->get('/')->assertOk()->viewData('monthRevenue');
+        $this->assertSame($initialRev, $afterRev);
+
+        // Arsip Bulanan di /reports menampilkan tambahan order bulan lalu tersebut
+        $repRes = $this->get("/reports?month={$lastMonthKey}")->assertOk();
+        $archives = collect($repRes->viewData('archives'));
+        $archivedLastMonth = $archives->firstWhere('month', $lastMonthKey);
+        $this->assertNotNull($archivedLastMonth);
+        $this->assertSame($beforeLastMonthOmzet + 50000, (int) $archivedLastMonth['omzet']);
+        $this->assertSame($beforeLastMonthCount + 1, (int) $repRes->viewData('summary')['count']);
+
+        // Export Excel Laporan Keuangan (.xlsx) untuk arsip bulan lalu valid ZIP/OOXML
+        $xlsxRes = $this->get("/reports/export?month={$lastMonthKey}");
+        $xlsxRes->assertOk();
+        $bin = $xlsxRes->getContent();
+        $this->assertSame("PK\x03\x04", substr($bin, 0, 4));
+        $this->assertNotFalse(strpos($bin, 'xl/worksheets/sheet1.xml'));
+        $this->assertNotFalse(strpos($bin, 'xl/worksheets/sheet2.xml'));
+        $this->assertNotFalse(strpos($bin, 'xl/worksheets/sheet3.xml'));
+
+        // Kasir dilarang mengakses export laporan keuangan
+        $kasir = User::where('username', 'kasir')->firstOrFail();
+        $this->actingAs($kasir)->get('/reports/export')->assertForbidden();
+    }
+
+    public function test_kasir_security_hardening_price_lock_restrictions_and_deactivation(): void
+    {
+        $admin = User::where('username', 'admin')->firstOrFail();
+        $kasir = User::where('username', 'kasir')->firstOrFail();
+        $cust = Customer::firstOrFail();
+        $flexy = Product::where('code', '0200200003')->firstOrFail();
+        $order = Order::where('total', '>', 0)->firstOrFail();
+        if ($order->due > 0) {
+            $this->actingAs($admin)->post("/orders/{$order->id}/payment", ['quick_settle' => 1])->assertRedirect();
+            $order->refresh();
+        }
+
+        // Admin tidak bisa menonaktifkan akun sendiri
+        $this->actingAs($admin)
+            ->post("/users/{$admin->id}/toggle-active")
+            ->assertRedirect()
+            ->assertSessionHas('error');
+        $this->assertTrue($admin->fresh()->isActive());
+
+        // Kasir melihat Dashboard khusus operasional (tanpa Omzet Bulan Ini)
+        $this->actingAs($kasir)
+            ->get('/')
+            ->assertOk()
+            ->assertSee('Kas Masuk Hari Ini')
+            ->assertSee('Order Hari Ini')
+            ->assertDontSee('Omzet Bulan Ini');
+
+        // Rute sensitif wajib 403 bagi Kasir
+        $this->get('/orders/export')->assertForbidden();
+        $this->get("/orders/{$order->id}/edit")->assertForbidden();
+        $this->put("/orders/{$order->id}", [])->assertForbidden();
+        $this->delete("/orders/{$order->id}")->assertForbidden();
+        $this->post('/stocks/adjust', [
+            'product_id' => $flexy->id,
+            'type' => 'out',
+            'quantity' => 5,
+        ])->assertForbidden();
+        $this->post('/products', [
+            'code' => 'HACK-01',
+            'name' => 'Hack Product',
+            'cost_price' => 0,
+            'price' => 1,
+        ])->assertForbidden();
+        $this->put("/products/{$flexy->id}", [
+            'code' => $flexy->code,
+            'name' => $flexy->name,
+            'cost_price' => 0,
+            'price' => 1,
+        ])->assertForbidden();
+        $this->delete("/products/{$flexy->id}")->assertForbidden();
+
+        $unusedCust = Customer::create(['name' => 'Pelanggan Sementara']);
+        $this->delete("/customers/{$unusedCust->id}")->assertForbidden();
+        $this->post("/users/{$admin->id}/toggle-active")->assertForbidden();
+
+        // Kasir dilarang mengubah nota LUNAS menjadi BELUM LUNAS atau menimpa nominal manual
+        $this->post("/orders/{$order->id}/payment", ['payment_status' => 'belum'])->assertForbidden();
+        $this->post("/orders/{$order->id}/payment", ['down_payment' => 1])->assertForbidden();
+
+        // Kasir mencoba manipulasi harga & diskon saat buat order -> server memaksa harga katalog resmi & diskon 0
+        $res = $this->post('/orders', [
+            'customer_id' => (string) $cust->id,
+            'title' => 'Test Harga Resmi Kasir',
+            'discount' => 999999,
+            'cash_paid' => 50000,
+            'items' => [
+                [
+                    'product_id' => $flexy->id,
+                    'description' => 'Banner Resmi 2x1',
+                    'qty' => 1,
+                    'width' => 200,
+                    'height' => 100,
+                    'dimension_unit' => 'cm',
+                    'unit_price' => 1,
+                    'unit_hpp' => 0,
+                    'design_fee' => 0,
+                    'other_fee' => 0,
+                ],
+            ],
+        ]);
+        $res->assertRedirect();
+
+        $createdOrder = Order::where('title', 'Test Harga Resmi Kasir')->latest('id')->firstOrFail();
+        $expectedSubtotal = (int) round(2 * $flexy->price);
+        $this->assertSame(0, $createdOrder->discount);
+        $this->assertSame($expectedSubtotal, $createdOrder->subtotal);
+        $this->assertSame($flexy->price, $createdOrder->items()->firstOrFail()->unit_price);
+        $this->assertSame($flexy->cost_price, $createdOrder->items()->firstOrFail()->unit_hpp);
+
+        // Nonaktifkan akun kasir lewat Admin -> sesi kasir yang sedang berjalan langsung ditendang & login ditolak
+        $this->actingAs($admin)
+            ->post("/users/{$kasir->id}/toggle-active")
+            ->assertRedirect();
+        $this->assertFalse($kasir->fresh()->isActive());
+
+        // Kasir yang masih memegang sesi langsung dikeluarkan middleware active
+        $this->actingAs($kasir->fresh())
+            ->get('/orders')
+            ->assertRedirect(route('login'));
+        $this->assertGuest();
+
+        // Kasir nonaktif mencoba login kembali ditolak
+        $this->post('/login', [
+            'username' => 'kasir',
+            'password' => 'kasir12345',
+        ])->assertSessionHasErrors('username');
+        $this->assertGuest();
+
+        // Admin mengaktifkan kembali -> kasir bisa akses lagi
+        $this->actingAs($admin)
+            ->post("/users/{$kasir->id}/toggle-active")
+            ->assertRedirect();
+        $this->assertTrue($kasir->fresh()->isActive());
+        $this->actingAs($kasir->fresh())->get('/orders')->assertOk();
+    }
+
+    public function test_customer_phone_on_order_and_whatsapp_links_in_monitor_and_customers(): void
+    {
+        $flexy = Product::where('code', '0200200003')->firstOrFail();
+
+        // Pelanggan tanpa nomor HP awal
+        $custNoPhone = Customer::create(['name' => 'TOKO WA MANDIRI', 'phone' => '']);
+
+        // Buat order sekaligus isi No HP / WhatsApp pelanggan -> order menyimpan nomor & mengisi master pelanggan yang masih kosong
+        $this->post('/orders', [
+            'customer_id' => (string) $custNoPhone->id,
+            'customer_phone' => '0812-3456-7890',
+            'title' => 'Banner Toko WA Mandiri',
+            'status' => 'selesai',
+            'cash_paid' => 50000,
+            'items' => [
+                [
+                    'product_id' => $flexy->id,
+                    'description' => 'Banner Ready',
+                    'qty' => 2,
+                    'width' => 100,
+                    'height' => 100,
+                    'dimension_unit' => 'cm',
+                    'unit_price' => 25000,
+                    'unit_hpp' => 13500,
+                    'design_fee' => 0,
+                    'other_fee' => 0,
+                ],
+            ],
+        ])->assertRedirect();
+
+        $custNoPhone->refresh();
+        $this->assertSame('0812-3456-7890', $custNoPhone->phone);
+
+        $order = Order::where('title', 'Banner Toko WA Mandiri')->latest('id')->firstOrFail();
+        $this->assertSame('0812-3456-7890', $order->contact_phone);
+
+        // Helper normalisasi ke 62... dan pesan selesai
+        $waUrl = NotaFormatter::orderWhatsappUrl($order);
+        $this->assertNotNull($waUrl);
+        $this->assertStringStartsWith('https://wa.me/6281234567890?text=', $waUrl);
+        $this->assertStringContainsString(rawurlencode('SELESAI'), $waUrl);
+
+        // Monitor tampilkan tombol WA Selesai dengan tautan wa.me
+        $this->get('/monitor')
+            ->assertOk()
+            ->assertSee('https://wa.me/6281234567890')
+            ->assertSee('WA Selesai');
+
+        // Monitor kelompok per pelanggan juga menampilkan tombol WA
+        $this->get('/monitor?group_by=customer')
+            ->assertOk()
+            ->assertSee('https://wa.me/6281234567890');
+
+        // Daftar pelanggan & daftar pesanan & detail nota menampilkan tombol WA
+        $this->get('/customers?q=TOKO%20WA')
+            ->assertOk()
+            ->assertSee('https://wa.me/6281234567890');
+
+        $this->get("/orders/{$order->id}")
+            ->assertOk()
+            ->assertSee('WA Pesanan Selesai')
+            ->assertSee('https://wa.me/6281234567890');
     }
 }

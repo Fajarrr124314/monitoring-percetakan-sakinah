@@ -9,6 +9,7 @@
 
 @section('content')
 <div class="space-y-5">
+    @if (auth()->user()?->isAdmin())
     <form method="POST" action="{{ route('products.store') }}" class="sakinah-card p-5 grid grid-cols-1 gap-3 sm:grid-cols-12 sm:items-end">
         @csrf
         <div class="sm:col-span-2">
@@ -62,6 +63,9 @@
             <a href="{{ route('stocks.index') }}" class="font-bold text-[#0E94D4] hover:underline">Kelola Stok Masuk &amp; Opname &rarr;</a>
         </div>
     </form>
+    @else
+        <div class="sakinah-card p-3.5 text-xs text-[#6E5C59]">Daftar harga &amp; stok resmi (mode baca untuk Kasir — penambahan bahan atau ubah harga hanya dapat dilakukan Admin).</div>
+    @endif
 
     <div class="sakinah-card overflow-hidden">
         <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[#EFE9E0] px-5 py-3">
@@ -95,10 +99,13 @@
                                 <span class="text-[#6E5C59]">HPP: {{ NotaFormatter::rupiah($p->cost_price) }}</span>
                             @endif
                             <span class="font-bold text-[#0E94D4]">Jual: {{ NotaFormatter::rupiah($p->price) }} / {{ $p->pricing_unit === 'm2' ? 'm²' : $p->unit_label }}</span>
-                            <span class="font-sans font-semibold text-[#3B2322] group-open:hidden">Edit</span>
+                            @if (auth()->user()?->isAdmin())
+                                <span class="font-sans font-semibold text-[#3B2322] group-open:hidden">Edit</span>
+                            @endif
                         </div>
                     </summary>
 
+                    @if (auth()->user()?->isAdmin())
                     <div class="mt-3 rounded-xl border border-[#E6DFD5] bg-[#FAF7F2] p-3.5">
                         <form method="POST" action="{{ route('products.update', $p) }}" class="grid grid-cols-1 gap-2.5 sm:grid-cols-12 sm:items-end">
                             @csrf
@@ -172,6 +179,7 @@
                             <button type="submit" class="text-xs font-semibold text-rose-600 hover:underline cursor-pointer">Hapus Bahan</button>
                         </form>
                     </div>
+                    @endif
                 </details>
             @endforeach
         </div>

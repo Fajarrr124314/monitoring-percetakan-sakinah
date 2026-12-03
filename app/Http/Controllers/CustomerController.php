@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Customer;
+use App\Models\Setting;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -18,7 +19,9 @@ class CustomerController extends Controller
             ->paginate(30)
             ->withQueryString();
 
-        return view('customers.index', compact('customers', 'q'));
+        $businessName = Setting::current()->business_name;
+
+        return view('customers.index', compact('customers', 'q', 'businessName'));
     }
 
     public function store(Request $request): RedirectResponse
@@ -33,6 +36,7 @@ class CustomerController extends Controller
         ]);
 
         Customer::create($data);
+
         return back()->with('success', 'Pelanggan berhasil ditambahkan.');
     }
 
@@ -48,6 +52,7 @@ class CustomerController extends Controller
         ]);
 
         $customer->update($data);
+
         return back()->with('success', 'Data pelanggan diperbarui.');
     }
 
@@ -57,6 +62,7 @@ class CustomerController extends Controller
             return back()->with('error', 'Pelanggan masih memiliki order sehingga tidak bisa dihapus.');
         }
         $customer->delete();
+
         return back()->with('success', 'Pelanggan dihapus.');
     }
 }

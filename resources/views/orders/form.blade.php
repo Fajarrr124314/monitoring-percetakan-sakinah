@@ -32,16 +32,20 @@
             <h2 class="text-sm font-bold text-[#241414] border-b border-[#EFE9E0] pb-2">Informasi Pelanggan &amp; Order</h2>
 
             <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <div class="sm:col-span-2">
+                <div>
                     <label class="sakinah-label">Pelanggan</label>
-                    <select name="customer_id" id="customerSelect" class="sakinah-input" required onchange="toggleNewCustomer()">
+                    <select name="customer_id" id="customerSelect" class="sakinah-input" required onchange="toggleNewCustomer(true)">
                         @foreach ($customers as $c)
-                            <option value="{{ $c->id }}" @selected(old('customer_id', $order?->customer_id) == $c->id)>
+                            <option value="{{ $c->id }}" data-phone="{{ $c->phone }}" @selected(old('customer_id', $order?->customer_id) == $c->id)>
                                 {{ $c->name }}{{ $c->phone ? " ({$c->phone})" : '' }}
                             </option>
                         @endforeach
                         <option value="new" @selected(old('customer_id') === 'new')>+ Tambah Pelanggan Baru...</option>
                     </select>
+                </div>
+                <div id="customerPhoneWrap">
+                    <label class="sakinah-label">No. HP / WhatsApp Pelanggan</label>
+                    <input type="text" name="customer_phone" id="customerPhoneInput" value="{{ old('customer_phone', $order?->contact_phone ?? '') }}" placeholder="Contoh: 081234567890" class="sakinah-input font-mono">
                 </div>
 
                 {{-- Pelanggan Baru Inline --}}
@@ -218,13 +222,20 @@ function toCm(val, unit) {
     return v;
 }
 
-function toggleNewCustomer() {
+function toggleNewCustomer(syncPhone = false) {
     const sel = document.getElementById('customerSelect');
     const box = document.getElementById('newCustomerBox');
+    const phoneWrap = document.getElementById('customerPhoneWrap');
+    const phoneInp = document.getElementById('customerPhoneInput');
     const nameInput = document.getElementById('ncName');
     const isNew = sel.value === 'new';
     box.classList.toggle('hidden', !isNew);
+    if (phoneWrap) phoneWrap.classList.toggle('hidden', isNew);
     if (nameInput) nameInput.required = isNew;
+    if (!isNew && phoneInp && (syncPhone || phoneInp.value === '')) {
+        const opt = sel.options[sel.selectedIndex];
+        phoneInp.value = opt?.dataset?.phone || '';
+    }
 }
 
 function addItemRow(preset = null) {
@@ -257,8 +268,8 @@ function addItemRow(preset = null) {
                 <select name="items[${i}][product_id]" class="sakinah-input prod-sel" onchange="onProductChange(this)">${optionsHtml}</select>
             </div>
             <div class="md:col-span-4">
-                <label class="sakinah-label">Nama Pekerjaan / File</label>
-                <input type="text" name="items[${i}][description]" value="${escapeHtml(it.description)}" placeholder="Misal: SPANDUK PROMO" class="sakinah-input">
+                <label class="sakinah-label">Nama Pesanan / Pekerjaan (tampil di nota)</label>
+                <input type="text" name="items[${i}][description]" value="${escapeHtml(it.description)}" placeholder="Otomatis pakai judul order jika kosong" class="sakinah-input">
             </div>
             <div class="md:col-span-3">
                 <label class="sakinah-label">Finishing / Catatan</label>

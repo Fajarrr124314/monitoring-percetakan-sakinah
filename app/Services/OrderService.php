@@ -39,15 +39,29 @@ class OrderService
     {
         return DB::transaction(function () use ($data, $existing): Order {
             $customerId = $data['customer_id'];
+            $submittedPhone = trim((string) ($data['customer_phone'] ?? ''));
+
             if ($customerId === 'new') {
+                $newPhone = trim((string) ($data['nc_phone'] ?? '')) ?: $submittedPhone;
                 $customer = Customer::create([
                     'name' => trim((string) $data['nc_name']),
-                    'phone' => trim((string) ($data['nc_phone'] ?? '')),
+                    'phone' => $newPhone,
                     'address' => trim((string) ($data['nc_address'] ?? '')),
                     'city' => trim((string) ($data['nc_city'] ?? '')),
                     'province' => trim((string) ($data['nc_province'] ?? '')),
                 ]);
                 $customerId = $customer->id;
+                $orderPhone = $newPhone;
+            } else {
+                $customer = Customer::find((int) $customerId);
+                $orderPhone = $submittedPhone !== ''
+                    ? $submittedPhone
+                    : trim((string) ($existing?->customer_phone ?: $customer?->phone ?? ''));
+
+                if ($customer && $submittedPhone !== '' && trim((string) $customer->phone) === ''
+                    && ! str_contains(strtolower($customer->name), 'umum')) {
+                    $customer->update(['phone' => $submittedPhone]);
+                }
             }
 
             $productIds = collect($data['items'])->pluck('product_id')->filter()->unique()->all();
@@ -57,15 +71,17 @@ class OrderService
             $totalHpp = 0;
             $preparedItems = [];
 
+            $enforceCatalog = ! empty($data['enforce_catalog_prices']);
+
             foreach (array_values($data['items']) as $idx => $raw) {
                 /** @var ?Product $product */
                 $product = isset($raw['product_id']) ? $products->get((int) $raw['product_id']) : null;
                 $pricingUnit = $product?->pricing_unit ?? ($raw['pricing_unit'] ?? 'm2');
                 $unitLabel = $product?->unit_label ?? ($raw['unit_label'] ?? 'PCS');
-                $unitPrice = isset($raw['unit_price']) && $raw['unit_price'] !== ''
+                $unitPrice = (! $enforceCatalog && isset($raw['unit_price']) && $raw['unit_price'] !== '')
                     ? (int) $raw['unit_price']
                     : (int) ($product?->price ?? 0);
-                $unitHpp = isset($raw['unit_hpp']) && $raw['unit_hpp'] !== ''
+                $unitHpp = (! $enforceCatalog && isset($raw['unit_hpp']) && $raw['unit_hpp'] !== '')
                     ? (int) $raw['unit_hpp']
                     : (int) ($product?->cost_price ?? 0);
 
@@ -107,7 +123,7 @@ class OrderService
                 ];
             }
 
-            $discount = max(0, (int) ($data['discount'] ?? 0));
+            $discount = $enforceCatalog ? 0 : max(0, (int) ($data['discount'] ?? 0));
             $taxPct = max(0.0, min(100.0, (float) ($data['tax_percent'] ?? 0)));
             $otherCost = max(0, (int) ($data['other_cost'] ?? 0));
             $dpp = max(0, $subtotal - $discount);
@@ -126,6 +142,7 @@ class OrderService
 
             $attrs = [
                 'customer_id' => (int) $customerId,
+                'customer_phone' => $orderPhone !== '' ? $orderPhone : null,
                 'title' => trim((string) ($data['title'] ?? '')),
                 'order_date' => $orderDate,
                 'due_at' => $dueAt,
@@ -182,17 +199,23 @@ class OrderService
                 'actor_name' => $attrs['creator_name'],
             ]);
 
+            $cashReceivedInput = max(0, (int) ($data['cash_received'] ?? 0));
+
             foreach ([
                 'dp' => (int) $attrs['down_payment'],
                 'tunai' => (int) $attrs['cash_paid'],
                 'non_tunai' => (int) $attrs['noncash_paid'],
             ] as $method => $amt) {
                 if ($amt > 0) {
+                    $cashRecv = $method === 'tunai' ? $cashReceivedInput : 0;
+                    $chg = ($method === 'tunai' && $cashRecv > $amt) ? ($cashRecv - $amt) : 0;
                     OrderPayment::create([
                         'order_id' => $order->id,
                         'amount' => $amt,
                         'method' => $method,
                         'reference' => $attrs['payment_ref'],
+                        'cash_received' => $cashRecv,
+                        'change_amount' => $chg,
                         'note' => 'Pembayaran awal order '.$order->order_no,
                         'actor_name' => $attrs['creator_name'],
                         'paid_at' => $orderDate,

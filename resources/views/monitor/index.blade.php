@@ -95,10 +95,22 @@
                             </div>
                         </div>
                         @if ($grp['customer_id'])
-                            <a href="{{ route('orders.index', ['customer_id' => $grp['customer_id'], 'view' => 'nota']) }}"
-                               class="rounded-lg bg-[#3B2322] px-2.5 py-1 text-[10px] font-bold text-white hover:bg-[#0E94D4] transition">
-                                Nota Grup &rarr;
-                            </a>
+                            <div class="flex items-center gap-1.5">
+                                @if ($grpWa = NotaFormatter::whatsappUrl($grp['phone'] ?? '', "Halo {$grp['name']}, informasi pesanan Anda di " . ($businessName ?? 'Percetakan Sakinah') . '.'))
+                                    <a href="{{ $grpWa }}"
+                                       target="_blank"
+                                       rel="noopener noreferrer"
+                                       title="WhatsApp {{ $grp['name'] }}"
+                                       class="inline-flex items-center gap-1 rounded-lg bg-[#25D366] px-2 py-1 text-[10px] font-bold text-white hover:bg-[#1EBE5D] transition">
+                                        @include('partials.whatsapp-icon', ['class' => 'h-3 w-3 shrink-0'])
+                                        <span>WA</span>
+                                    </a>
+                                @endif
+                                <a href="{{ route('orders.index', ['customer_id' => $grp['customer_id'], 'view' => 'nota']) }}"
+                                   class="rounded-lg bg-[#3B2322] px-2.5 py-1 text-[10px] font-bold text-white hover:bg-[#0E94D4] transition">
+                                    Nota Grup &rarr;
+                                </a>
+                            </div>
                         @endif
                     </div>
 

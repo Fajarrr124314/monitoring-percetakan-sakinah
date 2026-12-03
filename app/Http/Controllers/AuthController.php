@@ -39,6 +39,17 @@ class AuthController extends Controller
         }
 
         if ($attempted) {
+            $user = Auth::user();
+            if ($user && ! $user->isActive()) {
+                Auth::logout();
+                $request->session()->invalidate();
+                $request->session()->regenerateToken();
+
+                return back()
+                    ->withErrors(['username' => 'Akun Anda telah dinonaktifkan oleh Admin.'])
+                    ->onlyInput('username');
+            }
+
             $request->session()->regenerate();
 
             return redirect()->intended(route('dashboard'));
