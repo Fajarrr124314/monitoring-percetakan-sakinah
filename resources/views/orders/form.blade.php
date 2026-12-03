@@ -3,6 +3,12 @@
     $isAdmin = auth()->user()?->isAdmin() ?? false;
     $usePosGrid = ! $isEdit && request()->query('mode') !== 'classic';
     $action = $isEdit ? route('orders.update', $order) : route('orders.store');
+    $priceTiers = $priceTiers ?? \App\Models\PriceTier::orderBy('sort_order')->orderBy('id')->get();
+    $defaultTier = $priceTiers->firstWhere('is_default', true) ?? $priceTiers->first();
+    $selectedTierId = old('price_tier_id', $order?->price_tier_id ?? $defaultTier?->id);
+    $classicProductsPayload = $products->map(function ($p) {
+        return array_merge($p->toArray(), ['tier_prices' => $p->tierPriceMap()]);
+    })->values();
 @endphp
 @extends('layouts.app')
 
@@ -97,6 +103,16 @@
                         @endforeach
                     </select>
                 </div>
+                @if ($priceTiers->isNotEmpty())
+                    <div>
+                        <label class="sakinah-label">Kategori Harga</label>
+                        <select name="price_tier_id" id="priceTierSelect" onchange="onClassicPriceTierChange()" class="sakinah-input font-semibold">
+                            @foreach ($priceTiers as $tier)
+                                <option value="{{ $tier->id }}" @selected((string) $selectedTierId === (string) $tier->id)>{{ $tier->name }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+                @endif
                 <div>
                     <label class="sakinah-label">Keterangan Status (kolom Excel)</label>
                     <input type="text" name="status_note" value="{{ old('status_note', $order?->status_note ?? '') }}" placeholder="Kosong = otomatis sesuai status" class="sakinah-input">
@@ -201,7 +217,7 @@
 
 @push('scripts')
 <script>
-const PRODUCTS = @json($products->values());
+const PRODUCTS = @json($classicProductsPayload);
 const INITIAL_ITEMS = @json($initialItems);
 const IS_CLASSIC_ADMIN = @json($isAdmin);
 let rowIdx = 0;
@@ -329,11 +345,31 @@ function escapeHtml(s) {
     return String(s || '').replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
 }
 
+function getClassicProductPrice(p) {
+    if (!p) return 0;
+    const tierId = document.getElementById('priceTierSelect')?.value || '';
+    if (tierId && p.tier_prices && p.tier_prices[String(tierId)] !== undefined) {
+        return Number(p.tier_prices[String(tierId)]) || 0;
+    }
+    return Number(p.price) || 0;
+}
+
+function onClassicPriceTierChange() {
+    document.querySelectorAll('.item-row').forEach(row => {
+        const pid = row.querySelector('.prod-sel')?.value;
+        const p = PMAP[String(pid)];
+        if (p) {
+            row.querySelector('.inp-price').value = getClassicProductPrice(p);
+        }
+    });
+    recalcTotals();
+}
+
 function onProductChange(sel) {
     const row = sel.closest('.item-row');
     const p = PMAP[String(sel.value)];
     if (!p || !row) return;
-    row.querySelector('.inp-price').value = p.price;
+    row.querySelector('.inp-price').value = getClassicProductPrice(p);
     row.querySelector('.inp-hpp').value = p.cost_price;
     recalcTotals();
 }

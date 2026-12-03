@@ -3,13 +3,19 @@
 <head>
 <meta charset="utf-8">
 <title>{{ $order->order_no }}</title>
+@php
+    $notaSettings = $settings ?? \App\Models\Setting::current();
+    $notaCfg = $notaSettings->notaConfig();
+    $pdfFont = $notaSettings->notaPdfFontFamily();
+@endphp
 <style>
     @page { margin: 0; }
     * { box-sizing: border-box; }
     body {
         margin: 0;
         padding: 0;
-        font-family: Helvetica, Arial, sans-serif;
+        font-family: {{ $pdfFont }};
+        letter-spacing: {{ $notaCfg['letter_spacing'] }}pt;
         color: #000000;
         background: #ffffff;
     }
@@ -34,7 +40,7 @@
 
 @foreach ($pages as $p)
     <div class="pdf-page">
-        @if (!empty($logoDataUri))
+        @if (!empty($logoDataUri) && ($p['show_logo'] ?? true))
             <img src="{{ $logoDataUri }}" alt="Logo" style="
                 position: absolute;
                 left: {{ $p['logo']['x'] * $scale + $offsetX }}pt;
@@ -71,7 +77,8 @@
                 left: {{ $left }}pt;
                 width: {{ $w }}pt;
                 font-size: {{ $tSize }}pt;
-                line-height: 1.2;
+                line-height: {{ $notaCfg['line_height'] }};
+                letter-spacing: {{ $notaCfg['letter_spacing'] * $scale }}pt;
                 font-weight: {{ $t['bold'] ? 'bold' : 'normal' }};
                 text-align: {{ $t['align'] }};
                 white-space: nowrap;

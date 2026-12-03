@@ -59,6 +59,9 @@ Route::middleware(['auth', 'active'])->group(function () {
         Route::post('/stocks/adjust', [StockController::class, 'adjust'])->name('stocks.adjust');
 
         Route::resource('products', ProductController::class)->only(['store', 'update', 'destroy']);
+        Route::post('/price-tiers', [ProductController::class, 'storeTier'])->name('price-tiers.store');
+        Route::put('/price-tiers/{tier}', [ProductController::class, 'updateTier'])->name('price-tiers.update');
+        Route::delete('/price-tiers/{tier}', [ProductController::class, 'destroyTier'])->name('price-tiers.destroy');
         Route::delete('/customers/{customer}', [CustomerController::class, 'destroy'])->name('customers.destroy');
 
         Route::get('/hpp', [HppController::class, 'index'])->name('hpp.index');

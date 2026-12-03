@@ -30,9 +30,44 @@ class Product extends Model
         'is_active' => 'boolean',
     ];
 
+    public function prices(): HasMany
+    {
+        return $this->hasMany(ProductPrice::class);
+    }
+
     public function stockMovements(): HasMany
     {
         return $this->hasMany(StockMovement::class)->latest();
+    }
+
+    /** Ambil harga jual produk berdasarkan kategori harga (fallback ke harga default produk). */
+    public function priceForTier(?int $tierId = null): int
+    {
+        if ($tierId !== null) {
+            $matched = $this->relationLoaded('prices')
+                ? $this->prices->firstWhere('price_tier_id', $tierId)
+                : $this->prices()->where('price_tier_id', $tierId)->first();
+
+            if ($matched !== null && (int) $matched->price > 0) {
+                return (int) $matched->price;
+            }
+        }
+
+        return (int) $this->price;
+    }
+
+    /** Peta harga per tier_id untuk keperluan JSON frontend POS/Form. */
+    public function tierPriceMap(): array
+    {
+        $map = [];
+        $rows = $this->relationLoaded('prices') ? $this->prices : $this->prices()->get();
+        foreach ($rows as $row) {
+            if ((int) $row->price > 0) {
+                $map[(string) $row->price_tier_id] = (int) $row->price;
+            }
+        }
+
+        return $map;
     }
 
     public function getStockUnitAttribute(): string

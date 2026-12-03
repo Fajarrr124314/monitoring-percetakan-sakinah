@@ -6,6 +6,7 @@ use App\Models\Customer;
 use App\Models\HppCalculation;
 use App\Models\Order;
 use App\Models\OrderPayment;
+use App\Models\PriceTier;
 use App\Models\Product;
 use App\Models\Setting;
 use App\Models\StockMovement;
@@ -954,5 +955,97 @@ class PercetakanAppTest extends TestCase
         ])->assertUnprocessable()->assertJsonValidationErrors('installment_amount');
         $this->post("/orders/{$order->id}/payment", ['quick_settle' => 1])->assertSessionHas('error');
         $this->assertSame(35000, (int) $order->fresh()->paid);
+    }
+
+    public function test_price_tiers_multi_price_order_and_nota_layout_customization(): void
+    {
+        $admin = User::where('username', 'admin')->firstOrFail();
+        $kasir = User::where('username', 'kasir')->firstOrFail();
+        $cust = Customer::firstOrFail();
+        $flexy = Product::where('code', '0200200003')->firstOrFail();
+
+        $resellerTier = PriceTier::where('slug', 'reseller')->firstOrFail();
+
+        // Kasir dilarang mengelola kategori harga
+        $this->actingAs($kasir)->post('/price-tiers', ['name' => 'VIP'])->assertForbidden();
+
+        // Admin menambah kategori harga baru & mengatur harga Reseller pada produk
+        $this->actingAs($admin)->post('/price-tiers', ['name' => 'Grosir'])->assertRedirect();
+        $grosirTier = PriceTier::where('name', 'Grosir')->firstOrFail();
+
+        $this->put("/products/{$flexy->id}", [
+            'code' => $flexy->code,
+            'name' => $flexy->name,
+            'category' => $flexy->category,
+            'pricing_unit' => $flexy->pricing_unit,
+            'unit_label' => $flexy->unit_label,
+            'cost_price' => $flexy->cost_price,
+            'price' => 25000,
+            'is_active' => 1,
+            'prices' => [
+                $resellerTier->id => 18000,
+                $grosirTier->id => 15000,
+            ],
+        ])->assertRedirect();
+
+        $this->assertSame(18000, $flexy->fresh('prices')->priceForTier($resellerTier->id));
+        $this->assertSame(15000, $flexy->fresh('prices')->priceForTier($grosirTier->id));
+
+        // Kasir order dengan memilih harga Reseller (meski kirim unit_price=1, server wajib pakai harga resmi Reseller 18.000)
+        $this->actingAs($kasir)->post('/orders', [
+            'customer_id' => (string) $cust->id,
+            'price_tier_id' => $resellerTier->id,
+            'title' => 'Order Reseller Test',
+            'cash_paid' => 36000,
+            'items' => [
+                [
+                    'product_id' => $flexy->id,
+                    'description' => 'Banner Reseller',
+                    'qty' => 2,
+                    'width' => 100,
+                    'height' => 100,
+                    'dimension_unit' => 'cm',
+                    'unit_price' => 1,
+                    'unit_hpp' => 0,
+                    'design_fee' => 0,
+                    'other_fee' => 0,
+                ],
+            ],
+        ])->assertRedirect();
+
+        $resellerOrder = Order::where('title', 'Order Reseller Test')->latest('id')->firstOrFail();
+        $this->assertSame($resellerTier->id, $resellerOrder->price_tier_id);
+        $this->assertSame('Reseller', $resellerOrder->price_tier_name);
+        $this->assertSame(36000, $resellerOrder->total);
+        $this->assertSame(18000, $resellerOrder->items()->firstOrFail()->unit_price);
+
+        // Pengaturan tata letak nota, font continuous form & spasi huruf tersimpan dan muncul di preview
+        $this->actingAs($admin)->post('/settings', [
+            'business_name' => 'Percetakan Sakinah',
+            'order_prefix' => 'SO',
+            'default_tax_percent' => 0,
+            'nota_font_family' => 'courier',
+            'nota_font_scale' => 1.05,
+            'nota_letter_spacing' => 0.6,
+            'nota_line_height' => 1.35,
+            'nota_default_orientation' => 'landscape',
+            'nota_offset_x_pt' => 4,
+            'nota_offset_y_pt' => -2,
+            'nota_doc_title' => 'Nota Resmi',
+            'nota_signature_left' => 'Kasir',
+            'nota_signature_right' => 'Pelanggan',
+            'nota_show_header_kop' => '1',
+            'nota_show_logo' => '1',
+            'nota_show_tagline' => '1',
+            'nota_show_customer_address' => '1',
+            'nota_show_terbilang' => '1',
+            'nota_show_signatures' => '1',
+            'nota_show_footer_notes' => '1',
+        ])->assertRedirect();
+
+        $this->get("/orders/{$resellerOrder->id}")
+            ->assertOk()
+            ->assertSee('letter-spacing: 0.6pt', false)
+            ->assertSee('Nota Resmi');
     }
 }

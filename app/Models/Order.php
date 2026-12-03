@@ -21,6 +21,8 @@ class Order extends Model
         'order_no',
         'customer_id',
         'customer_phone',
+        'price_tier_id',
+        'price_tier_name',
         'title',
         'order_date',
         'due_at',
@@ -61,6 +63,11 @@ class Order extends Model
     public function customer(): BelongsTo
     {
         return $this->belongsTo(Customer::class);
+    }
+
+    public function priceTier(): BelongsTo
+    {
+        return $this->belongsTo(PriceTier::class);
     }
 
     public function items(): HasMany

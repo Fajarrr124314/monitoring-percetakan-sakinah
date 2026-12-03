@@ -6,6 +6,7 @@ use App\Models\Customer;
 use App\Models\HppCalculation;
 use App\Models\Order;
 use App\Models\OrderPayment;
+use App\Models\PriceTier;
 use App\Models\Product;
 use App\Models\Setting;
 use App\Services\HppCalculatorService;
@@ -339,7 +340,8 @@ class OrderController extends Controller
     public function create(Request $request): View
     {
         $customers = Customer::orderBy('name')->get();
-        $products = Product::where('is_active', true)->orderBy('name')->get();
+        $products = Product::with('prices')->where('is_active', true)->orderBy('name')->get();
+        $priceTiers = PriceTier::orderBy('sort_order')->orderBy('id')->get();
         $settings = Setting::current();
 
         $prefillItems = [];
@@ -399,6 +401,7 @@ class OrderController extends Controller
             'order' => null,
             'customers' => $customers,
             'products' => $products,
+            'priceTiers' => $priceTiers,
             'settings' => $settings,
             'initialTitle' => $prefillTitle,
             'initialItems' => $prefillItems,
@@ -469,7 +472,8 @@ class OrderController extends Controller
     {
         $order->load(['customer', 'items']);
         $customers = Customer::orderBy('name')->get();
-        $products = Product::where('is_active', true)->orderBy('name')->get();
+        $products = Product::with('prices')->where('is_active', true)->orderBy('name')->get();
+        $priceTiers = PriceTier::orderBy('sort_order')->orderBy('id')->get();
         $settings = Setting::current();
 
         $initialItems = $order->items->map(function ($it) {
@@ -504,6 +508,7 @@ class OrderController extends Controller
             'order' => $order,
             'customers' => $customers,
             'products' => $products,
+            'priceTiers' => $priceTiers,
             'settings' => $settings,
             'initialTitle' => $order->title,
             'initialItems' => $initialItems,
@@ -856,6 +861,7 @@ class OrderController extends Controller
         $rules = [
             'customer_id' => 'required|string',
             'customer_phone' => 'nullable|string|max:50',
+            'price_tier_id' => 'nullable|integer|exists:price_tiers,id',
             'nc_name' => 'required_if:customer_id,new|nullable|string|max:150',
             'nc_phone' => 'nullable|string|max:50',
             'nc_address' => 'nullable|string|max:255',

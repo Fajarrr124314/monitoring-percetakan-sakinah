@@ -9,7 +9,49 @@
 
 @section('content')
 <div class="space-y-5">
+    @php
+        $defaultTier = $priceTiers->firstWhere('is_default', true) ?? $priceTiers->first();
+        $extraTiers = $priceTiers->filter(fn ($t) => $defaultTier ? $t->id !== $defaultTier->id : true);
+    @endphp
+
     @if (auth()->user()?->isAdmin())
+    {{-- Kelola Kategori Harga (End User, Reseller, dll) --}}
+    <div class="sakinah-card p-4 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[#EFE9E0] pb-2.5">
+            <div>
+                <h2 class="text-sm font-bold text-[#241414]">Kategori Harga Pelanggan (End User / Reseller / Lainnya)</h2>
+                <p class="text-[11px] text-[#6E5C59]">Tambah atau ubah kategori harga di sini, lalu atur nominal harganya pada masing-masing bahan di bawah.</p>
+            </div>
+            <form method="POST" action="{{ route('price-tiers.store') }}" class="flex items-center gap-2">
+                @csrf
+                <input type="text" name="name" required placeholder="Tambah kategori (mis: Grosir)" class="sakinah-input w-52 text-xs">
+                <button type="submit" class="btn-cyan text-xs shrink-0">+ Kategori Harga</button>
+            </form>
+        </div>
+        <div class="flex flex-wrap gap-2">
+            @foreach ($priceTiers as $tier)
+                <div class="flex items-center gap-1.5 rounded-xl border border-[#E6DFD5] bg-[#FAF7F2] px-2.5 py-1.5 text-xs">
+                    <form method="POST" action="{{ route('price-tiers.update', $tier) }}" class="flex items-center gap-1.5">
+                        @csrf
+                        @method('PUT')
+                        <input type="text" name="name" value="{{ $tier->name }}" required class="w-28 rounded border border-[#DDD5CA] bg-white px-2 py-0.5 text-xs font-bold text-[#241414]">
+                        @if ($tier->is_default)
+                            <span class="rounded bg-sky-100 px-1.5 py-0.5 text-[10px] font-bold text-[#0E82C4]">Utama</span>
+                        @endif
+                        <button type="submit" class="rounded bg-[#3B2322] px-2 py-0.5 text-[10px] font-bold text-white hover:bg-[#0E94D4] cursor-pointer">Ubah</button>
+                    </form>
+                    @if (! $tier->is_default)
+                        <form method="POST" action="{{ route('price-tiers.destroy', $tier) }}" data-confirm="Kategori harga ini beserta harga khususnya akan dihapus." data-confirm-title="Hapus Kategori Harga?" data-confirm-detail="{{ $tier->name }}" data-confirm-button="Ya, Hapus" data-confirm-tone="danger">
+                            @csrf
+                            @method('DELETE')
+                            <button type="submit" class="rounded px-1.5 py-0.5 text-[11px] font-bold text-rose-600 hover:bg-rose-50 cursor-pointer" title="Hapus">&times;</button>
+                        </form>
+                    @endif
+                </div>
+            @endforeach
+        </div>
+    </div>
+
     <form method="POST" action="{{ route('products.store') }}" class="sakinah-card p-5 grid grid-cols-1 gap-3 sm:grid-cols-12 sm:items-end">
         @csrf
         <div class="sm:col-span-2">
@@ -40,12 +82,19 @@
             <input type="number" min="0" name="cost_price" value="0" required class="sakinah-input font-mono">
         </div>
         <div class="sm:col-span-1">
-            <label class="sakinah-label">Jual (Rp)</label>
+            <label class="sakinah-label">{{ $defaultTier?->name ?? 'End User' }}</label>
             <input type="number" min="0" name="price" value="20000" required class="sakinah-input font-mono">
         </div>
         <div class="sm:col-span-1">
             <button type="submit" class="btn-espresso w-full">+ Tambah</button>
         </div>
+
+        @foreach ($extraTiers as $tier)
+            <div class="sm:col-span-2">
+                <label class="sakinah-label">Harga {{ $tier->name }} (Rp)</label>
+                <input type="number" min="0" name="prices[{{ $tier->id }}]" placeholder="Opsional" class="sakinah-input font-mono">
+            </div>
+        @endforeach
 
         <div class="sm:col-span-2">
             <label class="sakinah-label">Stok Awal</label>
@@ -94,11 +143,17 @@
                                 <span class="rounded bg-rose-100 px-1.5 py-0.5 text-[10px] font-bold text-rose-700">Nonaktif</span>
                             @endif
                         </div>
-                        <div class="flex items-center gap-4 font-mono">
+                        <div class="flex flex-wrap items-center gap-3 font-mono">
                             @if (auth()->user()?->isAdmin())
                                 <span class="text-[#6E5C59]">HPP: {{ NotaFormatter::rupiah($p->cost_price) }}</span>
                             @endif
-                            <span class="font-bold text-[#0E94D4]">Jual: {{ NotaFormatter::rupiah($p->price) }} / {{ $p->pricing_unit === 'm2' ? 'm²' : $p->unit_label }}</span>
+                            <span class="font-bold text-[#0E94D4]">{{ $defaultTier?->name ?? 'End User' }}: {{ NotaFormatter::rupiah($p->price) }} / {{ $p->pricing_unit === 'm2' ? 'm²' : $p->unit_label }}</span>
+                            @foreach ($extraTiers as $tier)
+                                @php $tierRow = $p->prices->firstWhere('price_tier_id', $tier->id); @endphp
+                                @if ($tierRow && $tierRow->price > 0)
+                                    <span class="rounded bg-emerald-50 border border-emerald-200 px-1.5 py-0.5 text-[11px] font-bold text-emerald-800">{{ $tier->name }}: {{ NotaFormatter::rupiah($tierRow->price) }}</span>
+                                @endif
+                            @endforeach
                             @if (auth()->user()?->isAdmin())
                                 <span class="font-sans font-semibold text-[#3B2322] group-open:hidden">Edit</span>
                             @endif
@@ -138,7 +193,7 @@
                                 <input type="number" min="0" name="cost_price" value="{{ $p->cost_price }}" class="sakinah-input font-mono">
                             </div>
                             <div class="sm:col-span-1">
-                                <label class="sakinah-label">Jual</label>
+                                <label class="sakinah-label">{{ $defaultTier?->name ?? 'End User' }}</label>
                                 <input type="number" min="0" name="price" value="{{ $p->price }}" class="sakinah-input font-mono">
                             </div>
                             <div class="sm:col-span-1 flex items-center gap-2">
@@ -147,6 +202,13 @@
                                     <span>Aktif</span>
                                 </label>
                             </div>
+                            @foreach ($extraTiers as $tier)
+                                @php $tierVal = $p->prices->firstWhere('price_tier_id', $tier->id)?->price; @endphp
+                                <div class="sm:col-span-2">
+                                    <label class="sakinah-label">Harga {{ $tier->name }}</label>
+                                    <input type="number" min="0" name="prices[{{ $tier->id }}]" value="{{ $tierVal }}" placeholder="Sama dg utama" class="sakinah-input font-mono">
+                                </div>
+                            @endforeach
                             <div class="sm:col-span-2">
                                 <label class="sakinah-label">Stok</label>
                                 <input type="number" step="0.01" name="stock" value="{{ $p->stock }}" class="sakinah-input font-mono">

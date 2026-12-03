@@ -48,7 +48,98 @@
                 <textarea name="thanks_note" rows="2" class="sakinah-input">{{ old('thanks_note', $settings->thanks_note) }}</textarea>
             </div>
         </div>
-        <button type="submit" class="btn-espresso">Simpan Pengaturan Nota</button>
+
+        <div class="border-t border-[#EFE9E0] pt-4 space-y-4">
+            <div>
+                <h3 class="text-sm font-bold text-[#241414]">Pengaturan Tata Letak, Font &amp; Continuous Form</h3>
+                <p class="text-[11px] text-[#6E5C59]">Sesuaikan jenis font, spasi huruf (agar tidak berdempetan saat print dot-matrix/continuous form), margin geser, dan bagian nota yang dicetak.</p>
+            </div>
+
+            <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                <div>
+                    <label class="sakinah-label">Jenis Font Cetak</label>
+                    <select name="nota_font_family" class="sakinah-input">
+                        <option value="courier" @selected(($notaConfig['font_family'] ?? 'courier') === 'courier')>Dot-Matrix Monospace (Courier — Rapi Continuous Form)</option>
+                        <option value="sans" @selected(($notaConfig['font_family'] ?? '') === 'sans')>Sans-Serif (Arial / Helvetica)</option>
+                        <option value="serif" @selected(($notaConfig['font_family'] ?? '') === 'serif')>Serif (Times New Roman)</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="sakinah-label">Jarak Antar Huruf (pt)</label>
+                    <input type="number" step="0.05" min="0" max="2" name="nota_letter_spacing" value="{{ old('nota_letter_spacing', $notaConfig['letter_spacing']) }}" class="sakinah-input font-mono">
+                </div>
+                <div>
+                    <label class="sakinah-label">Skala Ukuran Font (0.8–1.25)</label>
+                    <input type="number" step="0.05" min="0.8" max="1.25" name="nota_font_scale" value="{{ old('nota_font_scale', $notaConfig['font_scale']) }}" class="sakinah-input font-mono">
+                </div>
+                <div>
+                    <label class="sakinah-label">Tinggi Baris (Line Height)</label>
+                    <input type="number" step="0.05" min="1" max="1.8" name="nota_line_height" value="{{ old('nota_line_height', $notaConfig['line_height']) }}" class="sakinah-input font-mono">
+                </div>
+                <div>
+                    <label class="sakinah-label">Geser Kiri/Kanan (pt)</label>
+                    <input type="number" min="-45" max="45" name="nota_offset_x_pt" value="{{ old('nota_offset_x_pt', $notaConfig['offset_x_pt']) }}" class="sakinah-input font-mono">
+                </div>
+                <div>
+                    <label class="sakinah-label">Geser Atas/Bawah (pt)</label>
+                    <input type="number" min="-45" max="45" name="nota_offset_y_pt" value="{{ old('nota_offset_y_pt', $notaConfig['offset_y_pt']) }}" class="sakinah-input font-mono">
+                </div>
+                <div>
+                    <label class="sakinah-label">Orientasi Pratinjau Default</label>
+                    <select name="nota_default_orientation" class="sakinah-input">
+                        <option value="landscape" @selected(($notaConfig['default_orientation'] ?? 'landscape') === 'landscape')>Landscape (Continuous Form 9.5 &times; 5.5&quot;)</option>
+                        <option value="portrait" @selected(($notaConfig['default_orientation'] ?? '') === 'portrait')>Portrait (A4 Fit)</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="sakinah-label">Judul Dokumen Nota</label>
+                    <input type="text" name="nota_doc_title" value="{{ old('nota_doc_title', $notaConfig['doc_title']) }}" placeholder="Faktur" class="sakinah-input">
+                </div>
+                <div class="grid grid-cols-2 gap-2">
+                    <div>
+                        <label class="sakinah-label">TTD Kiri</label>
+                        <input type="text" name="nota_signature_left" value="{{ old('nota_signature_left', $notaConfig['signature_left']) }}" placeholder="Petugas" class="sakinah-input">
+                    </div>
+                    <div>
+                        <label class="sakinah-label">TTD Kanan</label>
+                        <input type="text" name="nota_signature_right" value="{{ old('nota_signature_right', $notaConfig['signature_right']) }}" placeholder="Penerima" class="sakinah-input">
+                    </div>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2.5 rounded-xl border border-[#EFE9E0] bg-[#FAF7F2] p-3.5 text-xs sm:grid-cols-3">
+                <label class="inline-flex items-center gap-2 font-semibold text-[#3B2322] cursor-pointer">
+                    <input type="checkbox" name="nota_show_header_kop" value="1" @checked($notaConfig['show_header_kop']) class="rounded border-[#DDD5CA]">
+                    <span>Tampilkan Kop Usaha</span>
+                </label>
+                <label class="inline-flex items-center gap-2 font-semibold text-[#3B2322] cursor-pointer">
+                    <input type="checkbox" name="nota_show_logo" value="1" @checked($notaConfig['show_logo']) class="rounded border-[#DDD5CA]">
+                    <span>Tampilkan Logo</span>
+                </label>
+                <label class="inline-flex items-center gap-2 font-semibold text-[#3B2322] cursor-pointer">
+                    <input type="checkbox" name="nota_show_tagline" value="1" @checked($notaConfig['show_tagline']) class="rounded border-[#DDD5CA]">
+                    <span>Tampilkan Tagline</span>
+                </label>
+                <label class="inline-flex items-center gap-2 font-semibold text-[#3B2322] cursor-pointer">
+                    <input type="checkbox" name="nota_show_customer_address" value="1" @checked($notaConfig['show_customer_address']) class="rounded border-[#DDD5CA]">
+                    <span>Alamat Pelanggan</span>
+                </label>
+                <label class="inline-flex items-center gap-2 font-semibold text-[#3B2322] cursor-pointer">
+                    <input type="checkbox" name="nota_show_terbilang" value="1" @checked($notaConfig['show_terbilang']) class="rounded border-[#DDD5CA]">
+                    <span>Huruf Terbilang</span>
+                </label>
+                <label class="inline-flex items-center gap-2 font-semibold text-[#3B2322] cursor-pointer">
+                    <input type="checkbox" name="nota_show_signatures" value="1" @checked($notaConfig['show_signatures']) class="rounded border-[#DDD5CA]">
+                    <span>Kolom Tanda Tangan</span>
+                </label>
+                <label class="inline-flex items-center gap-2 font-semibold text-[#3B2322] cursor-pointer sm:col-span-3">
+                    <input type="checkbox" name="nota_show_footer_notes" value="1" @checked($notaConfig['show_footer_notes']) class="rounded border-[#DDD5CA]">
+                    <span>Tampilkan Catatan Bawah &amp; Rekening</span>
+                </label>
+            </div>
+        </div>
+
+        <button type="submit" class="btn-espresso">Simpan Pengaturan Nota &amp; Tata Letak</button>
     </form>
 
     {{-- Upload Logo Nota (Choose File) --}}
@@ -88,4 +179,17 @@
         @endif
     </div>
 </div>
+
+@if (!empty($previewPages))
+    <div class="mt-6 sakinah-card p-5 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+                <h2 class="text-sm font-bold text-[#241414]">Pratinjau Nota Saat Ini ({{ $sampleOrder?->order_no }})</h2>
+                <p class="text-[11px] text-[#6E5C59]">Simpan pengaturan di atas lalu lihat hasilnya di sini atau cetak langsung untuk mengetes jarak huruf pada kertas continuous form.</p>
+            </div>
+            <a href="{{ route('orders.show', $sampleOrder) }}" class="btn-paper text-xs">Buka Nota Lengkap &rarr;</a>
+        </div>
+        @include('partials.nota-sheets', ['pages' => $previewPages, 'logoDataUri' => $logoDataUri, 'settings' => $settings])
+    </div>
+@endif
 @endsection

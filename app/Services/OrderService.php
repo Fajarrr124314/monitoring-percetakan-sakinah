@@ -6,6 +6,7 @@ use App\Models\Customer;
 use App\Models\Order;
 use App\Models\OrderLog;
 use App\Models\OrderPayment;
+use App\Models\PriceTier;
 use App\Models\Product;
 use App\Models\Setting;
 use Carbon\Carbon;
@@ -65,8 +66,12 @@ class OrderService
                 }
             }
 
+            $priceTier = ! empty($data['price_tier_id'])
+                ? PriceTier::find((int) $data['price_tier_id'])
+                : ($existing?->priceTier ?? PriceTier::defaultTier());
+
             $productIds = collect($data['items'])->pluck('product_id')->filter()->unique()->all();
-            $products = Product::whereIn('id', $productIds)->get()->keyBy('id');
+            $products = Product::with('prices')->whereIn('id', $productIds)->get()->keyBy('id');
 
             $subtotal = 0;
             $totalHpp = 0;
@@ -81,7 +86,7 @@ class OrderService
                 $unitLabel = $product?->unit_label ?? ($raw['unit_label'] ?? 'PCS');
                 $unitPrice = (! $enforceCatalog && isset($raw['unit_price']) && $raw['unit_price'] !== '')
                     ? (int) $raw['unit_price']
-                    : (int) ($product?->price ?? 0);
+                    : (int) ($product ? $product->priceForTier($priceTier?->id) : 0);
                 $unitHpp = (! $enforceCatalog && isset($raw['unit_hpp']) && $raw['unit_hpp'] !== '')
                     ? (int) $raw['unit_hpp']
                     : (int) ($product?->cost_price ?? 0);
@@ -144,6 +149,8 @@ class OrderService
             $attrs = [
                 'customer_id' => (int) $customerId,
                 'customer_phone' => $orderPhone !== '' ? $orderPhone : null,
+                'price_tier_id' => $priceTier?->id,
+                'price_tier_name' => $priceTier?->name,
                 'title' => trim((string) ($data['title'] ?? '')),
                 'order_date' => $orderDate,
                 'due_at' => $dueAt,

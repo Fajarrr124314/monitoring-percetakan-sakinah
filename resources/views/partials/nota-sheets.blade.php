@@ -3,6 +3,9 @@
     $notaH = \App\Services\NotaLayoutBuilder::NOTA_H;
     $scale = 0.817;
     $baseline = 0.9465;
+    $notaSettings = $settings ?? \App\Models\Setting::current();
+    $notaCfg = $notaSettings->notaConfig();
+    $notaFontCss = $notaSettings->notaCssFontFamily();
 @endphp
 
 <div id="notaPreviewShell" data-orientation="landscape">
@@ -27,9 +30,9 @@
                 <div class="nota-scale-box mx-auto">
                     <div
                         class="nota-page mx-auto"
-                        style="width: {{ $notaW }}pt; height: {{ $notaH }}pt; font-family: Arial, Helvetica, sans-serif;"
+                        style="width: {{ $notaW }}pt; height: {{ $notaH }}pt; font-family: {{ $notaFontCss }}; letter-spacing: {{ $notaCfg['letter_spacing'] }}pt; font-variant-numeric: tabular-nums;"
                     >
-                        @if (!empty($logoDataUri))
+                        @if (!empty($logoDataUri) && ($p['show_logo'] ?? true))
                             <img
                                 src="{{ $logoDataUri }}"
                                 alt="Logo Sakinah"
@@ -54,7 +57,8 @@
                                 {{ $w ? "width: {$w}pt;" : '' }}
                                 text-align: {{ $t['align'] }};
                                 font-size: {{ $t['size'] }}pt;
-                                line-height: 1.2;
+                                line-height: {{ $notaCfg['line_height'] }};
+                                letter-spacing: {{ $notaCfg['letter_spacing'] }}pt;
                                 font-weight: {{ $t['bold'] ? 700 : 400 }};
                                 white-space: pre;
                                 {{ $t['maxWidth'] ? 'overflow: hidden; text-overflow: ellipsis;' : '' }}
@@ -144,6 +148,6 @@ function setNotaOrientation(mode) {
         ? '@media print { @page { size: A4 portrait; margin: 0; } }'
         : '@media print { @page { size: {{ $notaW }}pt {{ $notaH }}pt; margin: 0; } }';
 }
-document.addEventListener('DOMContentLoaded', () => setNotaOrientation('landscape'));
+document.addEventListener('DOMContentLoaded', () => setNotaOrientation(@json($notaCfg['default_orientation'])));
 </script>
 @endpush

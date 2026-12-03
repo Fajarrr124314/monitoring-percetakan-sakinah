@@ -24,15 +24,15 @@ class NotaLayoutBuilder
 
     private const LIGHT = '#c0c0c0';
 
-    private const ROW = 27.0;
+    private const ROW = 27.5;
 
     private const LINE = 13.5;
 
-    private const ROW_COMPACT = 21.0;
+    private const ROW_COMPACT = 23.5;
 
-    private const LINE_COMPACT = 10.0;
+    private const LINE_COMPACT = 11.5;
 
-    private const TOTAL_LINE_COMPACT = 12.0;
+    private const TOTAL_LINE_COMPACT = 12.5;
 
     private const BOLD_WIDTHS = [
         'A' => 722, 'B' => 722, 'C' => 722, 'D' => 722, 'E' => 667, 'F' => 611, 'G' => 778, 'H' => 722,
@@ -95,6 +95,10 @@ class NotaLayoutBuilder
     {
         $order->loadMissing(['customer', 'items']);
         $s = $settings ?? Setting::current();
+        $cfg = $s->notaConfig();
+        $fontScale = (float) $cfg['font_scale'];
+        $dx = (float) $cfg['offset_x_pt'];
+        $dy = (float) $cfg['offset_y_pt'];
         $printed = $printedAt ?? now('Asia/Jakarta');
         $items = $order->items->values();
         $sizes = self::paginate($items->count());
@@ -110,13 +114,13 @@ class NotaLayoutBuilder
             $texts = [];
             $lines = [];
 
-            $t = static function (float $x, float $y, ?string $text, float $size = 8.5, array $opts = []) use (&$texts): void {
+            $t = static function (float $x, float $y, ?string $text, float $size = 8.5, array $opts = []) use (&$texts, $fontScale, $dx, $dy): void {
                 if ($text !== null && $text !== '') {
                     $texts[] = array_merge([
-                        'x' => $x,
-                        'y' => $y,
+                        'x' => $x + $dx,
+                        'y' => $y + $dy,
                         'text' => $text,
-                        'size' => $size,
+                        'size' => round($size * $fontScale, 2),
                         'bold' => false,
                         'align' => 'left',
                         'maxWidth' => null,
@@ -124,8 +128,8 @@ class NotaLayoutBuilder
                 }
             };
 
-            $line = static function (float $x1, float $x2, float $y, string $color = self::GRAY) use (&$lines): void {
-                $lines[] = ['x1' => $x1, 'x2' => $x2, 'y' => $y, 'color' => $color];
+            $line = static function (float $x1, float $x2, float $y, string $color = self::GRAY) use (&$lines, $dx, $dy): void {
+                $lines[] = ['x1' => $x1 + $dx, 'x2' => $x2 + $dx, 'y' => $y + $dy, 'color' => $color];
             };
 
             $isLast = $pi === $totalPages - 1;
@@ -134,39 +138,47 @@ class NotaLayoutBuilder
             $itemLine = $compact ? self::LINE_COMPACT : self::LINE;
 
             // ---- Kop ----
-            $t(120.5, 30.9, $s->business_name, 12, ['bold' => true, 'maxWidth' => 410]);
-            $t(120.5, 45.7, $s->address, 8.5, ['maxWidth' => 410]);
-            $contact = implode(' - ', array_filter([$s->phone, $s->email]));
-            $t(120.5, 54.85, 'Tlp/Email : '.$contact, 8.5, ['maxWidth' => 440]);
-            $t(21.5, 84.8, $s->tagline, 7, ['maxWidth' => 270]);
-            $t(567.5, 45.7, 'Faktur', 8.5, ['bold' => true, 'align' => 'right']);
-            $t(567.5, 68.2, 'Tgl. Cetak : '.NotaFormatter::dateSlash($printed), 8.5, ['align' => 'right']);
+            if ($cfg['show_header_kop']) {
+                $t(120.5, 30.9, $s->business_name, 11.5, ['bold' => true, 'maxWidth' => 410]);
+                $t(120.5, 45.7, $s->address, 8.2, ['maxWidth' => 410]);
+                $contact = implode(' - ', array_filter([$s->phone, $s->email]));
+                $t(120.5, 55.8, 'Tlp/Email : '.$contact, 8.2, ['maxWidth' => 440]);
+                if ($cfg['show_tagline']) {
+                    $t(21.5, 84.8, $s->tagline, 7, ['maxWidth' => 270]);
+                }
+                $line(20, 573.5, 74);
+            }
+            $t(567.5, 45.7, $cfg['doc_title'], 8.5, ['bold' => true, 'align' => 'right']);
+            $t(567.5, 68.2, 'Tgl. Cetak : '.NotaFormatter::dateSlash($printed), 8.2, ['align' => 'right']);
             if ($totalPages > 1) {
                 $t(567.5, 84.8, 'Hal. '.($pi + 1).'/'.$totalPages, 7, ['align' => 'right']);
             }
-            $line(20, 573.5, 74);
 
             // ---- Kepada ----
             $cust = $order->customer;
             $t(21.5, 104.2, 'Kepada', 8.5, ['bold' => true]);
-            $t(103, 105.6, $order->due_at ? NotaFormatter::dateNota($order->due_at) : '', 10);
-            $t(22, 119.2, $cust?->name ?? '', 10, ['maxWidth' => 245]);
+            $t(103, 105.6, $order->due_at ? NotaFormatter::dateNota($order->due_at) : '', 9.5);
+            $t(22, 119.2, $cust?->name ?? '', 9.5, ['maxWidth' => 245]);
             $line(20, 269.45, 128.25, self::LIGHT);
-            $addrCity = implode(', ', array_filter([$cust?->address, $cust?->city]));
-            $t(22, 139.35, $addrCity, 10, ['maxWidth' => 245]);
-            $t(22, 150.95, $cust?->province ?? '', 10, ['maxWidth' => 245]);
+            if ($cfg['show_customer_address']) {
+                $addrCity = implode(', ', array_filter([$cust?->address, $cust?->city]));
+                $t(22, 139.35, $addrCity, 9.0, ['maxWidth' => 245]);
+                $t(22, 150.95, $cust?->province ?? '', 9.0, ['maxWidth' => 245]);
+            } elseif ($order->contact_phone !== '') {
+                $t(22, 139.35, 'HP/WA: '.$order->contact_phone, 8.5, ['maxWidth' => 245]);
+            }
 
             // ---- Info Order ----
             $t(319.7, 104.2, 'No. Order', 8.5, ['bold' => true]);
-            $t(393.9, 105.6, $order->order_no ?? '', 10);
+            $t(393.9, 105.6, $order->order_no ?? '', 9.5);
             $t(319.7, 117.8, 'Tanggal', 8.5, ['bold' => true]);
-            $t(395.5, 119.1, NotaFormatter::dateNota($order->order_date), 10);
-            $t(463, 119.1, NotaFormatter::timeNota($order->order_date), 10);
+            $t(395.5, 119.1, NotaFormatter::dateNota($order->order_date), 9.5);
+            $t(463, 119.1, NotaFormatter::timeNota($order->order_date), 9.5);
             $t(320, 131.2, 'Estimasi Selesai', 8.5, ['bold' => true]);
-            $t(395.5, 132.6, $order->due_at ? NotaFormatter::dateNota($order->due_at) : '', 10);
-            $t(463, 132.6, NotaFormatter::timeNota($order->due_at), 10);
+            $t(395.5, 132.6, $order->due_at ? NotaFormatter::dateNota($order->due_at) : '', 9.5);
+            $t(463, 132.6, NotaFormatter::timeNota($order->due_at), 9.5);
             $t(320, 144.7, 'Karyawan', 8.5, ['bold' => true]);
-            $t(395.5, 146.1, $order->creator_name ?: 'Designer', 10, ['maxWidth' => 175]);
+            $t(395.5, 146.1, $order->creator_name ?: 'Designer', 9.5, ['maxWidth' => 175]);
 
             // ---- Tabel Item ----
             $line(20, 573.5, 159.5);
@@ -207,9 +219,9 @@ class NotaLayoutBuilder
                 $y0 = $L + 11;
                 $line(20, 573.5, $L);
 
-                $words = self::wrapBold(NotaFormatter::terbilang((int) $order->total), 8.5, 270);
+                $words = $cfg['show_terbilang'] ? self::wrapBold(NotaFormatter::terbilang((int) $order->total), 8.2 * $fontScale, 270) : [];
                 foreach ($words as $wi => $wline) {
-                    $t(21.5, $y0 + $wi * 10.5, $wline, 8.5, ['bold' => true]);
+                    $t(21.5, $y0 + $wi * 11, $wline, 8.2, ['bold' => true]);
                 }
 
                 $mid = [
@@ -220,8 +232,8 @@ class NotaLayoutBuilder
                     ['Total', $order->total],
                 ];
                 foreach ($mid as $mi => [$mlabel, $mv]) {
-                    $t(300.5, $y0 + self::TOTAL_LINE_COMPACT * $mi, $mlabel);
-                    $t(423, $y0 + self::TOTAL_LINE_COMPACT * $mi, NotaFormatter::money2($mv), 8.5, ['align' => 'right']);
+                    $t(300.5, $y0 + self::TOTAL_LINE_COMPACT * $mi, $mlabel, 8.2);
+                    $t(423, $y0 + self::TOTAL_LINE_COMPACT * $mi, NotaFormatter::money2($mv), 8.2, ['align' => 'right']);
                 }
 
                 $right = [
@@ -232,25 +244,29 @@ class NotaLayoutBuilder
                     ['Sisa/Kekurangan', NotaFormatter::money2($due)],
                 ];
                 foreach ($right as $ri => [$rlabel, $rv]) {
-                    $t(440, $y0 + self::TOTAL_LINE_COMPACT * $ri, $rlabel);
-                    $t(571.5, $y0 + self::TOTAL_LINE_COMPACT * $ri, $rv, 8.5, ['align' => 'right', 'maxWidth' => 80]);
+                    $t(440, $y0 + self::TOTAL_LINE_COMPACT * $ri, $rlabel, 8.2);
+                    $t(571.5, $y0 + self::TOTAL_LINE_COMPACT * $ri, $rv, 8.2, ['align' => 'right', 'maxWidth' => 80]);
                 }
 
-                $sigY = $y0 + max(count($words), 2) * 10.5 + 4;
-                $t(21.5, $sigY, 'Petugas');
-                $t(134, $sigY - 1.65, 'Penerima');
-                $F = $L + 72;
-                $line(20, 569, $F, self::LIGHT);
-                $t(21.5, $F + 9.5, $s->footer_note, 8.5, ['maxWidth' => 545]);
-                $t(21.5, $F + 20, $s->thanks_note, 8.5, ['maxWidth' => 545]);
+                if ($cfg['show_signatures']) {
+                    $sigY = $y0 + max(count($words), 2) * 11 + 4;
+                    $t(21.5, $sigY, $cfg['signature_left'], 8.2);
+                    $t(134, $sigY - 1.65, $cfg['signature_right'], 8.2);
+                }
+                if ($cfg['show_footer_notes']) {
+                    $F = $L + 74;
+                    $line(20, 569, $F, self::LIGHT);
+                    $t(21.5, $F + 9.5, $s->footer_note, 8.0, ['maxWidth' => 545]);
+                    $t(21.5, $F + 20.5, $s->thanks_note, 8.0, ['maxWidth' => 545]);
+                }
             } else {
                 $L = 176.5 + self::ROW * $count + 7;
                 $y0 = $L + 12.2;
                 $line(20, 573.5, $L);
 
-                $words = self::wrapBold(NotaFormatter::terbilang((int) $order->total), 8.5, 270);
+                $words = $cfg['show_terbilang'] ? self::wrapBold(NotaFormatter::terbilang((int) $order->total), 8.2 * $fontScale, 270) : [];
                 foreach ($words as $wi => $wline) {
-                    $t(21.5, $y0 + $wi * 10.5, $wline, 8.5, ['bold' => true]);
+                    $t(21.5, $y0 + $wi * 11, $wline, 8.2, ['bold' => true]);
                 }
 
                 $mid = [
@@ -261,8 +277,8 @@ class NotaLayoutBuilder
                     ['Total', $order->total],
                 ];
                 foreach ($mid as $mi => [$mlabel, $mv]) {
-                    $t(300.5, $y0 + self::LINE * $mi, $mlabel);
-                    $t(423, $y0 + self::LINE * $mi, NotaFormatter::money2($mv), 8.5, ['align' => 'right']);
+                    $t(300.5, $y0 + self::LINE * $mi, $mlabel, 8.2);
+                    $t(423, $y0 + self::LINE * $mi, NotaFormatter::money2($mv), 8.2, ['align' => 'right']);
                 }
 
                 $right = [
@@ -273,21 +289,26 @@ class NotaLayoutBuilder
                     ['Sisa/Kekurangan', NotaFormatter::money2($due)],
                 ];
                 foreach ($right as $ri => [$rlabel, $rv]) {
-                    $t(440, $y0 + self::LINE * $ri, $rlabel);
-                    $t(571.5, $y0 + self::LINE * $ri, $rv, 8.5, ['align' => 'right', 'maxWidth' => 80]);
+                    $t(440, $y0 + self::LINE * $ri, $rlabel, 8.2);
+                    $t(571.5, $y0 + self::LINE * $ri, $rv, 8.2, ['align' => 'right', 'maxWidth' => 80]);
                 }
 
-                $t(21.5, $L + 72.35, 'Petugas');
-                $t(134, $L + 70.7, 'Penerima');
-                $line(20, 569, $L + 109.5, self::LIGHT);
-                $t(21.5, $L + 118.2, $s->footer_note, 8.5, ['maxWidth' => 545]);
-                $t(21.5, $L + 130.2, $s->thanks_note, 8.5, ['maxWidth' => 545]);
+                if ($cfg['show_signatures']) {
+                    $t(21.5, $L + 72.35, $cfg['signature_left'], 8.2);
+                    $t(134, $L + 70.7, $cfg['signature_right'], 8.2);
+                }
+                if ($cfg['show_footer_notes']) {
+                    $line(20, 569, $L + 109.5, self::LIGHT);
+                    $t(21.5, $L + 118.2, $s->footer_note, 8.0, ['maxWidth' => 545]);
+                    $t(21.5, $L + 130.2, $s->thanks_note, 8.0, ['maxWidth' => 545]);
+                }
             }
 
             $pages[] = [
                 'texts' => $texts,
                 'lines' => $lines,
-                'logo' => ['x' => 20.0, 'y' => 20.0, 'w' => 99.0, 'h' => 54.0],
+                'logo' => ['x' => 20.0 + $dx, 'y' => 20.0 + $dy, 'w' => 99.0, 'h' => 54.0],
+                'show_logo' => $cfg['show_header_kop'] && $cfg['show_logo'],
                 'watermark' => $watermark,
             ];
             $start += $count;

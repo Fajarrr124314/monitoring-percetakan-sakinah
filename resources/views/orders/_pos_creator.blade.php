@@ -1,9 +1,15 @@
 @php
     use App\Models\Order;
+    use App\Models\PriceTier;
     use App\Services\NotaFormatter;
 
     $isAdmin = auth()->user()?->isAdmin() ?? false;
     $categories = $products->pluck('category')->filter()->unique()->values();
+    $priceTiers = $priceTiers ?? PriceTier::orderBy('sort_order')->orderBy('id')->get();
+    $defaultTier = $priceTiers->firstWhere('is_default', true) ?? $priceTiers->first();
+    $posProductsPayload = $products->map(function ($p) {
+        return array_merge($p->toArray(), ['tier_prices' => $p->tierPriceMap()]);
+    })->values();
 @endphp
 
 <div id="posOrderApp" class="space-y-4">
@@ -66,6 +72,16 @@
             </div>
 
             <div class="flex flex-wrap items-center gap-2">
+                @if ($priceTiers->isNotEmpty())
+                    <div class="flex items-center gap-1.5 rounded-xl border border-[#0E94D4]/30 bg-sky-50/70 px-2.5 py-1 dark:border-[#0E94D4]/40 dark:bg-sky-950/30">
+                        <span class="text-[11px] font-bold text-[#0E82C4] dark:text-[#67E8F9]">Harga:</span>
+                        <select id="posPriceTierId" onchange="onPosPriceTierChange(this.value)" class="bg-transparent text-xs font-extrabold text-[#241414] focus:outline-none cursor-pointer dark:text-white">
+                            @foreach ($priceTiers as $tier)
+                                <option value="{{ $tier->id }}" @selected($defaultTier && $tier->id === $defaultTier->id)>{{ $tier->name }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+                @endif
                 <button type="button"
                         id="posCartBadgeBtn"
                         onclick="openCartCheckoutModal()"
@@ -161,7 +177,7 @@
                         <div class="text-[10px] font-semibold text-slate-400 dark:text-[#9F8F89]">
                             Harga {{ $p->pricing_unit === 'm2' ? 'per m²' : 'per ' . $p->unit_label }}
                         </div>
-                        <div class="font-mono text-base font-extrabold text-[#B80C6E] tabular-nums dark:text-[#F472B6]">
+                        <div data-card-price="{{ $p->id }}" class="font-mono text-base font-extrabold text-[#B80C6E] tabular-nums dark:text-[#F472B6]">
                             {{ NotaFormatter::rupiah($p->price) }}
                         </div>
                     </div>
@@ -419,6 +435,16 @@
                             @endforeach
                         </select>
                     </div>
+                    @if ($priceTiers->isNotEmpty())
+                        <div>
+                            <label class="sakinah-label">Kategori Harga Dipakai</label>
+                            <select id="mPriceTierId" onchange="onPosPriceTierChange(this.value)" class="sakinah-input font-semibold">
+                                @foreach ($priceTiers as $tier)
+                                    <option value="{{ $tier->id }}" @selected($defaultTier && $tier->id === $defaultTier->id)>{{ $tier->name }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                    @endif
                     <div>
                         <label class="sakinah-label">Keterangan Status (opsional)</label>
                         <input type="text" id="mStatusNote" placeholder="Kosong = otomatis sesuai status" class="sakinah-input">
@@ -556,7 +582,7 @@
 
 @push('scripts')
 <script>
-let POS_PRODUCTS = @json($products->values());
+let POS_PRODUCTS = @json($posProductsPayload);
 let POS_CUSTOMERS = @json($customers->map(fn($c) => ['id' => $c->id, 'name' => $c->name, 'phone' => $c->phone])->values());
 const POS_INITIAL_ITEMS = @json($initialItems ?? []);
 const POS_INITIAL_TITLE = @json($initialTitle ?? '');
@@ -641,12 +667,57 @@ function closePosModal() {
     posEditingIndex = null;
 }
 
+function getPosProductPrice(p) {
+    if (!p) return 0;
+    const tierId = document.getElementById('posPriceTierId')?.value || document.getElementById('mPriceTierId')?.value || '';
+    if (tierId && p.tier_prices && p.tier_prices[String(tierId)] !== undefined) {
+        return Number(p.tier_prices[String(tierId)]) || 0;
+    }
+    return Number(p.price) || 0;
+}
+
+function onPosPriceTierChange(newTierId) {
+    const selTop = document.getElementById('posPriceTierId');
+    const selModal = document.getElementById('mPriceTierId');
+    if (selTop && selTop.value !== String(newTierId)) selTop.value = String(newTierId);
+    if (selModal && selModal.value !== String(newTierId)) selModal.value = String(newTierId);
+
+    const pmap = posPmap();
+    document.querySelectorAll('[data-card-price]').forEach(el => {
+        const pid = el.getAttribute('data-card-price');
+        const prod = pmap[String(pid)];
+        if (prod) {
+            el.textContent = posFormatRp(getPosProductPrice(prod));
+        }
+    });
+
+    posCart.forEach(item => {
+        const prod = pmap[String(item.product_id)];
+        if (prod) {
+            item.unit_price = getPosProductPrice(prod);
+        }
+    });
+
+    const mPid = document.getElementById('mItemProductId')?.value;
+    if (mPid && pmap[String(mPid)]) {
+        document.getElementById('mItemPrice').value = getPosProductPrice(pmap[String(mPid)]);
+        recalcModalItem();
+    }
+
+    updateCartIndicators();
+    if (posCurrentStep === 2) {
+        renderCartSummaryStep2();
+        recalcModalTotals();
+    }
+}
+
 function openPosModalForProduct(productId, cartIndex = null) {
     const pmap = posPmap();
     const p = pmap[String(productId)] || POS_PRODUCTS[0];
     if (!p) return;
 
     posEditingIndex = cartIndex;
+    const activePrice = getPosProductPrice(p);
     const item = cartIndex !== null && posCart[cartIndex]
         ? posCart[cartIndex]
         : {
@@ -657,7 +728,7 @@ function openPosModalForProduct(productId, cartIndex = null) {
             width: 100,
             height: 100,
             dimension_unit: 'cm',
-            unit_price: p.price || 0,
+            unit_price: activePrice,
             unit_hpp: p.cost_price || 0,
             design_fee: 0,
             other_fee: 0,
@@ -670,7 +741,7 @@ function openPosModalForProduct(productId, cartIndex = null) {
     document.getElementById('mItemWidth').value = item.width || 100;
     document.getElementById('mItemHeight').value = item.height || 100;
     document.getElementById('mItemUnit').value = item.dimension_unit || 'cm';
-    document.getElementById('mItemPrice').value = item.unit_price ?? p.price ?? 0;
+    document.getElementById('mItemPrice').value = item.unit_price ?? activePrice;
     document.getElementById('mItemHpp').value = item.unit_hpp ?? p.cost_price ?? 0;
     document.getElementById('mItemDesign').value = item.design_fee || 0;
     document.getElementById('mItemOther').value = item.other_fee || 0;
@@ -741,7 +812,7 @@ function onModalProductChange() {
     const pid = document.getElementById('mItemProductId').value;
     const p = posPmap()[String(pid)];
     if (!p) return;
-    document.getElementById('mItemPrice').value = p.price || 0;
+    document.getElementById('mItemPrice').value = getPosProductPrice(p);
     document.getElementById('mItemHpp').value = p.cost_price || 0;
     updateModalHeaderProduct(p);
     recalcModalItem();
@@ -1317,6 +1388,7 @@ async function submitPosOrder() {
     const payload = {
         customer_id: customerVal,
         customer_phone: document.getElementById('mCustomerPhone')?.value.trim() || '',
+        price_tier_id: document.getElementById('mPriceTierId')?.value || document.getElementById('posPriceTierId')?.value || null,
         nc_name: document.getElementById('mNcName').value.trim(),
         nc_phone: document.getElementById('mNcPhone').value.trim(),
         nc_city: document.getElementById('mNcCity').value.trim(),

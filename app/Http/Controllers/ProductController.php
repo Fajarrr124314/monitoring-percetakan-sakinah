@@ -2,7 +2,9 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\PriceTier;
 use App\Models\Product;
+use App\Models\ProductPrice;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -12,13 +14,15 @@ class ProductController extends Controller
     public function index(Request $request): View
     {
         $q = trim((string) $request->query('q', ''));
-        $products = Product::when($q !== '', fn ($qry) => $qry->where('name', 'like', "%{$q}%")->orWhere('code', 'like', "%{$q}%"))
+        $priceTiers = PriceTier::orderBy('sort_order')->orderBy('id')->get();
+        $products = Product::with('prices')
+            ->when($q !== '', fn ($qry) => $qry->where('name', 'like', "%{$q}%")->orWhere('code', 'like', "%{$q}%"))
             ->orderBy('category')
             ->orderBy('name')
             ->paginate(40)
             ->withQueryString();
 
-        return view('products.index', compact('products', 'q'));
+        return view('products.index', compact('products', 'q', 'priceTiers'));
     }
 
     public function store(Request $request): RedirectResponse
@@ -33,9 +37,11 @@ class ProductController extends Controller
             'cost_price' => 'required|integer|min:0',
             'stock' => 'nullable|numeric|min:0',
             'min_stock' => 'nullable|numeric|min:0',
+            'prices' => 'nullable|array',
+            'prices.*' => 'nullable|integer|min:0',
         ]);
 
-        Product::create([
+        $product = Product::create([
             'code' => $data['code'],
             'name' => $data['name'],
             'category' => $data['category'],
@@ -48,6 +54,8 @@ class ProductController extends Controller
             'track_stock' => $request->has('track_stock') ? $request->boolean('track_stock') : true,
             'is_active' => $request->boolean('is_active', true),
         ]);
+
+        $this->syncTierPrices($product, (int) $data['price'], $data['prices'] ?? []);
 
         return back()->with('success', 'Bahan / layanan berhasil ditambahkan.');
     }
@@ -64,6 +72,8 @@ class ProductController extends Controller
             'cost_price' => 'required|integer|min:0',
             'stock' => 'nullable|numeric',
             'min_stock' => 'nullable|numeric|min:0',
+            'prices' => 'nullable|array',
+            'prices.*' => 'nullable|integer|min:0',
         ]);
 
         $product->update([
@@ -80,6 +90,8 @@ class ProductController extends Controller
             'is_active' => $request->boolean('is_active'),
         ]);
 
+        $this->syncTierPrices($product, (int) $data['price'], $data['prices'] ?? []);
+
         return back()->with('success', 'Bahan / layanan diperbarui.');
     }
 
@@ -88,5 +100,88 @@ class ProductController extends Controller
         $product->delete();
 
         return back()->with('success', 'Bahan / layanan dihapus.');
+    }
+
+    public function storeTier(Request $request): RedirectResponse
+    {
+        $data = $request->validate([
+            'name' => 'required|string|max:80',
+        ], [
+            'name.required' => 'Nama kategori harga wajib diisi.',
+        ]);
+
+        $name = trim($data['name']);
+        $maxSort = (int) PriceTier::max('sort_order');
+
+        PriceTier::create([
+            'name' => $name,
+            'slug' => PriceTier::uniqueSlug($name),
+            'is_default' => ! PriceTier::where('is_default', true)->exists(),
+            'sort_order' => $maxSort + 1,
+        ]);
+
+        return back()->with('success', "Kategori harga \"{$name}\" berhasil ditambahkan.");
+    }
+
+    public function updateTier(Request $request, PriceTier $tier): RedirectResponse
+    {
+        $data = $request->validate([
+            'name' => 'required|string|max:80',
+        ]);
+
+        $name = trim($data['name']);
+        $tier->update([
+            'name' => $name,
+            'slug' => PriceTier::uniqueSlug($name, $tier->id),
+        ]);
+
+        return back()->with('success', "Kategori harga diperbarui menjadi \"{$name}\".");
+    }
+
+    public function destroyTier(PriceTier $tier): RedirectResponse
+    {
+        if ($tier->is_default) {
+            return back()->with('error', 'Kategori harga utama (default) tidak dapat dihapus.');
+        }
+
+        $name = $tier->name;
+        $tier->delete();
+
+        return back()->with('success', "Kategori harga \"{$name}\" dihapus.");
+    }
+
+    /**
+     * @param  array<int|string, int|string|null>  $tierPrices
+     */
+    private function syncTierPrices(Product $product, int $defaultPrice, array $tierPrices): void
+    {
+        $defaultTier = PriceTier::defaultTier();
+        if ($defaultTier) {
+            ProductPrice::updateOrCreate(
+                ['product_id' => $product->id, 'price_tier_id' => $defaultTier->id],
+                ['price' => $defaultPrice]
+            );
+        }
+
+        foreach ($tierPrices as $tierId => $rawPrice) {
+            if (! ctype_digit((string) $tierId)) {
+                continue;
+            }
+            $tid = (int) $tierId;
+            if ($defaultTier && $tid === $defaultTier->id) {
+                continue;
+            }
+            if ($rawPrice === null || $rawPrice === '') {
+                ProductPrice::where('product_id', $product->id)
+                    ->where('price_tier_id', $tid)
+                    ->delete();
+
+                continue;
+            }
+            ProductPrice::updateOrCreate(
+                ['product_id' => $product->id, 'price_tier_id' => $tid],
+                ['price' => max(0, (int) $rawPrice)]
+            );
+        }
     }
 }
