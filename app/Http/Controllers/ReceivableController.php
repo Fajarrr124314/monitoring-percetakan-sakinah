@@ -46,6 +46,7 @@ class ReceivableController extends Controller
             $query->where(function ($sub) use ($q) {
                 $sub->where('order_no', 'like', "%{$q}%")
                     ->orWhere('title', 'like', "%{$q}%")
+                    ->orWhere('customer_phone', 'like', "%{$q}%")
                     ->orWhereHas('customer', function ($cq) use ($q) {
                         $cq->where('name', 'like', "%{$q}%")
                             ->orWhere('phone', 'like', "%{$q}%");
@@ -65,7 +66,7 @@ class ReceivableController extends Controller
                 return [
                     'customer_id' => $first->customer_id,
                     'name' => $first->customer?->name ?? 'Tanpa Pelanggan',
-                    'phone' => $first->customer?->phone ?? '',
+                    'phone' => $items->map(fn (Order $o) => $o->contact_phone)->first(fn ($p) => $p !== '') ?? '',
                     'count' => $items->count(),
                     'total' => $totalOrder,
                     'paid' => $totalPaid,

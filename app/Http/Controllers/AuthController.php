@@ -34,10 +34,6 @@ class AuthController extends Controller
             $attempted = Auth::attempt(['email' => $login, 'password' => $password], $remember);
         }
 
-        if (! $attempted) {
-            $attempted = Auth::attempt(['name' => $login, 'password' => $password], $remember);
-        }
-
         if ($attempted) {
             $user = Auth::user();
             if ($user && ! $user->isActive()) {

@@ -76,7 +76,7 @@
         <div class="sakinah-card p-4 space-y-3">
             <div class="flex items-center justify-between">
                 <h2 class="text-xs font-bold uppercase tracking-wider text-[#5C4B48]">Pembayaran &amp; Pelunasan</h2>
-                @if ($order->due > 0)
+                @if ($order->status !== 'batal' && $order->due > 0)
                     <form method="POST"
                           action="{{ route('orders.payment', $order) }}"
                           data-confirm="Catat pelunasan penuh secara tunai untuk pesanan ini?"
@@ -93,7 +93,11 @@
                     </form>
                 @endif
             </div>
-            @if (auth()->user()?->isAdmin())
+            @if ($order->status === 'batal')
+                <div class="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-[11px] font-semibold text-rose-800">
+                    Order berstatus <strong>Batal</strong>. Pencatatan atau pelunasan pembayaran dinonaktifkan.
+                </div>
+            @elseif (auth()->user()?->isAdmin())
                 <form method="POST" action="{{ route('orders.payment', $order) }}" class="space-y-2.5">
                     @csrf
                     <div class="grid grid-cols-2 gap-2">

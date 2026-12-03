@@ -25,6 +25,7 @@ class OrderService
         $last = Order::query()
             ->where('order_no', 'like', $head.'%')
             ->orderByDesc('order_no')
+            ->lockForUpdate()
             ->value('order_no');
 
         $next = 1;
@@ -165,11 +166,61 @@ class OrderService
 
             if ($existing) {
                 $previousStatus = $existing->status;
+                $prevDown = (int) $existing->down_payment;
+                $prevCash = (int) $existing->cash_paid;
+                $prevNoncash = (int) $existing->noncash_paid;
+
                 $existing->update($attrs);
                 $existing->items()->delete();
                 foreach ($preparedItems as $pi) {
                     $existing->items()->create($pi);
                 }
+
+                $newDown = (int) $attrs['down_payment'];
+                $newCash = (int) $attrs['cash_paid'];
+                $newNoncash = (int) $attrs['noncash_paid'];
+
+                if ($newDown !== $prevDown || $newCash !== $prevCash || $newNoncash !== $prevNoncash) {
+                    if ($newDown < $prevDown || $newCash < $prevCash || $newNoncash < $prevNoncash) {
+                        $existing->payments()->delete();
+                        foreach ([
+                            'dp' => $newDown,
+                            'tunai' => $newCash,
+                            'non_tunai' => $newNoncash,
+                        ] as $method => $amt) {
+                            if ($amt > 0) {
+                                OrderPayment::create([
+                                    'order_id' => $existing->id,
+                                    'amount' => $amt,
+                                    'method' => $method,
+                                    'reference' => $attrs['payment_ref'],
+                                    'note' => "Rekonsiliasi edit order {$existing->order_no}",
+                                    'actor_name' => $attrs['creator_name'],
+                                    'paid_at' => $orderDate,
+                                ]);
+                            }
+                        }
+                    } else {
+                        foreach ([
+                            'dp' => $newDown - $prevDown,
+                            'tunai' => $newCash - $prevCash,
+                            'non_tunai' => $newNoncash - $prevNoncash,
+                        ] as $method => $delta) {
+                            if ($delta > 0) {
+                                OrderPayment::create([
+                                    'order_id' => $existing->id,
+                                    'amount' => $delta,
+                                    'method' => $method,
+                                    'reference' => $attrs['payment_ref'],
+                                    'note' => "Penyesuaian edit order {$existing->order_no}",
+                                    'actor_name' => $attrs['creator_name'],
+                                    'paid_at' => now('Asia/Jakarta'),
+                                ]);
+                            }
+                        }
+                    }
+                }
+
                 OrderLog::create([
                     'order_id' => $existing->id,
                     'from_status' => $previousStatus,

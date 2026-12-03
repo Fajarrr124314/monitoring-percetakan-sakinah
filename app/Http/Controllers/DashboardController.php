@@ -14,37 +14,45 @@ class DashboardController extends Controller
     {
         $now = now('Asia/Jakarta');
         $monthStart = $now->copy()->startOfMonth();
+        $isAdmin = request()->user()?->isAdmin() ?? false;
 
-        $activeOrders = Order::query()->where('status', '!=', 'batal')->get();
+        $rawCounts = Order::query()
+            ->selectRaw('status, COUNT(*) as cnt')
+            ->groupBy('status')
+            ->pluck('cnt', 'status');
 
         $counts = [
-            'order' => 0,
-            'desain' => 0,
-            'produksi' => 0,
-            'finishing' => 0,
-            'selesai' => 0,
-            'batal' => Order::where('status', 'batal')->count(),
+            'order' => (int) ($rawCounts['order'] ?? 0),
+            'desain' => (int) ($rawCounts['desain'] ?? 0),
+            'produksi' => (int) ($rawCounts['produksi'] ?? 0),
+            'finishing' => (int) ($rawCounts['finishing'] ?? 0),
+            'selesai' => (int) ($rawCounts['selesai'] ?? 0),
+            'batal' => (int) ($rawCounts['batal'] ?? 0),
         ];
 
         $monthRevenue = 0;
         $monthHpp = 0;
-        $totalReceivable = 0;
-        $dueSoonCount = 0;
-
-        foreach ($activeOrders as $o) {
-            if (isset($counts[$o->status])) {
-                $counts[$o->status]++;
-            }
-            if ($o->order_date && $o->order_date->gte($monthStart)) {
-                $monthRevenue += (int) $o->total;
-                $monthHpp += (int) $o->total_hpp;
-            }
-            $totalReceivable += $o->due;
-
-            if ($o->status !== 'selesai' && $o->due_at && $o->due_at->lte($now->copy()->endOfDay())) {
-                $dueSoonCount++;
-            }
+        if ($isAdmin) {
+            $monthStats = Order::query()
+                ->where('status', '!=', 'batal')
+                ->where('order_date', '>=', $monthStart)
+                ->selectRaw('COALESCE(SUM(total), 0) as rev, COALESCE(SUM(total_hpp), 0) as hpp')
+                ->first();
+            $monthRevenue = (int) ($monthStats?->rev ?? 0);
+            $monthHpp = (int) ($monthStats?->hpp ?? 0);
         }
+
+        $totalReceivable = (int) (Order::query()
+            ->where('status', '!=', 'batal')
+            ->whereRaw('total > (down_payment + cash_paid + noncash_paid)')
+            ->selectRaw('COALESCE(SUM(total - (down_payment + cash_paid + noncash_paid)), 0) as total_due')
+            ->value('total_due') ?? 0);
+
+        $dueSoonCount = Order::query()
+            ->whereNotIn('status', ['selesai', 'batal'])
+            ->whereNotNull('due_at')
+            ->where('due_at', '<=', $now->copy()->endOfDay())
+            ->count();
 
         $recentOrders = Order::with('customer')
             ->latest('order_date')
@@ -77,7 +85,6 @@ class DashboardController extends Controller
             ->whereDate('paid_at', $now->toDateString())
             ->sum('amount');
 
-        $isAdmin = request()->user()?->isAdmin() ?? false;
         $todayOrderCount = Order::query()
             ->where('status', '!=', 'batal')
             ->whereDate('order_date', $now->toDateString())

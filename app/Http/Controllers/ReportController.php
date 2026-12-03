@@ -97,17 +97,21 @@ class ReportController extends Controller
     {
         $nowMonth = now('Asia/Jakarta')->format('Y-m');
         $allOrders = Order::query()
+            ->toBase()
+            ->select(['order_date', 'total', 'total_hpp', 'down_payment', 'cash_paid', 'noncash_paid'])
             ->where('status', '!=', 'batal')
             ->whereNotNull('order_date')
             ->orderByDesc('order_date')
             ->get();
 
         $paymentsByMonth = OrderPayment::query()
+            ->toBase()
+            ->select(['paid_at', 'amount'])
             ->whereNotNull('paid_at')
             ->get()
-            ->groupBy(fn (OrderPayment $p) => $p->paid_at->timezone('Asia/Jakarta')->format('Y-m'));
+            ->groupBy(fn (object $p) => Carbon::parse($p->paid_at, 'Asia/Jakarta')->format('Y-m'));
 
-        $grouped = $allOrders->groupBy(fn (Order $o) => $o->order_date->timezone('Asia/Jakarta')->format('Y-m'));
+        $grouped = $allOrders->groupBy(fn (object $o) => Carbon::parse($o->order_date, 'Asia/Jakarta')->format('Y-m'));
         $archives = [];
 
         foreach ($grouped as $monthKey => $items) {
@@ -115,7 +119,9 @@ class ReportController extends Controller
             $omzet = (int) $items->sum('total');
             $hpp = (int) $items->sum('total_hpp');
             $profit = $omzet - $hpp;
-            $terbayar = (int) $items->sum(fn (Order $o) => $o->paid);
+            $terbayar = (int) $items->sum(
+                fn (object $o) => (int) $o->down_payment + (int) $o->cash_paid + (int) $o->noncash_paid
+            );
             $piutang = max(0, $omzet - $terbayar);
             $cashIn = (int) ($paymentsByMonth->get($monthKey)?->sum('amount') ?? 0);
 

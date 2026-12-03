@@ -48,7 +48,7 @@
                 <div class="mt-1.5 font-mono text-2xl font-extrabold text-[#241414] tabular-nums">{{ number_format($todayOrderCount) }} Order</div>
                 <div class="mt-2 flex items-center justify-between text-xs text-[#6E5C59]">
                     <span>Buat Order Baru:</span>
-                    <a href="{{ route('orders.index') }}" class="font-bold text-[#B80C6E] hover:underline">Kasir POS &rarr;</a>
+                    <a href="{{ route('orders.create') }}" class="font-bold text-[#B80C6E] hover:underline">Kasir POS &rarr;</a>
                 </div>
             </div>
         @endif
@@ -120,7 +120,9 @@
             <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[#E6DFD5] px-5 py-3.5">
                 <h2 class="text-sm font-bold text-[#241414]">Daftar Pesanan Terbaru</h2>
                 <div class="flex items-center gap-2">
-                    <a href="{{ route('orders.export') }}" class="btn-paper py-1.5 px-3 text-xs">Export Excel</a>
+                    @if ($isAdmin)
+                        <a href="{{ route('orders.export') }}" class="btn-paper py-1.5 px-3 text-xs">Export Excel</a>
+                    @endif
                     <a href="{{ route('orders.index') }}" class="text-xs font-bold text-[#0E94D4] hover:underline">Lihat Semua &rarr;</a>
                 </div>
             </div>

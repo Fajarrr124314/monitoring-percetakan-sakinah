@@ -1,5 +1,6 @@
 @php
     $isEdit = $order !== null;
+    $isAdmin = auth()->user()?->isAdmin() ?? false;
     $usePosGrid = ! $isEdit && request()->query('mode') !== 'classic';
     $action = $isEdit ? route('orders.update', $order) : route('orders.store');
 @endphp
@@ -114,8 +115,8 @@
                 </div>
                 <div class="grid grid-cols-3 gap-2 pt-1">
                     <div>
-                        <label class="sakinah-label">Diskon (Rp)</label>
-                        <input type="number" min="0" name="discount" id="inpDiscount" value="{{ old('discount', $order?->discount ?? 0) }}" oninput="recalcTotals()" class="sakinah-input font-mono">
+                        <label class="sakinah-label">Diskon (Rp) @if (! $isAdmin) <span class="text-[10px] font-normal text-[#6E5C59]">(Terkunci)</span> @endif</label>
+                        <input type="number" min="0" name="discount" id="inpDiscount" value="{{ $isAdmin ? old('discount', $order?->discount ?? 0) : 0 }}" oninput="recalcTotals()" @if (! $isAdmin) readonly @endif class="sakinah-input font-mono @if (! $isAdmin) bg-slate-100/80 text-slate-500 cursor-not-allowed @endif">
                     </div>
                     <div>
                         <label class="sakinah-label">PPN (%)</label>
@@ -202,6 +203,7 @@
 <script>
 const PRODUCTS = @json($products->values());
 const INITIAL_ITEMS = @json($initialItems);
+const IS_CLASSIC_ADMIN = @json($isAdmin);
 let rowIdx = 0;
 
 function productMap() {
@@ -301,8 +303,8 @@ function addItemRow(preset = null) {
                 </select>
             </div>
             <div class="md:col-span-2">
-                <label class="sakinah-label">Harga Satuan (Rp)</label>
-                <input type="number" min="0" name="items[${i}][unit_price]" value="${it.unit_price}" oninput="recalcTotals()" class="sakinah-input font-mono inp-price">
+                <label class="sakinah-label">Harga Satuan (Rp)${IS_CLASSIC_ADMIN ? '' : ' <span class="text-[10px] font-normal text-[#6E5C59]">(Terkunci)</span>'}</label>
+                <input type="number" min="0" name="items[${i}][unit_price]" value="${it.unit_price}" oninput="recalcTotals()" ${IS_CLASSIC_ADMIN ? '' : 'readonly'} class="sakinah-input font-mono inp-price${IS_CLASSIC_ADMIN ? '' : ' bg-slate-100/80 text-slate-600 cursor-not-allowed'}">
                 <input type="hidden" name="items[${i}][unit_hpp]" value="${it.unit_hpp}" class="inp-hpp">
             </div>
             <div class="md:col-span-1">

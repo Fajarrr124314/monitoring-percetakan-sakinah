@@ -38,6 +38,7 @@ class MonitorController extends Controller
                     ->orWhere('title', 'like', "%{$q}%")
                     ->orWhere('status_note', 'like', "%{$q}%")
                     ->orWhere('creator_name', 'like', "%{$q}%")
+                    ->orWhere('customer_phone', 'like', "%{$q}%")
                     ->orWhereHas('customer', function ($cq) use ($q) {
                         $cq->where('name', 'like', "%{$q}%")
                             ->orWhere('phone', 'like', "%{$q}%");
@@ -78,7 +79,7 @@ class MonitorController extends Controller
                     return [
                         'customer_id' => $first->customer_id,
                         'name' => $first->customer?->name ?? 'Tanpa Pelanggan',
-                        'phone' => $first->customer?->phone ?? '',
+                        'phone' => $items->map(fn (Order $o) => $o->contact_phone)->first(fn ($p) => $p !== '') ?? '',
                         'orders' => $items->values(),
                         'count' => $items->count(),
                         'total' => $items->sum('total'),

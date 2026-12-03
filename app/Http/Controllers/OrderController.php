@@ -19,6 +19,8 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 class OrderController extends Controller
@@ -66,6 +68,7 @@ class OrderController extends Controller
                     ->orWhere('title', 'like', "%{$q}%")
                     ->orWhere('status_note', 'like', "%{$q}%")
                     ->orWhere('creator_name', 'like', "%{$q}%")
+                    ->orWhere('customer_phone', 'like', "%{$q}%")
                     ->orWhereHas('customer', function ($cq) use ($q) {
                         $cq->where('name', 'like', "%{$q}%")
                             ->orWhere('phone', 'like', "%{$q}%");
@@ -559,45 +562,71 @@ class OrderController extends Controller
                 'note' => 'nullable|string|max:200',
             ]);
 
-            $amount = (int) $data['installment_amount'];
-            $column = match ($data['method']) {
-                'dp' => 'down_payment',
-                'non_tunai' => 'noncash_paid',
-                default => 'cash_paid',
-            };
+            [$freshOrder, $payment, $amount] = DB::transaction(function () use ($order, $data, $actor): array {
+                /** @var Order $locked */
+                $locked = Order::query()->lockForUpdate()->findOrFail($order->id);
 
-            $ref = trim((string) ($data['reference'] ?? ''));
-            $cashReceived = (int) ($data['cash_received'] ?? 0);
-            $changeAmount = ($data['method'] === 'tunai' && $cashReceived > $amount)
-                ? ($cashReceived - $amount)
-                : 0;
+                if ($locked->status === 'batal') {
+                    throw ValidationException::withMessages([
+                        'installment_amount' => 'Order berstatus Batal tidak dapat menerima pembayaran.',
+                    ]);
+                }
 
-            $order->update([
-                $column => (int) $order->{$column} + $amount,
-                'payment_ref' => $ref !== '' ? $ref : $order->payment_ref,
-            ]);
+                $remainingDue = $locked->due;
+                if ($remainingDue <= 0) {
+                    throw ValidationException::withMessages([
+                        'installment_amount' => 'Tagihan pesanan ini sudah lunas.',
+                    ]);
+                }
 
-            $payment = OrderPayment::create([
-                'order_id' => $order->id,
-                'amount' => $amount,
-                'method' => $data['method'],
-                'reference' => $ref,
-                'cash_received' => $cashReceived,
-                'change_amount' => $changeAmount,
-                'note' => trim((string) ($data['note'] ?? '')) ?: 'Pembayaran cicilan / tagihan',
-                'actor_name' => $actor,
-                'paid_at' => now('Asia/Jakarta'),
-            ]);
+                $amount = (int) $data['installment_amount'];
+                if ($amount > $remainingDue) {
+                    throw ValidationException::withMessages([
+                        'installment_amount' => 'Nominal pembayaran melebihi sisa tagihan ('.NotaFormatter::rupiah($remainingDue).').',
+                    ]);
+                }
 
-            $freshOrder = $order->fresh(['customer']);
+                $column = match ($data['method']) {
+                    'dp' => 'down_payment',
+                    'non_tunai' => 'noncash_paid',
+                    default => 'cash_paid',
+                };
+
+                $ref = trim((string) ($data['reference'] ?? ''));
+                $cashReceived = (int) ($data['cash_received'] ?? 0);
+                $changeAmount = ($data['method'] === 'tunai' && $cashReceived > $amount)
+                    ? ($cashReceived - $amount)
+                    : 0;
+
+                $locked->update([
+                    $column => (int) $locked->{$column} + $amount,
+                    'payment_ref' => $ref !== '' ? $ref : $locked->payment_ref,
+                ]);
+
+                $payment = OrderPayment::create([
+                    'order_id' => $locked->id,
+                    'amount' => $amount,
+                    'method' => $data['method'],
+                    'reference' => $ref,
+                    'cash_received' => $cashReceived,
+                    'change_amount' => $changeAmount,
+                    'note' => trim((string) ($data['note'] ?? '')) ?: 'Pembayaran cicilan / tagihan',
+                    'actor_name' => $actor,
+                    'paid_at' => now('Asia/Jakarta'),
+                ]);
+
+                $fresh = $locked->fresh(['customer']);
+                $fresh->logs()->create([
+                    'from_status' => $fresh->status,
+                    'to_status' => $fresh->status,
+                    'note' => 'Cicilan '.NotaFormatter::rupiah($amount).' ('.(OrderPayment::METHODS[$data['method']] ?? $data['method']).') · Sisa: '.NotaFormatter::rupiah($fresh->due),
+                    'actor_name' => $actor,
+                ]);
+
+                return [$fresh, $payment, $amount];
+            });
+
             $freshDue = $freshOrder->due;
-            $freshOrder->logs()->create([
-                'from_status' => $freshOrder->status,
-                'to_status' => $freshOrder->status,
-                'note' => 'Cicilan '.NotaFormatter::rupiah($amount).' ('.(OrderPayment::METHODS[$data['method']] ?? $data['method']).') · Sisa: '.NotaFormatter::rupiah($freshDue),
-                'actor_name' => $actor,
-            ]);
-
             $message = 'Pembayaran '.NotaFormatter::rupiah($amount)." untuk {$freshOrder->order_no} berhasil dicatat.";
 
             if ($request->expectsJson()) {
@@ -635,28 +664,47 @@ class OrderController extends Controller
             ])['payment_status'];
 
             if ($paymentStatus === 'lunas') {
-                $remaining = $order->due;
-                $order->update([
-                    'cash_paid' => (int) $order->cash_paid + $remaining,
-                    'payment_ref' => trim((string) $order->payment_ref) ?: 'LUNAS',
-                ]);
-                if ($remaining > 0) {
+                $statusResult = DB::transaction(function () use ($order, $actor): string {
+                    /** @var Order $locked */
+                    $locked = Order::query()->lockForUpdate()->findOrFail($order->id);
+                    if ($locked->status === 'batal') {
+                        return 'cancelled';
+                    }
+
+                    $remaining = $locked->due;
+                    if ($remaining <= 0) {
+                        return 'already';
+                    }
+
+                    $locked->update([
+                        'cash_paid' => (int) $locked->cash_paid + $remaining,
+                        'payment_ref' => trim((string) $locked->payment_ref) ?: 'LUNAS',
+                    ]);
                     OrderPayment::create([
-                        'order_id' => $order->id,
+                        'order_id' => $locked->id,
                         'amount' => $remaining,
                         'method' => 'tunai',
-                        'reference' => trim((string) $order->payment_ref) ?: 'LUNAS',
+                        'reference' => trim((string) $locked->payment_ref) ?: 'LUNAS',
                         'note' => 'Pelunasan dari daftar pesanan',
                         'actor_name' => $actor,
                         'paid_at' => now('Asia/Jakarta'),
                     ]);
+                    $locked->logs()->create([
+                        'from_status' => $locked->status,
+                        'to_status' => $locked->status,
+                        'note' => 'Pembayaran ditandai LUNAS ('.NotaFormatter::rupiah($remaining).')',
+                        'actor_name' => $actor,
+                    ]);
+
+                    return 'settled';
+                });
+
+                if ($statusResult === 'cancelled') {
+                    return back()->with('error', 'Order berstatus Batal tidak dapat ditandai lunas.');
                 }
-                $order->logs()->create([
-                    'from_status' => $order->status,
-                    'to_status' => $order->status,
-                    'note' => 'Pembayaran ditandai LUNAS ('.NotaFormatter::rupiah($remaining).')',
-                    'actor_name' => $actor,
-                ]);
+                if ($statusResult === 'already') {
+                    return back()->with('info', "Pembayaran {$order->order_no} sudah lunas.");
+                }
 
                 return back()->with('success', "Pembayaran {$order->order_no} ditandai LUNAS.");
             }
@@ -665,52 +713,79 @@ class OrderController extends Controller
                 abort(403, 'Hanya Admin yang dapat membatalkan status lunas.');
             }
 
-            $order->update([
-                'down_payment' => 0,
-                'cash_paid' => 0,
-                'noncash_paid' => 0,
-                'payment_ref' => strtoupper(trim((string) $order->payment_ref)) === 'LUNAS' ? '' : (string) $order->payment_ref,
-            ]);
-            $order->payments()->delete();
-            $order->logs()->create([
-                'from_status' => $order->status,
-                'to_status' => $order->status,
-                'note' => 'Status pembayaran diubah menjadi BELUM LUNAS',
-                'actor_name' => $actor,
-            ]);
+            DB::transaction(function () use ($order, $actor): void {
+                /** @var Order $locked */
+                $locked = Order::query()->lockForUpdate()->findOrFail($order->id);
+                $locked->update([
+                    'down_payment' => 0,
+                    'cash_paid' => 0,
+                    'noncash_paid' => 0,
+                    'payment_ref' => strtoupper(trim((string) $locked->payment_ref)) === 'LUNAS' ? '' : (string) $locked->payment_ref,
+                ]);
+                $locked->payments()->delete();
+                $locked->logs()->create([
+                    'from_status' => $locked->status,
+                    'to_status' => $locked->status,
+                    'note' => 'Status pembayaran diubah menjadi BELUM LUNAS',
+                    'actor_name' => $actor,
+                ]);
+            });
 
             return back()->with('success', "Pembayaran {$order->order_no} diubah menjadi Belum Lunas.");
         }
 
         if ($request->boolean('quick_settle')) {
-            $remaining = $order->due;
-            $order->update([
-                'cash_paid' => (int) $order->cash_paid + $remaining,
-                'payment_ref' => trim((string) $request->input('payment_ref', $order->payment_ref)) ?: 'LUNAS',
-            ]);
-            if ($remaining > 0) {
+            $quickResult = DB::transaction(function () use ($order, $request, $actor): string {
+                /** @var Order $locked */
+                $locked = Order::query()->lockForUpdate()->findOrFail($order->id);
+                if ($locked->status === 'batal') {
+                    return 'cancelled';
+                }
+
+                $remaining = $locked->due;
+                if ($remaining <= 0) {
+                    return 'already';
+                }
+
+                $locked->update([
+                    'cash_paid' => (int) $locked->cash_paid + $remaining,
+                    'payment_ref' => trim((string) $request->input('payment_ref', $locked->payment_ref)) ?: 'LUNAS',
+                ]);
                 OrderPayment::create([
-                    'order_id' => $order->id,
+                    'order_id' => $locked->id,
                     'amount' => $remaining,
                     'method' => 'tunai',
-                    'reference' => trim((string) $order->payment_ref) ?: 'LUNAS',
+                    'reference' => trim((string) $locked->payment_ref) ?: 'LUNAS',
                     'note' => 'Pelunasan cepat',
                     'actor_name' => $actor,
                     'paid_at' => now('Asia/Jakarta'),
                 ]);
+                $locked->logs()->create([
+                    'from_status' => $locked->status,
+                    'to_status' => $locked->status,
+                    'note' => 'Pelunasan dicatat ('.NotaFormatter::rupiah($remaining).')',
+                    'actor_name' => $actor,
+                ]);
+
+                return 'settled';
+            });
+
+            if ($quickResult === 'cancelled') {
+                return back()->with('error', 'Order berstatus Batal tidak dapat ditandai lunas.');
             }
-            $order->logs()->create([
-                'from_status' => $order->status,
-                'to_status' => $order->status,
-                'note' => 'Pelunasan dicatat ('.NotaFormatter::rupiah($remaining).')',
-                'actor_name' => $actor,
-            ]);
+            if ($quickResult === 'already') {
+                return back()->with('info', "Pembayaran {$order->order_no} sudah lunas.");
+            }
 
             return back()->with('success', 'Pembayaran ditandai LUNAS.');
         }
 
         if (! $request->user()?->isAdmin()) {
             abort(403, 'Hanya Admin yang dapat mengubah rincian pembayaran secara manual.');
+        }
+
+        if ($order->status === 'batal') {
+            return back()->with('error', 'Order berstatus Batal tidak dapat menerima pembaruan nominal pembayaran.');
         }
 
         $data = $request->validate([

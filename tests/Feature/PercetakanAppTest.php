@@ -869,4 +869,90 @@ class PercetakanAppTest extends TestCase
             ->assertSee('WA Pesanan Selesai')
             ->assertSee('https://wa.me/6281234567890');
     }
+
+    public function test_audit_fixes_payment_guards_cashbook_sync_and_kasir_ui(): void
+    {
+        $admin = User::where('username', 'admin')->firstOrFail();
+        $kasir = User::where('username', 'kasir')->firstOrFail();
+        $cust = Customer::firstOrFail();
+        $flexy = Product::where('code', '0200200003')->firstOrFail();
+
+        // Kasir tidak melihat tombol Export Excel di dashboard & daftar pesanan, serta mode classic mengunci diskon/harga
+        $this->actingAs($kasir)->get('/')->assertOk()->assertDontSee('Export Excel');
+        $this->get('/orders')->assertOk()->assertDontSee('Export Excel');
+        $this->get('/orders/create?mode=classic')
+            ->assertOk()
+            ->assertSee('(Terkunci)')
+            ->assertSee('const IS_CLASSIC_ADMIN = false;', false);
+
+        // Buat order DP 20.000 dari total 50.000 dengan No HP per-order khusus
+        $this->actingAs($admin)->post('/orders', [
+            'customer_id' => (string) $cust->id,
+            'customer_phone' => '089911223344',
+            'title' => 'Order Audit Sync',
+            'down_payment' => 20000,
+            'items' => [
+                [
+                    'product_id' => $flexy->id,
+                    'description' => 'Banner Audit',
+                    'qty' => 2,
+                    'width' => 100,
+                    'height' => 100,
+                    'dimension_unit' => 'cm',
+                    'unit_price' => 25000,
+                    'unit_hpp' => 13500,
+                    'design_fee' => 0,
+                    'other_fee' => 0,
+                ],
+            ],
+        ])->assertRedirect();
+
+        $order = Order::where('title', 'Order Audit Sync')->latest('id')->firstOrFail();
+
+        // Pencarian q mendukung orders.customer_phone di Daftar Pesanan & Monitor
+        $this->get('/orders?q=089911223344')->assertOk()->assertSee($order->order_no);
+        $this->get('/monitor?q=089911223344')->assertOk()->assertSee($order->order_no);
+
+        // Overpayment cicilan (> sisa 30.000) wajib ditolak validasi 422
+        $this->postJson("/orders/{$order->id}/payment", [
+            'installment_amount' => 45000,
+            'method' => 'tunai',
+        ])->assertUnprocessable()->assertJsonValidationErrors('installment_amount');
+
+        // Edit Order mengubah cash_paid -> order_payments ikut tersinkron
+        $this->put("/orders/{$order->id}", [
+            'customer_id' => (string) $cust->id,
+            'customer_phone' => '089911223344',
+            'title' => 'Order Audit Sync',
+            'down_payment' => 20000,
+            'cash_paid' => 15000,
+            'noncash_paid' => 0,
+            'items' => [
+                [
+                    'product_id' => $flexy->id,
+                    'description' => 'Banner Audit',
+                    'qty' => 2,
+                    'width' => 100,
+                    'height' => 100,
+                    'dimension_unit' => 'cm',
+                    'unit_price' => 25000,
+                    'unit_hpp' => 13500,
+                    'design_fee' => 0,
+                    'other_fee' => 0,
+                ],
+            ],
+        ])->assertRedirect();
+
+        $this->assertSame(35000, (int) $order->fresh()->paid);
+        $this->assertSame(35000, (int) $order->payments()->sum('amount'));
+
+        // Order berstatus batal tidak dapat dilunasi atau menerima cicilan
+        $this->post("/orders/{$order->id}/status", ['status' => 'batal'])->assertRedirect();
+        $this->postJson("/orders/{$order->id}/payment", [
+            'installment_amount' => 10000,
+            'method' => 'tunai',
+        ])->assertUnprocessable()->assertJsonValidationErrors('installment_amount');
+        $this->post("/orders/{$order->id}/payment", ['quick_settle' => 1])->assertSessionHas('error');
+        $this->assertSame(35000, (int) $order->fresh()->paid);
+    }
 }
