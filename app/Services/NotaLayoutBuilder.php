@@ -136,11 +136,12 @@ class NotaLayoutBuilder
                     }
                     $gx = (float) ($elemOffsets[$key]['x'] ?? $elemOffsets[$grp]['x'] ?? 0);
                     $gy = (float) ($elemOffsets[$key]['y'] ?? $elemOffsets[$grp]['y'] ?? 0);
+                    $minPrintSize = max(8.5, $size);
                     $texts[] = array_merge([
                         'x' => $x + $dx + $gx,
                         'y' => $y + $dy + $gy,
                         'text' => $text,
-                        'size' => round($size * $fontScale, 2),
+                        'size' => round($minPrintSize * $fontScale, 2),
                         'bold' => false,
                         'align' => 'left',
                         'maxWidth' => null,

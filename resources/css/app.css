@@ -281,12 +281,17 @@ html.dark body {
     .nota-text-node {
         color: #000000 !important;
         -webkit-font-smoothing: antialiased !important;
+        letter-spacing: 0.2pt !important;
     }
     .nota-text-node[data-nota-bold="0"] {
-        font-weight: 600 !important;
+        font-weight: 500 !important;
     }
     .nota-text-node[data-nota-bold="1"] {
-        font-weight: 800 !important;
+        font-weight: 700 !important;
+    }
+    .nota-line-node {
+        border-top-color: #000000 !important;
+        border-top-width: 1pt !important;
     }
     .nota-page:last-child,
     .nota-portrait-preview:last-child {
