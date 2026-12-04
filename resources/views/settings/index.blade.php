@@ -112,6 +112,7 @@
                     <label class="sakinah-label">Orientasi Pratinjau Default</label>
                     <select name="nota_default_orientation" onchange="if(typeof setNotaOrientation==='function') setNotaOrientation(this.value)" class="sakinah-input">
                         <option value="landscape" @selected(($notaConfig['default_orientation'] ?? 'landscape') === 'landscape')>Landscape (Continuous Form 9.5 &times; 5.5&quot;)</option>
+                        <option value="fanfold11" @selected(($notaConfig['default_orientation'] ?? '') === 'fanfold11')>Continuous Form 9.5 &times; 11&quot; (Penuh)</option>
                         <option value="portrait" @selected(($notaConfig['default_orientation'] ?? '') === 'portrait')>Portrait (A4 Fit)</option>
                     </select>
                 </div>
@@ -160,6 +161,34 @@
                     <input type="checkbox" name="nota_show_footer_notes" value="1" @checked($notaConfig['show_footer_notes']) class="rounded border-[#DDD5CA]">
                     <span>Tampilkan Catatan Bawah &amp; Rekening</span>
                 </label>
+            </div>
+
+            {{-- Pengaturan Printer Dot-Matrix Epson LX-310 (RAW ESC/P) --}}
+            <div class="rounded-xl border border-[#DDD5CA] bg-sky-50/40 p-3.5 space-y-3 dark:border-[#322422] dark:bg-[#231918]">
+                <div>
+                    <div class="text-xs font-extrabold text-[#241414] dark:text-[#F5EFE8]">Printer Dot-Matrix RAW ESC/P (Epson LX-310)</div>
+                    <p class="text-[11px] text-[#6E5C59] dark:text-[#B7A69F]">Mencetak langsung memakai font chip internal printer (setajam program POS lama), via QZ Tray atau Share Printer Windows.</p>
+                </div>
+                <div class="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+                    <div class="sm:col-span-3">
+                        <label class="sakinah-label">Nama Printer di Windows / QZ Tray (atau Nama Share)</label>
+                        <input type="text" name="dotmatrix_printer_name" value="{{ old('dotmatrix_printer_name', $notaConfig['dotmatrix_printer_name'] ?? 'EPSON LX-310') }}" placeholder="EPSON LX-310" class="sakinah-input font-mono">
+                    </div>
+                    <div>
+                        <label class="sakinah-label">Ukuran Kertas</label>
+                        <select name="dotmatrix_paper" class="sakinah-input">
+                            <option value="9.5x11" @selected(($notaConfig['dotmatrix_paper'] ?? '9.5x11') === '9.5x11')>9.5 &times; 11&quot; (66 baris)</option>
+                            <option value="9.5x5.5" @selected(($notaConfig['dotmatrix_paper'] ?? '') === '9.5x5.5')>9.5 &times; 5.5&quot; (33 baris)</option>
+                        </select>
+                    </div>
+                    <div class="sm:col-span-2">
+                        <label class="sakinah-label">Kualitas Cetak Chip Printer</label>
+                        <select name="dotmatrix_quality" class="sakinah-input">
+                            <option value="draft" @selected(($notaConfig['dotmatrix_quality'] ?? 'draft') === 'draft')>Draft (Cepat &amp; Tajam untuk NCR 2-3 ply)</option>
+                            <option value="nlq" @selected(($notaConfig['dotmatrix_quality'] ?? '') === 'nlq')>NLQ / Roman (Ketukan Ganda Lebih Pekat)</option>
+                        </select>
+                    </div>
+                </div>
             </div>
         </div>
 

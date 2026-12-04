@@ -5,6 +5,8 @@ namespace App\Http\Controllers;
 use App\Models\Customer;
 use App\Models\PriceTier;
 use App\Models\Setting;
+use App\Services\EscpRawPrinter;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -48,7 +50,57 @@ class CustomerController extends Controller
             'contactPhone' => $contactPhone,
             'sjNumber' => 'SJ-'.str_pad((string) $customer->id, 4, '0', STR_PAD_LEFT).'-'.now('Asia/Jakarta')->format('ymd'),
             'totalItemsCount' => $orders->sum(fn ($o) => $o->items->count()),
+            'rawEscpUrl' => route('customers.surat-jalan.raw-escp', $customer),
+            'rawWindowsUrl' => route('customers.surat-jalan.raw-windows', $customer),
         ]);
+    }
+
+    public function rawSuratJalanEscp(Customer $customer, EscpRawPrinter $escp): JsonResponse
+    {
+        $orders = $customer->orders()
+            ->with('items')
+            ->where('status', '!=', 'batal')
+            ->latest('order_date')
+            ->latest('id')
+            ->limit(15)
+            ->get();
+
+        $settings = Setting::current();
+        $contactPhone = trim((string) ($customer->phone ?: ($orders->first()?->contact_phone ?? '')));
+        $sjNo = 'SJ-'.str_pad((string) $customer->id, 4, '0', STR_PAD_LEFT).'-'.now('Asia/Jakarta')->format('ymd');
+        $sender = auth()->user()?->name ?? 'Admin';
+        $res = $escp->formatSuratJalan($orders, $customer, $settings, $sjNo, $contactPhone, $sender);
+
+        return response()->json([
+            'ok' => true,
+            'filename' => $sjNo,
+            'printer' => $res['printer'],
+            'paper' => $res['paper'],
+            'quality' => $res['quality'],
+            'base64' => $res['base64'],
+            'preview' => $res['preview'],
+        ]);
+    }
+
+    public function printSuratJalanWindows(Request $request, Customer $customer, EscpRawPrinter $escp): RedirectResponse
+    {
+        $orders = $customer->orders()
+            ->with('items')
+            ->where('status', '!=', 'batal')
+            ->latest('order_date')
+            ->latest('id')
+            ->limit(15)
+            ->get();
+
+        $settings = Setting::current();
+        $contactPhone = trim((string) ($customer->phone ?: ($orders->first()?->contact_phone ?? '')));
+        $sjNo = 'SJ-'.str_pad((string) $customer->id, 4, '0', STR_PAD_LEFT).'-'.now('Asia/Jakarta')->format('ymd');
+        $sender = auth()->user()?->name ?? 'Admin';
+        $target = trim((string) $request->input('printer_name', $settings->notaConfig()['dotmatrix_printer_name'] ?? 'EPSON LX-310'));
+        $res = $escp->formatSuratJalan($orders, $customer, $settings, $sjNo, $contactPhone, $sender);
+        $send = $escp->sendToWindowsShare($res['raw'], $target);
+
+        return back()->with($send['ok'] ? 'success' : 'error', $send['message']);
     }
 
     public function store(Request $request): RedirectResponse

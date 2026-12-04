@@ -9,6 +9,7 @@ use App\Models\OrderPayment;
 use App\Models\PriceTier;
 use App\Models\Product;
 use App\Models\Setting;
+use App\Services\EscpRawPrinter;
 use App\Services\HppCalculatorService;
 use App\Services\NotaFormatter;
 use App\Services\NotaLayoutBuilder;
@@ -844,7 +845,67 @@ class OrderController extends Controller
             'contactPhone' => $order->contact_phone,
             'sjNumber' => 'SJ-'.$order->order_no,
             'totalItemsCount' => $order->items->count(),
+            'rawEscpUrl' => route('orders.surat-jalan.raw-escp', $order),
+            'rawWindowsUrl' => route('orders.surat-jalan.raw-windows', $order),
         ]);
+    }
+
+    public function rawEscp(Order $order, EscpRawPrinter $escp): JsonResponse
+    {
+        $settings = Setting::current();
+        $res = $escp->formatNota($order, $settings, now('Asia/Jakarta'));
+
+        return response()->json([
+            'ok' => true,
+            'filename' => $order->order_no ?: ('nota-'.$order->id),
+            'printer' => $res['printer'],
+            'paper' => $res['paper'],
+            'quality' => $res['quality'],
+            'base64' => $res['base64'],
+            'preview' => $res['preview'],
+        ]);
+    }
+
+    public function rawSuratJalanEscp(Order $order, EscpRawPrinter $escp): JsonResponse
+    {
+        $order->load(['customer', 'items']);
+        $settings = Setting::current();
+        $sjNo = 'SJ-'.$order->order_no;
+        $sender = auth()->user()?->name ?? 'Admin';
+        $res = $escp->formatSuratJalan(collect([$order]), $order->customer, $settings, $sjNo, (string) $order->contact_phone, $sender);
+
+        return response()->json([
+            'ok' => true,
+            'filename' => $sjNo,
+            'printer' => $res['printer'],
+            'paper' => $res['paper'],
+            'quality' => $res['quality'],
+            'base64' => $res['base64'],
+            'preview' => $res['preview'],
+        ]);
+    }
+
+    public function printWindows(Request $request, Order $order, EscpRawPrinter $escp): RedirectResponse
+    {
+        $settings = Setting::current();
+        $target = trim((string) $request->input('printer_name', $settings->notaConfig()['dotmatrix_printer_name'] ?? 'EPSON LX-310'));
+        $res = $escp->formatNota($order, $settings, now('Asia/Jakarta'));
+        $send = $escp->sendToWindowsShare($res['raw'], $target);
+
+        return back()->with($send['ok'] ? 'success' : 'error', $send['message']);
+    }
+
+    public function printSuratJalanWindows(Request $request, Order $order, EscpRawPrinter $escp): RedirectResponse
+    {
+        $order->load(['customer', 'items']);
+        $settings = Setting::current();
+        $target = trim((string) $request->input('printer_name', $settings->notaConfig()['dotmatrix_printer_name'] ?? 'EPSON LX-310'));
+        $sjNo = 'SJ-'.$order->order_no;
+        $sender = auth()->user()?->name ?? 'Admin';
+        $res = $escp->formatSuratJalan(collect([$order]), $order->customer, $settings, $sjNo, (string) $order->contact_phone, $sender);
+        $send = $escp->sendToWindowsShare($res['raw'], $target);
+
+        return back()->with($send['ok'] ? 'success' : 'error', $send['message']);
     }
 
     public function pdf(Request $request, Order $order)

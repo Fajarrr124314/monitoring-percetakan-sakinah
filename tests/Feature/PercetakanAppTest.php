@@ -1148,4 +1148,71 @@ class PercetakanAppTest extends TestCase
             'quantity' => 99,
         ])->assertForbidden();
     }
+
+    public function test_raw_escp_dotmatrix_lx310_nota_surat_jalan_and_settings(): void
+    {
+        $admin = User::where('role', 'admin')->firstOrFail();
+        $order = Order::with(['customer', 'items'])->firstOrFail();
+        $cust = Customer::firstOrFail();
+
+        // Simpan pengaturan printer Epson LX-310 9.5 x 11" (Draft & NLQ)
+        $this->actingAs($admin)->post('/settings', [
+            'business_name' => 'Percetakan Sakinah',
+            'order_prefix' => 'SO',
+            'default_tax_percent' => 0,
+            'nota_default_orientation' => 'fanfold11',
+            'dotmatrix_printer_name' => 'EPSON LX-310',
+            'dotmatrix_paper' => '9.5x11',
+            'dotmatrix_quality' => 'draft',
+        ])->assertRedirect();
+
+        $cfg = Setting::current()->fresh()->notaConfig();
+        $this->assertSame('fanfold11', $cfg['default_orientation']);
+        $this->assertSame('EPSON LX-310', $cfg['dotmatrix_printer_name']);
+        $this->assertSame('9.5x11', $cfg['dotmatrix_paper']);
+        $this->assertSame('draft', $cfg['dotmatrix_quality']);
+
+        // Endpoint RAW ESC/P Nota mengembalikan stream ESC/P valid Epson LX-310 (ESC @ + 66 lines 9.5x11 + 12 CPI + Draft + Form Feed)
+        $notaRes = $this->getJson("/orders/{$order->id}/raw-escp")
+            ->assertOk()
+            ->assertJson([
+                'ok' => true,
+                'printer' => 'EPSON LX-310',
+                'paper' => '9.5x11',
+                'quality' => 'draft',
+            ]);
+
+        $raw = base64_decode($notaRes->json('base64'), true);
+        $this->assertNotFalse($raw);
+        $this->assertStringStartsWith("\x1B\x40\x1B\x32\x1BC".chr(66)."\x1BM\x1Bx\x00", $raw);
+        $this->assertStringEndsWith("\x0C", $raw);
+        $this->assertStringContainsString($order->order_no, $notaRes->json('preview'));
+        $this->assertStringContainsString('Nama Item', $notaRes->json('preview'));
+
+        // Pastikan seluruh byte teks di RAW (selain ESC/control) hanya ASCII murni (aman untuk Epson LX-310)
+        $stripped = preg_replace('/\x1B(?:[@2MEF]|[Cx].)|\x0C/', '', $raw);
+        $this->assertSame(0, preg_match('/[^\x09\x0A\x0D\x20-\x7E]/', $stripped));
+
+        // Endpoint RAW ESC/P Surat Jalan (per order & per pelanggan)
+        $sjRes = $this->getJson("/orders/{$order->id}/surat-jalan/raw-escp")
+            ->assertOk()
+            ->assertJson(['ok' => true]);
+        $this->assertStringContainsString('SURAT JALAN', $sjRes->json('preview'));
+        $this->assertStringContainsString($order->order_no, $sjRes->json('preview'));
+
+        $custSjRes = $this->getJson("/customers/{$cust->id}/surat-jalan/raw-escp")
+            ->assertOk()
+            ->assertJson(['ok' => true]);
+        $this->assertStringContainsString('SURAT JALAN', $custSjRes->json('preview'));
+
+        // Tombol & script QZ Tray tersedia di halaman Nota & Surat Jalan
+        $this->get("/orders/{$order->id}")
+            ->assertOk()
+            ->assertSee('Cetak RAW LX-310 (QZ Tray)')
+            ->assertSee('qz-tray.js');
+        $this->get("/orders/{$order->id}/surat-jalan")
+            ->assertOk()
+            ->assertSee('Cetak RAW LX-310 (QZ Tray)')
+            ->assertSee('dotmatrix-qz.js');
+    }
 }

@@ -233,7 +233,7 @@ class NotaLayoutBuilder
                 $itemDesc = trim((string) $it->description) !== ''
                     ? $it->description
                     : (trim((string) $order->title) !== '' ? $order->title : '-');
-                $t(168.0, $y, $itemDesc, 9.5, ['maxWidth' => 148, 'group' => 'table']);
+                $t(168.0, $y, $itemDesc, 9.5, ['maxWidth' => 134, 'group' => 'table']);
                 $t(362.0, $y, $it->qty.' '.$it->unit_label, 9.5, ['align' => 'right', 'maxWidth' => 52, 'group' => 'table']);
                 $dim = $it->pricing_unit === 'm2'
                     ? NotaFormatter::meters($it->width_cm).'x'.NotaFormatter::meters($it->height_cm).' m'
@@ -242,7 +242,7 @@ class NotaLayoutBuilder
                 $t(502.0, $y, NotaFormatter::money($it->unit_price), 9.5, ['align' => 'right', 'maxWidth' => 60, 'group' => 'table']);
                 $t(571.5, $y, NotaFormatter::money($it->subtotal), 9.5, ['align' => 'right', 'maxWidth' => 64, 'group' => 'table']);
                 $t(44.0, $y + $itemLine, $it->product_code, 8.8, ['maxWidth' => 118, 'group' => 'table']);
-                $t(168.0, $y + $itemLine, $it->notes ?: '-', 8.8, ['maxWidth' => 148, 'group' => 'table']);
+                $t(168.0, $y + $itemLine, $it->notes ?: '-', 8.8, ['maxWidth' => 134, 'group' => 'table']);
             }
 
             if (! $isLast) {

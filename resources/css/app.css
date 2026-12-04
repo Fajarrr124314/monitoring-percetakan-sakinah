@@ -297,7 +297,6 @@ html.dark body {
     }
     .nota-text-node {
         color: #000000 !important;
-        overflow: visible !important;
         text-overflow: clip !important;
         text-rendering: auto !important;
         -webkit-font-smoothing: auto !important;

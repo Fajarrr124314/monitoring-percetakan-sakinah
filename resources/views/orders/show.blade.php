@@ -37,7 +37,19 @@
             @if (auth()->user()?->isAdmin())
                 <a href="{{ route('orders.edit', $order) }}" class="btn-paper">Edit Order</a>
             @endif
-            <button type="button" onclick="window.print()" class="btn-espresso">Cetak Langsung (Print)</button>
+            <button type="button" onclick="window.print()" class="btn-espresso">Cetak Browser (Print)</button>
+            <button type="button" onclick="DotMatrixPrint.printViaQz('{{ route('orders.raw-escp', $order) }}', this)" class="btn-sakinah" title="Cetak tajam langsung ke Epson LX-310 lewat QZ Tray (font hardware printer)">
+                Cetak RAW LX-310 (QZ Tray)
+            </button>
+            <button type="button" onclick="DotMatrixPrint.openPreviewModal('{{ route('orders.raw-escp', $order) }}')" class="btn-paper" title="Lihat pratinjau teks 96 kolom atau unduh file .prn">
+                Pratinjau / .PRN
+            </button>
+            <form method="POST" action="{{ route('orders.raw-windows', $order) }}" class="inline">
+                @csrf
+                <button type="submit" class="btn-paper" title="Kirim ESC/P langsung ke share printer Windows ({{ $settings->notaConfig()['dotmatrix_printer_name'] }})">
+                    Kirim Share Windows
+                </button>
+            </form>
             <a href="{{ route('orders.surat-jalan', $order) }}" class="btn-paper">Surat Jalan</a>
             <a href="{{ route('orders.pdf', ['order' => $order, 'orientation' => 'landscape']) }}" target="_blank" class="btn-cyan">PDF Landscape</a>
             <a href="{{ route('orders.pdf', ['order' => $order, 'orientation' => 'portrait']) }}" target="_blank" class="btn-magenta">PDF Portrait A4</a>
@@ -181,6 +193,8 @@
 </div>
 
 @push('scripts')
+<script src="{{ asset('js/qz-tray.js') }}"></script>
+<script src="{{ asset('js/dotmatrix-qz.js') }}"></script>
 <script>
 function calcShowChange() {
     const paid = parseInt(document.getElementById('showCashPaid')?.value) || 0;

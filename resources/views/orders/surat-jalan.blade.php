@@ -13,7 +13,23 @@
                 {{ $customer?->name ?? 'Pelanggan' }} · {{ $orders->count() }} Order ({{ $totalItemsCount }} Item)
             </span>
         </div>
-        <button type="button" onclick="window.print()" class="btn-espresso">Cetak Surat Jalan (Print)</button>
+        <div class="flex flex-wrap items-center gap-2">
+            <button type="button" onclick="window.print()" class="btn-espresso">Cetak Browser (Print)</button>
+            @if (!empty($rawEscpUrl))
+                <button type="button" onclick="DotMatrixPrint.printViaQz('{{ $rawEscpUrl }}', this)" class="btn-sakinah">
+                    Cetak RAW LX-310 (QZ Tray)
+                </button>
+                <button type="button" onclick="DotMatrixPrint.openPreviewModal('{{ $rawEscpUrl }}')" class="btn-paper">
+                    Pratinjau / .PRN
+                </button>
+            @endif
+            @if (!empty($rawWindowsUrl))
+                <form method="POST" action="{{ $rawWindowsUrl }}" class="inline">
+                    @csrf
+                    <button type="submit" class="btn-paper">Kirim Share Windows</button>
+                </form>
+            @endif
+        </div>
     </div>
 
     @include('partials.surat-jalan-sheet', [
@@ -25,4 +41,9 @@
         'sjNumber' => $sjNumber,
     ])
 </div>
+
+@push('scripts')
+<script src="{{ asset('js/qz-tray.js') }}"></script>
+<script src="{{ asset('js/dotmatrix-qz.js') }}"></script>
+@endpush
 @endsection

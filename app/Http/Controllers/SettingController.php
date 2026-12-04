@@ -43,7 +43,7 @@ class SettingController extends Controller
             'nota_font_scale' => 'nullable|numeric|min:0.8|max:1.25',
             'nota_letter_spacing' => 'nullable|numeric|min:-0.5|max:2',
             'nota_line_height' => 'nullable|numeric|min:1|max:1.8',
-            'nota_default_orientation' => 'nullable|in:landscape,portrait',
+            'nota_default_orientation' => 'nullable|in:landscape,fanfold11,portrait',
             'nota_offset_x_pt' => 'nullable|integer|min:-45|max:45',
             'nota_offset_y_pt' => 'nullable|integer|min:-45|max:45',
             'nota_logo_offset_x_pt' => 'nullable|integer|min:-80|max:80',
@@ -57,6 +57,9 @@ class SettingController extends Controller
             'nota_doc_title' => 'nullable|string|max:40',
             'nota_signature_left' => 'nullable|string|max:40',
             'nota_signature_right' => 'nullable|string|max:40',
+            'dotmatrix_printer_name' => 'nullable|string|max:120',
+            'dotmatrix_paper' => 'nullable|in:9.5x11,9.5x5.5',
+            'dotmatrix_quality' => 'nullable|in:draft,nlq',
         ]);
 
         $decodedElemOffsets = json_decode((string) ($data['nota_element_offsets'] ?? '{}'), true);
@@ -138,6 +141,9 @@ class SettingController extends Controller
             'doc_title' => trim((string) ($data['nota_doc_title'] ?? '')) ?: 'Invoice',
             'signature_left' => trim((string) ($data['nota_signature_left'] ?? '')) ?: 'Petugas',
             'signature_right' => trim((string) ($data['nota_signature_right'] ?? '')) ?: 'Penerima',
+            'dotmatrix_printer_name' => trim((string) ($data['dotmatrix_printer_name'] ?? '')) ?: 'EPSON LX-310',
+            'dotmatrix_paper' => ($data['dotmatrix_paper'] ?? '9.5x11') === '9.5x5.5' ? '9.5x5.5' : '9.5x11',
+            'dotmatrix_quality' => ($data['dotmatrix_quality'] ?? 'draft') === 'nlq' ? 'nlq' : 'draft',
         ];
 
         Setting::current()->update([

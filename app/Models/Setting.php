@@ -51,6 +51,9 @@ class Setting extends Model
         'doc_title' => 'Invoice',
         'signature_left' => 'Petugas',
         'signature_right' => 'Penerima',
+        'dotmatrix_printer_name' => 'EPSON LX-310',
+        'dotmatrix_paper' => '9.5x11',
+        'dotmatrix_quality' => 'draft',
     ];
 
     /** Ambil konfigurasi tata letak & font nota dengan nilai default aman. */
@@ -62,7 +65,9 @@ class Setting extends Model
         $cfg['font_scale'] = max(0.8, min(1.25, (float) $cfg['font_scale']));
         $cfg['letter_spacing'] = max(-0.5, min(2.0, (float) $cfg['letter_spacing']));
         $cfg['line_height'] = max(1.0, min(1.8, (float) $cfg['line_height']));
-        $cfg['default_orientation'] = $cfg['default_orientation'] === 'portrait' ? 'portrait' : 'landscape';
+        $cfg['default_orientation'] = in_array($cfg['default_orientation'], ['landscape', 'fanfold11', 'portrait'], true)
+            ? $cfg['default_orientation']
+            : 'landscape';
         $cfg['offset_x_pt'] = max(-45, min(45, (int) $cfg['offset_x_pt']));
         $cfg['offset_y_pt'] = max(-45, min(45, (int) $cfg['offset_y_pt']));
         $cfg['logo_offset_x_pt'] = max(-80, min(80, (int) $cfg['logo_offset_x_pt']));
@@ -130,6 +135,9 @@ class Setting extends Model
         $cfg['doc_title'] = trim((string) ($cfg['doc_title'] ?? '')) ?: 'Invoice';
         $cfg['signature_left'] = trim((string) ($cfg['signature_left'] ?? '')) ?: 'Petugas';
         $cfg['signature_right'] = trim((string) ($cfg['signature_right'] ?? '')) ?: 'Penerima';
+        $cfg['dotmatrix_printer_name'] = trim((string) ($cfg['dotmatrix_printer_name'] ?? '')) ?: 'EPSON LX-310';
+        $cfg['dotmatrix_paper'] = ($cfg['dotmatrix_paper'] ?? '9.5x11') === '9.5x5.5' ? '9.5x5.5' : '9.5x11';
+        $cfg['dotmatrix_quality'] = ($cfg['dotmatrix_quality'] ?? 'draft') === 'nlq' ? 'nlq' : 'draft';
 
         return $cfg;
     }
