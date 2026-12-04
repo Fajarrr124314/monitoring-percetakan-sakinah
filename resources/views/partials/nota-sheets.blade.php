@@ -14,12 +14,15 @@
             <span class="font-bold text-[#241414]">Format Pratinjau Nota:</span>
             <span id="notaOrientationLabel">Landscape (Continuous Form 9.5 &times; 5.5 inci)</span>
         </div>
-        <div class="inline-flex rounded-lg bg-[#F3EFE8] p-1 text-xs">
+        <div class="inline-flex flex-wrap rounded-lg bg-[#F3EFE8] p-1 text-xs">
             <button type="button" onclick="setNotaOrientation('landscape')" id="btnOrientLandscape" class="rounded-md bg-white px-3 py-1 font-bold text-[#3B2322] shadow-2xs cursor-pointer">
-                Landscape (Form Asli)
+                9.5 &times; 5.5"
+            </button>
+            <button type="button" onclick="setNotaOrientation('fanfold11')" id="btnOrientFanfold11" class="rounded-md px-3 py-1 font-semibold text-[#6E5C59] cursor-pointer">
+                9.5 &times; 11" (Penuh)
             </button>
             <button type="button" onclick="setNotaOrientation('portrait')" id="btnOrientPortrait" class="rounded-md px-3 py-1 font-semibold text-[#6E5C59] cursor-pointer">
-                Portrait (A4 Fit)
+                Portrait A4
             </button>
         </div>
     </div>
@@ -109,22 +112,23 @@ function setNotaOrientation(mode) {
     if (!shell) return;
     shell.dataset.orientation = mode;
     const isPortrait = mode === 'portrait';
+    const isFanfold11 = mode === 'fanfold11';
     const label = document.getElementById('notaOrientationLabel');
     const btnL = document.getElementById('btnOrientLandscape');
+    const btnF = document.getElementById('btnOrientFanfold11');
     const btnP = document.getElementById('btnOrientPortrait');
 
     if (label) {
         label.textContent = isPortrait
             ? 'Portrait (A4 Tegak Pas Fit)'
-            : 'Landscape (Continuous Form 9.5 × 5.5 inci)';
+            : (isFanfold11 ? 'Continuous Form 9.5 × 11 inci (1:1 Tanpa Skala)' : 'Landscape (Continuous Form 9.5 × 5.5 inci)');
     }
+    const activeCls = 'rounded-md bg-white px-3 py-1 font-bold text-[#3B2322] shadow-2xs cursor-pointer';
+    const inactiveCls = 'rounded-md px-3 py-1 font-semibold text-[#6E5C59] cursor-pointer';
     if (btnL && btnP) {
-        btnL.className = isPortrait
-            ? 'rounded-md px-3 py-1 font-semibold text-[#6E5C59] cursor-pointer'
-            : 'rounded-md bg-white px-3 py-1 font-bold text-[#3B2322] shadow-2xs cursor-pointer';
-        btnP.className = isPortrait
-            ? 'rounded-md bg-white px-3 py-1 font-bold text-[#3B2322] shadow-2xs cursor-pointer'
-            : 'rounded-md px-3 py-1 font-semibold text-[#6E5C59] cursor-pointer';
+        btnL.className = (!isPortrait && !isFanfold11) ? activeCls : inactiveCls;
+        if (btnF) btnF.className = isFanfold11 ? activeCls : inactiveCls;
+        btnP.className = isPortrait ? activeCls : inactiveCls;
     }
 
     document.querySelectorAll('.nota-portrait-preview').forEach(wrap => {
@@ -160,7 +164,9 @@ function setNotaOrientation(mode) {
     }
     dynPage.textContent = isPortrait
         ? '@media print { @page { size: A4 portrait; margin: 0; } }'
-        : '@media print { @page { size: 9.5in 5.5in; margin: 0; } }';
+        : (isFanfold11
+            ? '@media print { @page { size: 9.5in 11in; margin: 0; } }'
+            : '@media print { @page { size: 9.5in 5.5in; margin: 0; } }');
 }
 document.addEventListener('DOMContentLoaded', () => setNotaOrientation(@json($notaCfg['default_orientation'])));
 </script>
