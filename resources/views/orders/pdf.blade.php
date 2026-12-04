@@ -57,7 +57,7 @@
                 left: {{ $l['x1'] * $scale + $offsetX }}pt;
                 top: {{ ($l['y'] - 0.25) * $scale + $offsetY }}pt;
                 width: {{ ($l['x2'] - $l['x1']) * $scale }}pt;
-                border-top: {{ 0.5 * $scale }}pt solid {{ $l['color'] }};
+                border-top: {{ max(0.75, 0.75 * $scale) }}pt solid #000000;
             "></div>
         @endforeach
 

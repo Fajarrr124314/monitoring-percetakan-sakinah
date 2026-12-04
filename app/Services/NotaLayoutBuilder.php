@@ -136,7 +136,7 @@ class NotaLayoutBuilder
                     }
                     $gx = (float) ($elemOffsets[$key]['x'] ?? $elemOffsets[$grp]['x'] ?? 0);
                     $gy = (float) ($elemOffsets[$key]['y'] ?? $elemOffsets[$grp]['y'] ?? 0);
-                    $minPrintSize = max(8.5, $size);
+                    $minPrintSize = max(8.8, $size);
                     $texts[] = array_merge([
                         'x' => $x + $dx + $gx,
                         'y' => $y + $dy + $gy,
@@ -169,46 +169,46 @@ class NotaLayoutBuilder
 
             // ---- Kop ----
             if ($cfg['show_header_kop']) {
-                $t(120.5 + $hdrDx, 30.9 + $hdrDy, $s->business_name, 11.5, ['bold' => true, 'maxWidth' => 410, 'role' => 'header', 'group' => 'header']);
-                $t(120.5 + $hdrDx, 45.7 + $hdrDy, $s->address, 8.2, ['maxWidth' => 410, 'role' => 'header', 'group' => 'header']);
+                $t(120.5 + $hdrDx, 30.9 + $hdrDy, $s->business_name, 13.0, ['bold' => true, 'maxWidth' => 410, 'role' => 'header', 'group' => 'header']);
+                $t(120.5 + $hdrDx, 45.7 + $hdrDy, $s->address, 9.2, ['maxWidth' => 410, 'role' => 'header', 'group' => 'header']);
                 $contact = implode(' - ', array_filter([$s->phone, $s->email]));
-                $t(120.5 + $hdrDx, 55.8 + $hdrDy, 'Tlp/Email : '.$contact, 8.2, ['maxWidth' => 440, 'role' => 'header', 'group' => 'header']);
+                $t(120.5 + $hdrDx, 55.8 + $hdrDy, 'Tlp/Email : '.$contact, 9.2, ['maxWidth' => 440, 'role' => 'header', 'group' => 'header']);
                 if ($cfg['show_tagline']) {
-                    $t(21.5 + $hdrDx, 84.8 + $hdrDy, $s->tagline, 7, ['maxWidth' => 270, 'role' => 'header', 'group' => 'header']);
+                    $t(21.5 + $hdrDx, 84.8 + $hdrDy, $s->tagline, 8.8, ['maxWidth' => 270, 'role' => 'header', 'group' => 'header']);
                 }
                 $line(20, 573.5, 74, self::GRAY, 'header');
             }
-            $t(567.5 + $hdrDx, 45.7 + $hdrDy, $cfg['doc_title'], 8.5, ['bold' => true, 'align' => 'right', 'role' => 'header', 'group' => 'header']);
-            $t(567.5 + $hdrDx, 68.2 + $hdrDy, 'Tgl. Cetak : '.NotaFormatter::dateSlash($printed), 8.2, ['align' => 'right', 'role' => 'header', 'group' => 'header']);
+            $t(567.5 + $hdrDx, 45.7 + $hdrDy, $cfg['doc_title'], 10.0, ['bold' => true, 'align' => 'right', 'role' => 'header', 'group' => 'header']);
+            $t(567.5 + $hdrDx, 68.2 + $hdrDy, 'Tgl. Cetak : '.NotaFormatter::dateSlash($printed), 9.0, ['align' => 'right', 'role' => 'header', 'group' => 'header']);
             if ($totalPages > 1) {
-                $t(567.5 + $hdrDx, 84.8 + $hdrDy, 'Hal. '.($pi + 1).'/'.$totalPages, 7, ['align' => 'right', 'role' => 'header', 'group' => 'header']);
+                $t(567.5 + $hdrDx, 84.8 + $hdrDy, 'Hal. '.($pi + 1).'/'.$totalPages, 8.8, ['align' => 'right', 'role' => 'header', 'group' => 'header']);
             }
 
             // ---- Kepada ----
             $cust = $order->customer;
-            $t(21.5, 104.2, 'Kepada', 8.5, ['bold' => true, 'group' => 'customer']);
-            $t(103, 105.6, $order->due_at ? NotaFormatter::dateNota($order->due_at) : '', 9.5, ['group' => 'customer']);
-            $t(22, 119.2, $cust?->name ?? '', 9.5, ['maxWidth' => 245, 'group' => 'customer']);
+            $t(21.5, 104.2, 'Kepada', 9.2, ['bold' => true, 'group' => 'customer']);
+            $t(103, 105.6, $order->due_at ? NotaFormatter::dateNota($order->due_at) : '', 10.0, ['group' => 'customer']);
+            $t(22, 119.2, $cust?->name ?? '', 10.0, ['maxWidth' => 245, 'group' => 'customer']);
             $line(20, 269.45, 128.25, self::LIGHT, 'customer');
             if ($cfg['show_customer_address']) {
                 $addrCity = implode(', ', array_filter([$cust?->address, $cust?->city]));
-                $t(22, 139.35, $addrCity, 9.0, ['maxWidth' => 245, 'group' => 'customer']);
-                $t(22, 150.95, $cust?->province ?? '', 9.0, ['maxWidth' => 245, 'group' => 'customer']);
+                $t(22, 139.35, $addrCity, 9.2, ['maxWidth' => 245, 'group' => 'customer']);
+                $t(22, 150.95, $cust?->province ?? '', 9.2, ['maxWidth' => 245, 'group' => 'customer']);
             } elseif ($order->contact_phone !== '') {
-                $t(22, 139.35, 'HP/WA: '.$order->contact_phone, 8.5, ['maxWidth' => 245, 'group' => 'customer']);
+                $t(22, 139.35, 'HP/WA: '.$order->contact_phone, 9.2, ['maxWidth' => 245, 'group' => 'customer']);
             }
 
             // ---- Info Order ----
-            $t(319.7, 104.2, 'No. Order', 8.5, ['bold' => true, 'group' => 'order_info']);
-            $t(393.9, 105.6, $order->order_no ?? '', 9.5, ['group' => 'order_info']);
-            $t(319.7, 117.8, 'Tanggal', 8.5, ['bold' => true, 'group' => 'order_info']);
-            $t(395.5, 119.1, NotaFormatter::dateNota($order->order_date), 9.5, ['group' => 'order_info']);
-            $t(463, 119.1, NotaFormatter::timeNota($order->order_date), 9.5, ['group' => 'order_info']);
-            $t(320, 131.2, 'Estimasi Selesai', 8.5, ['bold' => true, 'group' => 'order_info']);
-            $t(395.5, 132.6, $order->due_at ? NotaFormatter::dateNota($order->due_at) : '', 9.5, ['group' => 'order_info']);
-            $t(463, 132.6, NotaFormatter::timeNota($order->due_at), 9.5, ['group' => 'order_info']);
-            $t(320, 144.7, 'Karyawan', 8.5, ['bold' => true, 'group' => 'order_info']);
-            $t(395.5, 146.1, $order->creator_name ?: 'Designer', 9.5, ['maxWidth' => 175, 'group' => 'order_info']);
+            $t(319.7, 104.2, 'No. Order', 9.2, ['bold' => true, 'group' => 'order_info']);
+            $t(393.9, 105.6, $order->order_no ?? '', 10.0, ['group' => 'order_info']);
+            $t(319.7, 117.8, 'Tanggal', 9.2, ['bold' => true, 'group' => 'order_info']);
+            $t(395.5, 119.1, NotaFormatter::dateNota($order->order_date), 10.0, ['group' => 'order_info']);
+            $t(463, 119.1, NotaFormatter::timeNota($order->order_date), 10.0, ['group' => 'order_info']);
+            $t(320, 131.2, 'Estimasi Selesai', 9.2, ['bold' => true, 'group' => 'order_info']);
+            $t(395.5, 132.6, $order->due_at ? NotaFormatter::dateNota($order->due_at) : '', 10.0, ['group' => 'order_info']);
+            $t(463, 132.6, NotaFormatter::timeNota($order->due_at), 10.0, ['group' => 'order_info']);
+            $t(320, 144.7, 'Karyawan', 9.2, ['bold' => true, 'group' => 'order_info']);
+            $t(395.5, 146.1, $order->creator_name ?: 'Designer', 10.0, ['maxWidth' => 175, 'group' => 'order_info']);
 
             // ---- Tabel Item ----
             $line(20, 573.5, 159.5, self::GRAY, 'table');
@@ -221,28 +221,28 @@ class NotaLayoutBuilder
                 [502.0, 'Harga', 'right'],
                 [571.5, 'Subtotal', 'right'],
             ] as [$hx, $hlabel, $halign]) {
-                $t($hx, 169.2, $hlabel, 8.5, ['bold' => true, 'align' => $halign, 'group' => 'table']);
+                $t($hx, 169.2, $hlabel, 9.2, ['bold' => true, 'align' => $halign, 'group' => 'table']);
             }
             $line(20, 573.5, 176.5, self::GRAY, 'table');
 
             $slice = $items->slice($start, $count)->values();
             foreach ($slice as $i => $it) {
                 $y = 186.7 + $row * $i;
-                $t(37.83, $y, (string) ($start + $i + 1), 8.5, ['align' => 'right', 'group' => 'table']);
-                $t(44.0, $y, $it->product_name, 8.5, ['maxWidth' => 118, 'group' => 'table']);
+                $t(37.83, $y, (string) ($start + $i + 1), 9.5, ['align' => 'right', 'group' => 'table']);
+                $t(44.0, $y, $it->product_name, 9.5, ['maxWidth' => 118, 'group' => 'table']);
                 $itemDesc = trim((string) $it->description) !== ''
                     ? $it->description
                     : (trim((string) $order->title) !== '' ? $order->title : '-');
-                $t(168.0, $y, $itemDesc, 8.5, ['maxWidth' => 148, 'group' => 'table']);
-                $t(362.0, $y, $it->qty.' '.$it->unit_label, 8.5, ['align' => 'right', 'maxWidth' => 52, 'group' => 'table']);
+                $t(168.0, $y, $itemDesc, 9.5, ['maxWidth' => 148, 'group' => 'table']);
+                $t(362.0, $y, $it->qty.' '.$it->unit_label, 9.5, ['align' => 'right', 'maxWidth' => 52, 'group' => 'table']);
                 $dim = $it->pricing_unit === 'm2'
                     ? NotaFormatter::meters($it->width_cm).'x'.NotaFormatter::meters($it->height_cm).' m'
                     : '-';
-                $t(432.0, $y, $dim, 8.5, ['align' => 'right', 'maxWidth' => 64, 'group' => 'table']);
-                $t(502.0, $y, NotaFormatter::money($it->unit_price), 8.5, ['align' => 'right', 'maxWidth' => 60, 'group' => 'table']);
-                $t(571.5, $y, NotaFormatter::money($it->subtotal), 8.5, ['align' => 'right', 'maxWidth' => 64, 'group' => 'table']);
-                $t(44.0, $y + $itemLine, $it->product_code, 8.0, ['maxWidth' => 118, 'group' => 'table']);
-                $t(168.0, $y + $itemLine, $it->notes ?: '-', 8.0, ['maxWidth' => 148, 'group' => 'table']);
+                $t(432.0, $y, $dim, 9.5, ['align' => 'right', 'maxWidth' => 64, 'group' => 'table']);
+                $t(502.0, $y, NotaFormatter::money($it->unit_price), 9.5, ['align' => 'right', 'maxWidth' => 60, 'group' => 'table']);
+                $t(571.5, $y, NotaFormatter::money($it->subtotal), 9.5, ['align' => 'right', 'maxWidth' => 64, 'group' => 'table']);
+                $t(44.0, $y + $itemLine, $it->product_code, 8.8, ['maxWidth' => 118, 'group' => 'table']);
+                $t(168.0, $y + $itemLine, $it->notes ?: '-', 8.8, ['maxWidth' => 148, 'group' => 'table']);
             }
 
             if (! $isLast) {
@@ -297,9 +297,9 @@ class NotaLayoutBuilder
                 $y0 = $L + 12.2;
                 $line(20, 573.5, $L, self::GRAY, 'totals');
 
-                $words = $cfg['show_terbilang'] ? self::wrapBold(NotaFormatter::terbilang((int) $order->total), 8.2 * $fontScale, 270) : [];
+                $words = $cfg['show_terbilang'] ? self::wrapBold(NotaFormatter::terbilang((int) $order->total), 9.0 * $fontScale, 270) : [];
                 foreach ($words as $wi => $wline) {
-                    $t(21.5, $y0 + $wi * 11, $wline, 8.2, ['bold' => true, 'group' => 'totals']);
+                    $t(21.5, $y0 + $wi * 11, $wline, 9.0, ['bold' => true, 'group' => 'totals']);
                 }
 
                 $mid = [
@@ -310,8 +310,8 @@ class NotaLayoutBuilder
                     ['Total', $order->total],
                 ];
                 foreach ($mid as $mi => [$mlabel, $mv]) {
-                    $t(300.5, $y0 + self::LINE * $mi, $mlabel, 8.2, ['group' => 'totals']);
-                    $t(423, $y0 + self::LINE * $mi, NotaFormatter::money2($mv), 8.2, ['align' => 'right', 'group' => 'totals']);
+                    $t(300.5, $y0 + self::LINE * $mi, $mlabel, 9.2, ['group' => 'totals']);
+                    $t(423, $y0 + self::LINE * $mi, NotaFormatter::money2($mv), 9.2, ['align' => 'right', 'group' => 'totals']);
                 }
 
                 $right = [
@@ -322,18 +322,18 @@ class NotaLayoutBuilder
                     ['Sisa/Kekurangan', NotaFormatter::money2($due)],
                 ];
                 foreach ($right as $ri => [$rlabel, $rv]) {
-                    $t(440, $y0 + self::LINE * $ri, $rlabel, 8.2, ['group' => 'totals']);
-                    $t(571.5, $y0 + self::LINE * $ri, $rv, 8.2, ['align' => 'right', 'maxWidth' => 80, 'group' => 'totals']);
+                    $t(440, $y0 + self::LINE * $ri, $rlabel, 9.2, ['group' => 'totals']);
+                    $t(571.5, $y0 + self::LINE * $ri, $rv, 9.2, ['align' => 'right', 'maxWidth' => 80, 'group' => 'totals']);
                 }
 
                 if ($cfg['show_signatures']) {
-                    $t(21.5, $L + 72.35, $cfg['signature_left'], 8.2, ['group' => 'signatures']);
-                    $t(134, $L + 70.7, $cfg['signature_right'], 8.2, ['group' => 'signatures']);
+                    $t(21.5, $L + 72.35, $cfg['signature_left'], 9.2, ['group' => 'signatures']);
+                    $t(134, $L + 70.7, $cfg['signature_right'], 9.2, ['group' => 'signatures']);
                 }
                 if ($cfg['show_footer_notes']) {
                     $line(20, 569, $L + 109.5, self::LIGHT, 'footer');
-                    $t(21.5, $L + 118.2, $s->footer_note, 8.0, ['maxWidth' => 545, 'group' => 'footer']);
-                    $t(21.5, $L + 130.2, $s->thanks_note, 8.0, ['maxWidth' => 545, 'group' => 'footer']);
+                    $t(21.5, $L + 118.2, $s->footer_note, 8.8, ['maxWidth' => 545, 'group' => 'footer']);
+                    $t(21.5, $L + 130.2, $s->thanks_note, 8.8, ['maxWidth' => 545, 'group' => 'footer']);
                 }
             }
 
