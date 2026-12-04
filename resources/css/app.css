@@ -219,10 +219,6 @@ html.dark body {
 
 @media print {
     @page { margin: 0; }
-    * {
-        -webkit-print-color-adjust: exact !important;
-        print-color-adjust: exact !important;
-    }
     body {
         background: #ffffff !important;
         margin: 0 !important;
@@ -268,23 +264,34 @@ html.dark body {
     #notaPreviewShell[data-orientation="portrait"] .nota-portrait-preview {
         padding: 18pt 0 0 0 !important;
     }
+    .nota-scale-box {
+        transform: none !important;
+        width: auto !important;
+        height: auto !important;
+        overflow: visible !important;
+    }
     .nota-page {
         box-shadow: none !important;
         border: none !important;
         margin: 0 !important;
+        overflow: visible !important;
+        transform: none !important;
         color: #000000 !important;
-        text-rendering: optimizeLegibility !important;
-        -webkit-font-smoothing: antialiased !important;
+        font-variant-numeric: normal !important;
+        text-rendering: auto !important;
+        -webkit-font-smoothing: auto !important;
         page-break-after: always;
         break-after: page;
     }
     .nota-text-node {
         color: #000000 !important;
-        -webkit-font-smoothing: antialiased !important;
-        letter-spacing: 0.2pt !important;
+        overflow: visible !important;
+        text-overflow: clip !important;
+        text-rendering: auto !important;
+        -webkit-font-smoothing: auto !important;
     }
     .nota-text-node[data-nota-bold="0"] {
-        font-weight: 500 !important;
+        font-weight: 400 !important;
     }
     .nota-text-node[data-nota-bold="1"] {
         font-weight: 700 !important;
