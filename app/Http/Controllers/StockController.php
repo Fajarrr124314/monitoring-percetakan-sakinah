@@ -63,6 +63,11 @@ class StockController extends Controller
 
     public function adjust(Request $request): RedirectResponse
     {
+        $user = $request->user();
+        if (! $user || (! $user->isAdmin() && $user->role !== 'desain')) {
+            abort(403, 'Penyesuaian stok hanya untuk Admin / Design Grafis.');
+        }
+
         $data = $request->validate([
             'product_id' => 'required|exists:products,id',
             'type' => 'required|in:in,out,adjust',

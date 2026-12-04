@@ -1,5 +1,6 @@
 @php
     use App\Models\StockMovement;
+    $canAdjustStock = auth()->user()?->isAdmin() || (auth()->user()?->role === 'desain');
 @endphp
 @extends('layouts.app')
 
@@ -26,7 +27,7 @@
     </div>
 
     {{-- Form Cepat Mutasi Stok (Stok Masuk / Keluar / Opname) --}}
-    @if (auth()->user()?->isAdmin())
+    @if ($canAdjustStock)
     <form method="POST" action="{{ route('stocks.adjust') }}" class="sakinah-card p-5 space-y-3">
         @csrf
         <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[#EFE9E0] pb-2.5">
@@ -70,7 +71,7 @@
         </div>
     </form>
     @else
-        <div class="sakinah-card p-3.5 text-xs text-[#6E5C59]">Mode baca stok untuk Kasir. Penyesuaian stok masuk, keluar manual, dan opname hanya dapat dilakukan oleh Admin.</div>
+        <div class="sakinah-card p-3.5 text-xs text-[#6E5C59]">Mode baca stok untuk Kasir. Penyesuaian stok masuk, keluar manual, dan opname hanya dapat dilakukan oleh Admin atau Design Grafis.</div>
     @endif
 
     <div class="grid grid-cols-1 gap-5 xl:grid-cols-3">
@@ -79,7 +80,13 @@
             <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[#EFE9E0] px-5 py-3">
                 <div class="text-sm font-bold text-[#241414]">Daftar Stok Bahan ({{ $products->count() }})</div>
                 <form method="GET" action="{{ route('stocks.index') }}" class="flex w-full flex-wrap gap-2 sm:w-auto">
-                    <input type="text" name="q" value="{{ $q }}" placeholder="Cari kode / bahan..." class="sakinah-input flex-1 sm:w-44 sm:flex-initial">
+                    <input type="text"
+                           id="stockLiveSearch"
+                           name="q"
+                           value="{{ $q }}"
+                           oninput="filterStockTableRows(this.value)"
+                           placeholder="Cari kode / bahan / kategori..."
+                           class="sakinah-input flex-1 sm:w-52 sm:flex-initial">
                     <select name="filter" onchange="this.form.submit()" class="sakinah-input w-auto">
                         <option value="semua" @selected($filter === 'semua')>Semua Bahan</option>
                         <option value="low" @selected($filter === 'low')>Stok Menipis / Habis</option>
@@ -94,46 +101,75 @@
                 <table class="w-full text-left text-xs">
                     <thead class="bg-[#3B2322] text-[11px] font-bold text-white">
                         <tr>
-                            <th class="px-4 py-2.5">Kode</th>
                             <th class="px-4 py-2.5">Bahan / Barang</th>
-                            <th class="px-4 py-2.5 text-right">Sisa Stok</th>
-                            <th class="px-4 py-2.5 text-right">Batas Min</th>
-                            <th class="px-4 py-2.5">Status</th>
+                            <th class="px-4 py-2.5">Stok &amp; Status</th>
+                            @if ($canAdjustStock)
+                                <th class="px-4 py-2.5 text-right">Edit Stok Langsung</th>
+                            @endif
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-[#EFE9E0]">
                         @forelse ($products as $p)
-                            <tr class="hover:bg-[#FAF7F2]">
-                                <td class="px-4 py-2.5 font-mono font-bold text-[#3B2322] whitespace-nowrap">{{ $p->code }}</td>
+                            <tr data-stock-row
+                                data-search="{{ strtolower($p->code . ' ' . $p->name . ' ' . $p->category) }}"
+                                class="hover:bg-[#FAF7F2]">
                                 <td class="px-4 py-2.5">
-                                    <div class="font-bold text-[#241414]">{{ $p->name }}</div>
-                                    <div class="text-[10px] text-[#6E5C59]">{{ $p->category }}</div>
-                                </td>
-                                <td class="px-4 py-2.5 text-right font-mono font-extrabold tabular-nums whitespace-nowrap {{ $p->isOutOfStock() ? 'text-[#B80C6E]' : ($p->isLowStock() ? 'text-amber-700' : 'text-[#241414]') }}">
-                                    @if ($p->track_stock)
-                                        {{ rtrim(rtrim(number_format($p->stock, 2, ',', '.'), '0'), ',') }} {{ $p->stock_unit }}
-                                    @else
-                                        <span class="text-[#6E5C59] font-normal">Non-Stok</span>
-                                    @endif
-                                </td>
-                                <td class="px-4 py-2.5 text-right font-mono text-[#6E5C59] whitespace-nowrap">
-                                    {{ $p->track_stock ? rtrim(rtrim(number_format($p->min_stock, 2, ',', '.'), '0'), ',') . ' ' . $p->stock_unit : '-' }}
+                                    <div class="flex flex-wrap items-center gap-1.5">
+                                        <span class="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] font-bold text-slate-600">{{ $p->code }}</span>
+                                        <span class="text-[10px] font-semibold text-[#0E82C4]">{{ $p->category }}</span>
+                                    </div>
+                                    <div class="mt-0.5 font-bold text-[#241414]">{{ $p->name }}</div>
                                 </td>
                                 <td class="px-4 py-2.5 whitespace-nowrap">
-                                    @if (! $p->track_stock)
-                                        <span class="rounded-full border border-slate-200 bg-slate-50 px-2 py-0.5 text-[10px] font-bold text-slate-600">Jasa / Non-Stok</span>
-                                    @elseif ($p->isOutOfStock())
-                                        <span class="rounded-full border border-rose-200 bg-rose-50 px-2 py-0.5 text-[10px] font-bold text-rose-800">Habis</span>
-                                    @elseif ($p->isLowStock())
-                                        <span class="rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[10px] font-bold text-amber-800">Menipis</span>
-                                    @else
-                                        <span class="rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-800">Aman</span>
+                                    <div class="flex items-center gap-2">
+                                        <span class="font-mono text-sm font-extrabold tabular-nums {{ $p->isOutOfStock() ? 'text-[#B80C6E]' : ($p->isLowStock() ? 'text-amber-700' : 'text-[#241414]') }}">
+                                            @if ($p->track_stock)
+                                                {{ rtrim(rtrim(number_format($p->stock, 2, ',', '.'), '0'), ',') }} {{ $p->stock_unit }}
+                                            @else
+                                                <span class="text-xs text-[#6E5C59] font-normal">Non-Stok</span>
+                                            @endif
+                                        </span>
+                                        @if (! $p->track_stock)
+                                            <span class="rounded-full border border-slate-200 bg-slate-50 px-2 py-0.5 text-[10px] font-bold text-slate-600">Jasa</span>
+                                        @elseif ($p->isOutOfStock())
+                                            <span class="rounded-full border border-rose-200 bg-rose-50 px-2 py-0.5 text-[10px] font-bold text-rose-800">Habis</span>
+                                        @elseif ($p->isLowStock())
+                                            <span class="rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[10px] font-bold text-amber-800">Menipis</span>
+                                        @else
+                                            <span class="rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-800">Aman</span>
+                                        @endif
+                                    </div>
+                                    @if ($p->track_stock)
+                                        <div class="font-mono text-[10px] text-[#6E5C59]">
+                                            Min: {{ rtrim(rtrim(number_format($p->min_stock, 2, ',', '.'), '0'), ',') }} {{ $p->stock_unit }}
+                                        </div>
                                     @endif
                                 </td>
+                                @if ($canAdjustStock)
+                                    <td class="px-4 py-2 text-right whitespace-nowrap">
+                                        <form method="POST" action="{{ route('stocks.adjust') }}" class="inline-flex items-center justify-end gap-1.5">
+                                            @csrf
+                                            <input type="hidden" name="product_id" value="{{ $p->id }}">
+                                            <select name="type" class="sakinah-input w-auto py-1 px-1.5 text-[11px] font-semibold">
+                                                <option value="adjust">= Set</option>
+                                                <option value="in">+ Masuk</option>
+                                                <option value="out">- Keluar</option>
+                                            </select>
+                                            <input type="number"
+                                                   step="0.01"
+                                                   min="0"
+                                                   name="quantity"
+                                                   required
+                                                   value="{{ (float) $p->stock }}"
+                                                   class="sakinah-input w-16 py-1 px-1.5 text-center font-mono text-[11px] font-bold">
+                                            <button type="submit" class="btn-cyan py-1 px-2.5 text-[11px]">Simpan</button>
+                                        </form>
+                                    </td>
+                                @endif
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="5" class="px-4 py-8 text-center text-[#6E5C59]">Belum ada data bahan yang cocok.</td>
+                                <td colspan="{{ $canAdjustStock ? 3 : 2 }}" class="px-4 py-8 text-center text-[#6E5C59]">Belum ada data bahan yang cocok.</td>
                             </tr>
                         @endforelse
                     </tbody>
@@ -171,4 +207,16 @@
         </div>
     </div>
 </div>
+
+@push('scripts')
+<script>
+function filterStockTableRows(q) {
+    const term = String(q || '').trim().toLowerCase();
+    document.querySelectorAll('[data-stock-row]').forEach(row => {
+        const hay = row.getAttribute('data-search') || '';
+        row.classList.toggle('hidden', term !== '' && !hay.includes(term));
+    });
+}
+</script>
+@endpush
 @endsection

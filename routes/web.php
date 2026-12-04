@@ -41,6 +41,7 @@ Route::middleware(['auth', 'active'])->group(function () {
 
     // Stok Barang, Piutang & Kas Harian
     Route::get('/stocks', [StockController::class, 'index'])->middleware('menu:stocks')->name('stocks.index');
+    Route::post('/stocks/adjust', [StockController::class, 'adjust'])->middleware('menu:stocks')->name('stocks.adjust');
     Route::get('/receivables', [ReceivableController::class, 'index'])->middleware('menu:receivables')->name('receivables.index');
     Route::get('/cashbook', [CashReportController::class, 'index'])->middleware('menu:cashbook')->name('cashbook.index');
 
@@ -65,8 +66,6 @@ Route::middleware(['auth', 'active'])->group(function () {
         Route::put('/orders/{order}', [OrderController::class, 'update'])->name('orders.update');
         Route::patch('/orders/{order}', [OrderController::class, 'update']);
         Route::delete('/orders/{order}', [OrderController::class, 'destroy'])->name('orders.destroy');
-
-        Route::post('/stocks/adjust', [StockController::class, 'adjust'])->name('stocks.adjust');
 
         Route::resource('products', ProductController::class)->only(['store', 'update', 'destroy']);
         Route::post('/price-tiers', [ProductController::class, 'storeTier'])->name('price-tiers.store');

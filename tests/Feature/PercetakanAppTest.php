@@ -1130,5 +1130,22 @@ class PercetakanAppTest extends TestCase
 
         $this->actingAs($desain->fresh())->get('/monitor')->assertOk();
         $this->actingAs($desain->fresh())->get('/receivables')->assertForbidden();
+
+        // Operator Design Grafis boleh update stok langsung; Kasir tetap dilarang (403)
+        $prod = Product::firstOrFail();
+        $this->actingAs($desain->fresh())->post('/stocks/adjust', [
+            'product_id' => $prod->id,
+            'type' => 'adjust',
+            'quantity' => 55,
+            'note' => 'Update stok oleh desainer',
+        ])->assertRedirect();
+        $this->assertEquals(55.0, (float) $prod->fresh()->stock);
+
+        $kasir = User::where('role', 'kasir')->firstOrFail();
+        $this->actingAs($kasir)->post('/stocks/adjust', [
+            'product_id' => $prod->id,
+            'type' => 'adjust',
+            'quantity' => 99,
+        ])->assertForbidden();
     }
 }
