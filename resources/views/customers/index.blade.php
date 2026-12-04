@@ -61,7 +61,7 @@
                         </div>
                         <div class="flex flex-wrap items-center gap-2">
                             @php
-                                $tierName = $c->priceTier?->name ?? 'Umum';
+                                $tierName = $c->priceTier?->name ?? 'Default';
                                 $tierLower = strtolower($tierName);
                                 $tierBadgeCls = str_contains($tierLower, 'reseller')
                                     ? 'bg-fuchsia-100 border-fuchsia-300 text-[#B80C6E] dark:bg-fuchsia-950/50 dark:border-fuchsia-800 dark:text-[#F472B6]'
