@@ -56,13 +56,25 @@
                     <summary class="flex cursor-pointer list-none flex-wrap items-center justify-between gap-2 text-xs">
                         <div>
                             <span class="font-bold text-[#241414] text-sm">{{ $c->name }}</span>
-                            @if ($c->priceTier)
-                                <span class="ml-1.5 rounded bg-sky-50 border border-sky-200 px-1.5 py-0.5 text-[10px] font-bold text-[#0E82C4]">{{ $c->priceTier->name }}</span>
-                            @endif
                             <span class="ml-2 font-mono text-[#6E5C59]">{{ $c->phone ?: 'Tanpa NoTelp' }}</span>
                             <span class="ml-2 text-[#6E5C59]">{{ implode(', ', array_filter([$c->address, $c->city, $c->province])) }}</span>
                         </div>
                         <div class="flex flex-wrap items-center gap-2">
+                            @php
+                                $tierName = $c->priceTier?->name ?? 'Umum';
+                                $tierLower = strtolower($tierName);
+                                $tierBadgeCls = str_contains($tierLower, 'reseller')
+                                    ? 'bg-fuchsia-100 border-fuchsia-300 text-[#B80C6E] dark:bg-fuchsia-950/50 dark:border-fuchsia-800 dark:text-[#F472B6]'
+                                    : (str_contains($tierLower, 'end')
+                                        ? 'bg-sky-100 border-sky-300 text-[#0E82C4] dark:bg-sky-950/50 dark:border-sky-800 dark:text-[#67E8F9]'
+                                        : ($c->priceTier
+                                            ? 'bg-amber-100 border-amber-300 text-amber-800 dark:bg-amber-950/50 dark:border-amber-800 dark:text-amber-300'
+                                            : 'bg-slate-100 border-slate-300 text-slate-700 dark:bg-[#2A1F1E] dark:border-[#3A2C29] dark:text-[#D5C7C0]'));
+                            @endphp
+                            <span class="inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-extrabold {{ $tierBadgeCls }}">
+                                <span class="h-1.5 w-1.5 rounded-full bg-current"></span>
+                                {{ $tierName }}
+                            </span>
                             @if ($custWa = \App\Services\NotaFormatter::whatsappUrl($c->phone, "Halo {$c->name}, dari " . ($businessName ?? 'Percetakan Sakinah') . '.'))
                                 <a href="{{ $custWa }}"
                                    target="_blank"
