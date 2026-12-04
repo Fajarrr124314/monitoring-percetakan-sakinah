@@ -100,7 +100,8 @@ class PercetakanAppTest extends TestCase
         $this->assertCount(1, $pages);
         $this->assertNull($pages[0]['watermark']);
         $headerLabels = array_column($pages[0]['texts'], 'text');
-        $this->assertContains('Nama Pesanan', $headerLabels);
+        $this->assertContains('Nama Item', $headerLabels);
+        $this->assertContains('Dimensi', $headerLabels);
 
         $pdfL = $this->get("/orders/{$order->id}/pdf?orientation=landscape");
         $pdfL->assertOk();
@@ -1047,5 +1048,87 @@ class PercetakanAppTest extends TestCase
             ->assertOk()
             ->assertSee('letter-spacing: 0.6pt', false)
             ->assertSee('Nota Resmi');
+    }
+
+    public function test_invoice_layout_surat_jalan_customer_tier_reports_nota_and_desain_role(): void
+    {
+        $admin = User::where('role', 'admin')->firstOrFail();
+        $resellerTier = PriceTier::where('name', 'Reseller')->firstOrFail();
+
+        // 1. Default nota layout pakai judul Invoice, Arial (sans), kolom Dimensi terpisah & tanpa Jasa Desain/Lain2
+        $order = Order::with(['customer', 'items', 'payments'])->firstOrFail();
+        $this->actingAs($admin)->get("/orders/{$order->id}")
+            ->assertOk()
+            ->assertSee('Invoice')
+            ->assertSee('Dimensi')
+            ->assertDontSee('Jasa Desain')
+            ->assertDontSee('Lain2');
+
+        // 2. Master Pelanggan simpan kategori harga (Reseller) & akses Surat Jalan dari Pelanggan + Order
+        $cust = Customer::firstOrFail();
+        $this->put("/customers/{$cust->id}", [
+            'name' => $cust->name,
+            'phone' => $cust->phone ?? '08123456789',
+            'address' => $cust->address ?? 'Jl. Sakinah No. 1',
+            'price_tier_id' => $resellerTier->id,
+        ])->assertRedirect();
+
+        $cust->refresh();
+        $this->assertSame($resellerTier->id, $cust->price_tier_id);
+
+        $this->get("/orders/{$order->id}/surat-jalan")
+            ->assertOk()
+            ->assertSee('SURAT JALAN')
+            ->assertSee($order->order_no);
+
+        $this->get("/customers/{$cust->id}/surat-jalan")
+            ->assertOk()
+            ->assertSee('SURAT JALAN')
+            ->assertSee($cust->name);
+
+        // 3. Arsip Laporan mendukung search, sort, dan print nota (view=nota)
+        $this->get('/reports?q='.urlencode($order->order_no).'&sort=total_desc')
+            ->assertOk()
+            ->assertSee($order->order_no);
+
+        $this->get('/reports?view=nota&q='.urlencode($order->order_no))
+            ->assertOk()
+            ->assertSee('Arsip Print Nota')
+            ->assertSee($order->order_no);
+
+        // 4. Dashboard menampilkan Grafik Perkembangan Bulanan
+        $this->get('/')
+            ->assertOk()
+            ->assertSee('Grafik Perkembangan Bulanan');
+
+        // 5. Role Design Grafis (desain) default hanya akses Dashboard, Order, Daftar Pesanan & Stok
+        $this->post('/users', [
+            'name' => 'Rina Desainer',
+            'username' => 'desain1',
+            'role' => 'desain',
+            'password' => 'rahasia123',
+        ])->assertRedirect();
+
+        $desain = User::where('username', 'desain1')->firstOrFail();
+        $this->actingAs($desain)->get('/')->assertOk();
+        $this->actingAs($desain)->get('/orders/create')->assertOk();
+        $this->actingAs($desain)->get('/orders')->assertOk();
+        $this->actingAs($desain)->get('/stocks')->assertOk();
+
+        $this->actingAs($desain)->get('/monitor')->assertForbidden();
+        $this->actingAs($desain)->get('/receivables')->assertForbidden();
+        $this->actingAs($desain)->get('/customers')->assertForbidden();
+        $this->actingAs($desain)->get('/reports')->assertForbidden();
+
+        // Owner/Admin bisa custom fitur yang boleh diakses oleh Rina Desainer (misal buka Monitor Status)
+        $this->actingAs($admin)->put("/users/{$desain->id}", [
+            'name' => 'Rina Desainer',
+            'role' => 'desain',
+            'custom_menus_submitted' => '1',
+            'allowed_menus' => ['dashboard', 'orders_create', 'orders_index', 'stocks', 'monitor'],
+        ])->assertRedirect();
+
+        $this->actingAs($desain->fresh())->get('/monitor')->assertOk();
+        $this->actingAs($desain->fresh())->get('/receivables')->assertForbidden();
     }
 }

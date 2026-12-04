@@ -38,6 +38,7 @@
                 <a href="{{ route('orders.edit', $order) }}" class="btn-paper">Edit Order</a>
             @endif
             <button type="button" onclick="window.print()" class="btn-espresso">Cetak Langsung (Print)</button>
+            <a href="{{ route('orders.surat-jalan', $order) }}" class="btn-paper">Surat Jalan</a>
             <a href="{{ route('orders.pdf', ['order' => $order, 'orientation' => 'landscape']) }}" target="_blank" class="btn-cyan">PDF Landscape</a>
             <a href="{{ route('orders.pdf', ['order' => $order, 'orientation' => 'portrait']) }}" target="_blank" class="btn-magenta">PDF Portrait A4</a>
         </div>

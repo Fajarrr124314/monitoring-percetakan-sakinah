@@ -114,6 +114,189 @@
         </div>
     </div>
 
+    {{-- Grafik Perkembangan Bulanan (Multi-Mode: Bar / Line / Area) --}}
+    <div class="sakinah-card p-5 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+                <h2 class="text-sm font-extrabold text-[#241414] dark:text-[#F5EFE8]">Grafik Perkembangan Bulanan</h2>
+                <p class="text-xs text-[#6E5C59] dark:text-[#B8A8A0]">Tren performa 6 bulan terakhir ({{ $isAdmin ? 'Omzet, Laba & Jumlah Order' : 'Jumlah Order per Bulan' }})</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+                @if ($isAdmin)
+                    <div class="inline-flex rounded-xl border border-slate-200 bg-slate-50 p-0.5 text-xs dark:border-[#3A2C29] dark:bg-[#231918]">
+                        <button type="button" onclick="setDashChartMetric('finance')" id="btnMetricFinance" class="rounded-lg px-2.5 py-1 font-bold transition bg-[#0E82C4] text-white">Omzet &amp; Laba</button>
+                        <button type="button" onclick="setDashChartMetric('count')" id="btnMetricCount" class="rounded-lg px-2.5 py-1 font-semibold text-slate-600 transition dark:text-[#D5C7C0]">Jumlah Order</button>
+                    </div>
+                @endif
+                <div class="inline-flex rounded-xl border border-slate-200 bg-slate-50 p-0.5 text-xs dark:border-[#3A2C29] dark:bg-[#231918]">
+                    <button type="button" onclick="setDashChartMode('bar')" id="btnChartBar" class="rounded-lg px-2.5 py-1 font-bold transition bg-[#3B2322] text-white">Batang</button>
+                    <button type="button" onclick="setDashChartMode('line')" id="btnChartLine" class="rounded-lg px-2.5 py-1 font-semibold text-slate-600 transition dark:text-[#D5C7C0]">Garis</button>
+                    <button type="button" onclick="setDashChartMode('area')" id="btnChartArea" class="rounded-lg px-2.5 py-1 font-semibold text-slate-600 transition dark:text-[#D5C7C0]">Area</button>
+                </div>
+            </div>
+        </div>
+
+        <div class="relative w-full overflow-x-auto">
+            <svg id="dashboardMonthlyChart" viewBox="0 0 720 230" class="w-full min-w-[540px] h-56 select-none" aria-label="Grafik Perkembangan Bulanan"></svg>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3 text-xs dark:border-[#322422]">
+            <div id="dashChartLegend" class="flex flex-wrap items-center gap-4"></div>
+            <div id="dashChartHoverInfo" class="font-mono text-xs font-semibold text-slate-600 dark:text-[#D5C7C0]">Arahkan kursor ke titik/batang untuk rincian bulan</div>
+        </div>
+    </div>
+
+    <script>
+        const DASH_CHART_DATA = @json($monthlyChartData ?? []);
+        let dashChartMode = localStorage.getItem('sakinah_dash_chart_mode') || 'bar';
+        let dashChartMetric = @json($isAdmin) ? (localStorage.getItem('sakinah_dash_chart_metric') || 'finance') : 'count';
+
+        function fmtRpCompact(n) {
+            const v = Number(n || 0);
+            if (v >= 1000000) return 'Rp ' + (v / 1000000).toFixed(1).replace(/\.0$/, '') + ' jt';
+            if (v >= 1000) return 'Rp ' + Math.round(v / 1000) + ' rb';
+            return 'Rp ' + v.toLocaleString('id-ID');
+        }
+
+        function fmtRpFull(n) {
+            return 'Rp ' + Number(n || 0).toLocaleString('id-ID');
+        }
+
+        function setDashChartMode(mode) {
+            dashChartMode = mode;
+            localStorage.setItem('sakinah_dash_chart_mode', mode);
+            ['bar', 'line', 'area'].forEach(m => {
+                const b = document.getElementById('btnChart' + m.charAt(0).toUpperCase() + m.slice(1));
+                if (!b) return;
+                if (m === mode) {
+                    b.className = 'rounded-lg px-2.5 py-1 font-bold transition bg-[#3B2322] text-white';
+                } else {
+                    b.className = 'rounded-lg px-2.5 py-1 font-semibold text-slate-600 transition dark:text-[#D5C7C0]';
+                }
+            });
+            renderDashboardChart();
+        }
+
+        function setDashChartMetric(metric) {
+            dashChartMetric = metric;
+            localStorage.setItem('sakinah_dash_chart_metric', metric);
+            const bf = document.getElementById('btnMetricFinance');
+            const bc = document.getElementById('btnMetricCount');
+            if (bf && bc) {
+                bf.className = metric === 'finance' ? 'rounded-lg px-2.5 py-1 font-bold transition bg-[#0E82C4] text-white' : 'rounded-lg px-2.5 py-1 font-semibold text-slate-600 transition dark:text-[#D5C7C0]';
+                bc.className = metric === 'count' ? 'rounded-lg px-2.5 py-1 font-bold transition bg-[#0E82C4] text-white' : 'rounded-lg px-2.5 py-1 font-semibold text-slate-600 transition dark:text-[#D5C7C0]';
+            }
+            renderDashboardChart();
+        }
+
+        function renderDashboardChart() {
+            const svg = document.getElementById('dashboardMonthlyChart');
+            const legend = document.getElementById('dashChartLegend');
+            const info = document.getElementById('dashChartHoverInfo');
+            if (!svg || !DASH_CHART_DATA.length) return;
+
+            const isFin = dashChartMetric === 'finance';
+            const vals1 = DASH_CHART_DATA.map(d => isFin ? d.omzet : d.count);
+            const vals2 = isFin ? DASH_CHART_DATA.map(d => Math.max(0, d.profit)) : [];
+            const maxVal = Math.max(1, ...vals1, ...vals2);
+
+            const W = 720, H = 230;
+            const padL = 68, padR = 20, padT = 18, padB = 34;
+            const plotW = W - padL - padR;
+            const plotH = H - padT - padB;
+            const n = DASH_CHART_DATA.length;
+            const stepX = plotW / n;
+
+            let html = '';
+            for (let g = 0; g <= 4; g++) {
+                const y = padT + (plotH * g / 4);
+                const val = maxVal * (1 - g / 4);
+                const label = isFin ? fmtRpCompact(val) : Math.round(val) + ' ord';
+                html += `<line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" stroke="#E5E7EB" stroke-dasharray="3 3" />`;
+                html += `<text x="${padL - 8}" y="${y + 4}" text-anchor="end" font-size="10" fill="#64748B" font-family="monospace">${label}</text>`;
+            }
+
+            const pts1 = [];
+            const pts2 = [];
+            DASH_CHART_DATA.forEach((d, idx) => {
+                const cx = padL + stepX * idx + stepX / 2;
+                const y1 = padT + plotH - (vals1[idx] / maxVal) * plotH;
+                pts1.push({ x: cx, y: y1, d, idx });
+                if (isFin) {
+                    const y2 = padT + plotH - (vals2[idx] / maxVal) * plotH;
+                    pts2.push({ x: cx, y: y2, d, idx });
+                }
+                html += `<text x="${cx}" y="${H - 12}" text-anchor="middle" font-size="11" font-weight="700" fill="#475569">${d.label}</text>`;
+            });
+
+            if (dashChartMode === 'bar') {
+                pts1.forEach((p, idx) => {
+                    const bw = isFin ? Math.min(24, stepX * 0.3) : Math.min(34, stepX * 0.45);
+                    if (isFin) {
+                        const x1 = p.x - bw - 2;
+                        const h1 = padT + plotH - p.y;
+                        const p2 = pts2[idx];
+                        const x2 = p.x + 2;
+                        const h2 = padT + plotH - p2.y;
+                        html += `<rect x="${x1}" y="${p.y}" width="${bw}" height="${Math.max(2, h1)}" rx="4" fill="#0E82C4" class="cursor-pointer opacity-90 hover:opacity-100" data-chart-idx="${idx}" />`;
+                        html += `<rect x="${x2}" y="${p2.y}" width="${bw}" height="${Math.max(2, h2)}" rx="4" fill="#10B981" class="cursor-pointer opacity-90 hover:opacity-100" data-chart-idx="${idx}" />`;
+                    } else {
+                        const x1 = p.x - bw / 2;
+                        const h1 = padT + plotH - p.y;
+                        html += `<rect x="${x1}" y="${p.y}" width="${bw}" height="${Math.max(2, h1)}" rx="5" fill="#B80C6E" class="cursor-pointer opacity-90 hover:opacity-100" data-chart-idx="${idx}" />`;
+                    }
+                });
+            } else {
+                const baseLineY = padT + plotH;
+                const poly1 = pts1.map(p => `${p.x},${p.y}`).join(' ');
+                if (dashChartMode === 'area') {
+                    const area1 = `${pts1[0].x},${baseLineY} ${poly1} ${pts1[pts1.length - 1].x},${baseLineY}`;
+                    html += `<polygon points="${area1}" fill="${isFin ? 'rgba(14,130,196,0.18)' : 'rgba(184,12,110,0.18)'}" />`;
+                    if (isFin) {
+                        const poly2 = pts2.map(p => `${p.x},${p.y}`).join(' ');
+                        const area2 = `${pts2[0].x},${baseLineY} ${poly2} ${pts2[pts2.length - 1].x},${baseLineY}`;
+                        html += `<polygon points="${area2}" fill="rgba(16,185,129,0.20)" />`;
+                    }
+                }
+                html += `<polyline fill="none" stroke="${isFin ? '#0E82C4' : '#B80C6E'}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" points="${poly1}" />`;
+                if (isFin) {
+                    const poly2 = pts2.map(p => `${p.x},${p.y}`).join(' ');
+                    html += `<polyline fill="none" stroke="#10B981" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" points="${poly2}" />`;
+                }
+                pts1.forEach((p, idx) => {
+                    html += `<circle cx="${p.x}" cy="${p.y}" r="5" fill="#FFFFFF" stroke="${isFin ? '#0E82C4' : '#B80C6E'}" stroke-width="2.5" class="cursor-pointer" data-chart-idx="${idx}" />`;
+                    if (isFin) {
+                        html += `<circle cx="${pts2[idx].x}" cy="${pts2[idx].y}" r="4.5" fill="#FFFFFF" stroke="#10B981" stroke-width="2.5" class="cursor-pointer" data-chart-idx="${idx}" />`;
+                    }
+                });
+            }
+
+            svg.innerHTML = html;
+
+            svg.querySelectorAll('[data-chart-idx]').forEach(el => {
+                el.addEventListener('mouseenter', () => {
+                    const d = DASH_CHART_DATA[Number(el.dataset.chartIdx)];
+                    if (!d || !info) return;
+                    info.textContent = isFin
+                        ? `${d.label}: Omzet ${fmtRpFull(d.omzet)} · Laba ${fmtRpFull(d.profit)} · ${d.count} Order`
+                        : `${d.label}: ${d.count} Order`;
+                });
+            });
+
+            if (legend) {
+                legend.innerHTML = isFin
+                    ? `<span class="inline-flex items-center gap-1.5 font-semibold text-slate-700 dark:text-[#D5C7C0]"><span class="h-2.5 w-2.5 rounded-full bg-[#0E82C4]"></span> Omzet</span>
+                       <span class="inline-flex items-center gap-1.5 font-semibold text-slate-700 dark:text-[#D5C7C0]"><span class="h-2.5 w-2.5 rounded-full bg-[#10B981]"></span> Estimasi Laba</span>`
+                    : `<span class="inline-flex items-center gap-1.5 font-semibold text-slate-700 dark:text-[#D5C7C0]"><span class="h-2.5 w-2.5 rounded-full bg-[#B80C6E]"></span> Jumlah Order Aktif</span>`;
+            }
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            setDashChartMetric(dashChartMetric);
+            setDashChartMode(dashChartMode);
+        });
+    </script>
+
     <div class="grid grid-cols-1 gap-6 xl:grid-cols-3">
         {{-- Order Terbaru --}}
         <div class="sakinah-card xl:col-span-2 overflow-hidden">

@@ -43,8 +43,8 @@
                     <label class="sakinah-label">Pelanggan</label>
                     <select name="customer_id" id="customerSelect" class="sakinah-input" required onchange="toggleNewCustomer(true)">
                         @foreach ($customers as $c)
-                            <option value="{{ $c->id }}" data-phone="{{ $c->phone }}" @selected(old('customer_id', $order?->customer_id) == $c->id)>
-                                {{ $c->name }}{{ $c->phone ? " ({$c->phone})" : '' }}
+                            <option value="{{ $c->id }}" data-phone="{{ $c->phone }}" data-price-tier-id="{{ $c->price_tier_id }}" @selected(old('customer_id', $order?->customer_id) == $c->id)>
+                                {{ $c->name }}{{ $c->phone ? " ({$c->phone})" : '' }}{{ $c->priceTier ? " [{$c->priceTier->name}]" : '' }}
                             </option>
                         @endforeach
                         <option value="new" @selected(old('customer_id') === 'new')>+ Tambah Pelanggan Baru...</option>
@@ -253,6 +253,15 @@ function toggleNewCustomer(syncPhone = false) {
     if (!isNew && phoneInp && (syncPhone || phoneInp.value === '')) {
         const opt = sel.options[sel.selectedIndex];
         phoneInp.value = opt?.dataset?.phone || '';
+    }
+    if (!isNew && syncPhone) {
+        const opt = sel.options[sel.selectedIndex];
+        const custTierId = opt?.dataset?.priceTierId || '';
+        const tierSel = document.getElementById('priceTierSelect');
+        if (tierSel && custTierId && tierSel.value !== custTierId) {
+            tierSel.value = custTierId;
+            onClassicPriceTierChange();
+        }
     }
 }
 

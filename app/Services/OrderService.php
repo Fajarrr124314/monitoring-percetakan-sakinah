@@ -48,6 +48,7 @@ class OrderService
                 $customer = Customer::create([
                     'name' => trim((string) $data['nc_name']),
                     'phone' => $newPhone,
+                    'price_tier_id' => ! empty($data['nc_price_tier_id']) ? (int) $data['nc_price_tier_id'] : (! empty($data['price_tier_id']) ? (int) $data['price_tier_id'] : null),
                     'address' => trim((string) ($data['nc_address'] ?? '')),
                     'city' => trim((string) ($data['nc_city'] ?? '')),
                     'province' => trim((string) ($data['nc_province'] ?? '')),

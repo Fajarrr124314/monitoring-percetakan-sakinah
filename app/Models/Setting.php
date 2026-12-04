@@ -26,13 +26,21 @@ class Setting extends Model
     ];
 
     public const DEFAULT_NOTA_CONFIG = [
-        'font_family' => 'courier',
+        'font_family' => 'sans',
         'font_scale' => 1.0,
-        'letter_spacing' => 0.35,
-        'line_height' => 1.3,
+        'letter_spacing' => 0.0,
+        'line_height' => 1.25,
         'default_orientation' => 'landscape',
         'offset_x_pt' => 0,
         'offset_y_pt' => 0,
+        'logo_offset_x_pt' => 0,
+        'logo_offset_y_pt' => 0,
+        'header_offset_x_pt' => 0,
+        'header_offset_y_pt' => 0,
+        'element_offsets' => [],
+        'text_overrides' => [],
+        'hidden_elements' => [],
+        'custom_texts' => [],
         'show_header_kop' => true,
         'show_logo' => true,
         'show_tagline' => true,
@@ -40,7 +48,7 @@ class Setting extends Model
         'show_terbilang' => true,
         'show_signatures' => true,
         'show_footer_notes' => true,
-        'doc_title' => 'Faktur',
+        'doc_title' => 'Invoice',
         'signature_left' => 'Petugas',
         'signature_right' => 'Penerima',
     ];
@@ -50,19 +58,76 @@ class Setting extends Model
     {
         $cfg = array_merge(self::DEFAULT_NOTA_CONFIG, is_array($this->nota_config) ? $this->nota_config : []);
 
-        $cfg['font_family'] = in_array($cfg['font_family'], ['courier', 'sans', 'serif'], true) ? $cfg['font_family'] : 'courier';
+        $cfg['font_family'] = in_array($cfg['font_family'], ['courier', 'sans', 'serif'], true) ? $cfg['font_family'] : 'sans';
         $cfg['font_scale'] = max(0.8, min(1.25, (float) $cfg['font_scale']));
-        $cfg['letter_spacing'] = max(0.0, min(2.0, (float) $cfg['letter_spacing']));
+        $cfg['letter_spacing'] = max(-0.5, min(2.0, (float) $cfg['letter_spacing']));
         $cfg['line_height'] = max(1.0, min(1.8, (float) $cfg['line_height']));
         $cfg['default_orientation'] = $cfg['default_orientation'] === 'portrait' ? 'portrait' : 'landscape';
         $cfg['offset_x_pt'] = max(-45, min(45, (int) $cfg['offset_x_pt']));
         $cfg['offset_y_pt'] = max(-45, min(45, (int) $cfg['offset_y_pt']));
+        $cfg['logo_offset_x_pt'] = max(-80, min(80, (int) $cfg['logo_offset_x_pt']));
+        $cfg['logo_offset_y_pt'] = max(-80, min(80, (int) $cfg['logo_offset_y_pt']));
+        $cfg['header_offset_x_pt'] = max(-80, min(80, (int) $cfg['header_offset_x_pt']));
+        $cfg['header_offset_y_pt'] = max(-80, min(80, (int) $cfg['header_offset_y_pt']));
+
+        $cleanOffsets = [];
+        if (is_array($cfg['element_offsets'] ?? null)) {
+            foreach ($cfg['element_offsets'] as $gKey => $gVal) {
+                if (is_string($gKey) && is_array($gVal)) {
+                    $cleanOffsets[$gKey] = [
+                        'x' => max(-250, min(250, (int) ($gVal['x'] ?? 0))),
+                        'y' => max(-250, min(250, (int) ($gVal['y'] ?? 0))),
+                    ];
+                }
+            }
+        }
+        $cfg['element_offsets'] = $cleanOffsets;
+
+        $cleanOverrides = [];
+        if (is_array($cfg['text_overrides'] ?? null)) {
+            foreach ($cfg['text_overrides'] as $oKey => $oVal) {
+                if (is_string($oKey) && is_string($oVal)) {
+                    $cleanOverrides[$oKey] = mb_substr($oVal, 0, 200);
+                }
+            }
+        }
+        $cfg['text_overrides'] = $cleanOverrides;
+
+        $cleanHidden = [];
+        if (is_array($cfg['hidden_elements'] ?? null)) {
+            foreach ($cfg['hidden_elements'] as $hKey) {
+                if (is_string($hKey) && $hKey !== '') {
+                    $cleanHidden[] = $hKey;
+                }
+            }
+        }
+        $cfg['hidden_elements'] = array_values(array_unique($cleanHidden));
+
+        $cleanCustomTexts = [];
+        if (is_array($cfg['custom_texts'] ?? null)) {
+            foreach ($cfg['custom_texts'] as $ct) {
+                if (! is_array($ct) || empty($ct['id'])) {
+                    continue;
+                }
+                $cleanCustomTexts[] = [
+                    'id' => preg_replace('/[^a-zA-Z0-9_\-]/', '', (string) $ct['id']),
+                    'target' => ($ct['target'] ?? 'nota') === 'sj' ? 'sj' : 'nota',
+                    'field' => (string) ($ct['field'] ?? 'custom'),
+                    'text' => mb_substr((string) ($ct['text'] ?? ''), 0, 200),
+                    'x' => max(0, min(650, (float) ($ct['x'] ?? 40))),
+                    'y' => max(0, min(800, (float) ($ct['y'] ?? 40))),
+                    'size' => max(6.0, min(18.0, (float) ($ct['size'] ?? 8.5))),
+                    'bold' => (bool) ($ct['bold'] ?? false),
+                ];
+            }
+        }
+        $cfg['custom_texts'] = $cleanCustomTexts;
 
         foreach (['show_header_kop', 'show_logo', 'show_tagline', 'show_customer_address', 'show_terbilang', 'show_signatures', 'show_footer_notes'] as $boolKey) {
             $cfg[$boolKey] = (bool) $cfg[$boolKey];
         }
 
-        $cfg['doc_title'] = trim((string) ($cfg['doc_title'] ?? '')) ?: 'Faktur';
+        $cfg['doc_title'] = trim((string) ($cfg['doc_title'] ?? '')) ?: 'Invoice';
         $cfg['signature_left'] = trim((string) ($cfg['signature_left'] ?? '')) ?: 'Petugas';
         $cfg['signature_right'] = trim((string) ($cfg['signature_right'] ?? '')) ?: 'Penerima';
 

@@ -31,6 +31,7 @@
         $isOrdersListActive = $is('orders.index') || $is('orders.show') || $is('orders.edit');
         $isMoreSectionActive = $is('hpp.*') || $is('customers.*') || $is('products.*') || $is('stocks.*') || $is('receivables.*') || $is('cashbook.*') || $is('reports.*') || $is('settings.*') || $is('users.*');
         $isAdmin = auth()->user()?->isAdmin() ?? false;
+        $canMenu = fn (string $key) => auth()->user()?->hasMenuAccess($key) ?? false;
     @endphp
 
     <div class="min-h-screen lg:flex">
@@ -77,81 +78,107 @@
 
                 {{-- Navigation Groups --}}
                 <nav class="sidebar-nav sidebar-scroll flex-1 space-y-2.5 overflow-y-auto px-2.5 py-2.5 text-[11.5px] font-medium">
-                    <div>
-                        <div class="sidebar-group-label mb-1 px-2.5 text-[9.5px] font-bold uppercase tracking-widest text-white/60">Operasional</div>
-                        <div class="space-y-0.5">
-                            <a href="{{ route('dashboard') }}" data-tooltip="Dashboard" title="Dashboard" class="sidebar-link group flex items-center gap-2.5 rounded-r-lg px-2.5 py-1.5 transition {{ $navClass($is('dashboard')) }}">
-                                <svg class="{{ $iconClass($is('dashboard')) }}" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
-                                <span class="sidebar-link-label truncate">Dashboard</span>
-                            </a>
-                            <a href="{{ route('orders.create') }}" data-tooltip="Order & Nota Baru" title="Order & Nota Baru" class="sidebar-link group flex items-center gap-2.5 rounded-r-lg px-2.5 py-1.5 transition {{ $navClass($is('orders.create')) }}">
-                                <svg class="{{ $iconClass($is('orders.create')) }}" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></svg>
-                                <span class="sidebar-link-label truncate">Order &amp; Nota Baru</span>
-                            </a>
-                            <a href="{{ route('orders.index') }}" data-tooltip="Daftar Pesanan" title="Daftar Pesanan" class="sidebar-link group flex items-center gap-2.5 rounded-r-lg px-2.5 py-1.5 transition {{ $navClass($isOrdersListActive) }}">
-                                <svg class="{{ $iconClass($isOrdersListActive) }}" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="16" y2="17"/></svg>
-                                <span class="sidebar-link-label truncate">Daftar Pesanan</span>
-                            </a>
-                            <a href="{{ route('monitor.index') }}" data-tooltip="Monitor Status" title="Monitor Status" class="sidebar-link group flex items-center gap-2.5 rounded-r-lg px-2.5 py-1.5 transition {{ $navClass($is('monitor.*')) }}">
-                                <svg class="{{ $iconClass($is('monitor.*')) }}" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
-                                <span class="sidebar-link-label truncate">Monitor Status</span>
-                            </a>
-                            <a href="{{ route('receivables.index') }}" data-tooltip="Rekap Piutang" title="Rekap Piutang" class="sidebar-link group flex items-center gap-2.5 rounded-r-lg px-2.5 py-1.5 transition {{ $navClass($is('receivables.*')) }}">
-                                <svg class="{{ $iconClass($is('receivables.*')) }}" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/></svg>
-                                <span class="sidebar-link-label truncate">Rekap Piutang</span>
-                            </a>
+                    @if ($canMenu('dashboard') || $canMenu('orders_create') || $canMenu('orders_index') || $canMenu('monitor') || $canMenu('receivables'))
+                        <div>
+                            <div class="sidebar-group-label mb-1 px-2.5 text-[9.5px] font-bold uppercase tracking-widest text-white/60">Operasional</div>
+                            <div class="space-y-0.5">
+                                @if ($canMenu('dashboard'))
+                                    <a href="{{ route('dashboard') }}" data-tooltip="Dashboard" title="Dashboard" class="sidebar-link group flex items-center gap-2.5 rounded-r-lg px-2.5 py-1.5 transition {{ $navClass($is('dashboard')) }}">
+                                        <svg class="{{ $iconClass($is('dashboard')) }}" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+                                        <span class="sidebar-link-label truncate">Dashboard</span>
+                                    </a>
+                                @endif
+                                @if ($canMenu('orders_create'))
+                                    <a href="{{ route('orders.create') }}" data-tooltip="Order & Nota Baru" title="Order & Nota Baru" class="sidebar-link group flex items-center gap-2.5 rounded-r-lg px-2.5 py-1.5 transition {{ $navClass($is('orders.create')) }}">
+                                        <svg class="{{ $iconClass($is('orders.create')) }}" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></svg>
+                                        <span class="sidebar-link-label truncate">Order &amp; Nota Baru</span>
+                                    </a>
+                                @endif
+                                @if ($canMenu('orders_index'))
+                                    <a href="{{ route('orders.index') }}" data-tooltip="Daftar Pesanan" title="Daftar Pesanan" class="sidebar-link group flex items-center gap-2.5 rounded-r-lg px-2.5 py-1.5 transition {{ $navClass($isOrdersListActive) }}">
+                                        <svg class="{{ $iconClass($isOrdersListActive) }}" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="16" y2="17"/></svg>
+                                        <span class="sidebar-link-label truncate">Daftar Pesanan</span>
+                                    </a>
+                                @endif
+                                @if ($canMenu('monitor'))
+                                    <a href="{{ route('monitor.index') }}" data-tooltip="Monitor Status" title="Monitor Status" class="sidebar-link group flex items-center gap-2.5 rounded-r-lg px-2.5 py-1.5 transition {{ $navClass($is('monitor.*')) }}">
+                                        <svg class="{{ $iconClass($is('monitor.*')) }}" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
+                                        <span class="sidebar-link-label truncate">Monitor Status</span>
+                                    </a>
+                                @endif
+                                @if ($canMenu('receivables'))
+                                    <a href="{{ route('receivables.index') }}" data-tooltip="Rekap Piutang" title="Rekap Piutang" class="sidebar-link group flex items-center gap-2.5 rounded-r-lg px-2.5 py-1.5 transition {{ $navClass($is('receivables.*')) }}">
+                                        <svg class="{{ $iconClass($is('receivables.*')) }}" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/></svg>
+                                        <span class="sidebar-link-label truncate">Rekap Piutang</span>
+                                    </a>
+                                @endif
+                            </div>
                         </div>
-                    </div>
+                    @endif
 
-                    <div>
-                        <div class="sidebar-group-divider mx-2 mb-2 hidden border-t border-white/15"></div>
-                        <div class="sidebar-group-label mb-1 px-2.5 text-[9.5px] font-bold uppercase tracking-widest text-white/60">Stok &amp; Produksi</div>
-                        <div class="space-y-0.5">
-                            <a href="{{ route('stocks.index') }}" data-tooltip="Stok Barang" title="Stok Barang" class="sidebar-link group flex items-center gap-2.5 rounded-r-lg px-2.5 py-1.5 transition {{ $navClass($is('stocks.*')) }}">
-                                <svg class="{{ $iconClass($is('stocks.*')) }}" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg>
-                                <span class="sidebar-link-label truncate">Stok Barang</span>
-                            </a>
-                            <a href="{{ route('products.index') }}" data-tooltip="Bahan & Layanan" title="Bahan & Layanan" class="sidebar-link group flex items-center gap-2.5 rounded-r-lg px-2.5 py-1.5 transition {{ $navClass($is('products.*')) }}">
-                                <svg class="{{ $iconClass($is('products.*')) }}" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/></svg>
-                                <span class="sidebar-link-label truncate">Bahan &amp; Layanan</span>
-                            </a>
-                            <a href="{{ route('customers.index') }}" data-tooltip="Data Pelanggan" title="Data Pelanggan" class="sidebar-link group flex items-center gap-2.5 rounded-r-lg px-2.5 py-1.5 transition {{ $navClass($is('customers.*')) }}">
-                                <svg class="{{ $iconClass($is('customers.*')) }}" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
-                                <span class="sidebar-link-label truncate">Data Pelanggan</span>
-                            </a>
-                            @if ($isAdmin)
-                                <a href="{{ route('hpp.index') }}" data-tooltip="Kalkulator HPP" title="Kalkulator HPP" class="sidebar-link group flex items-center gap-2.5 rounded-r-lg px-2.5 py-1.5 transition {{ $navClass($is('hpp.*')) }}">
-                                    <svg class="{{ $iconClass($is('hpp.*')) }}" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="4" y="2" width="16" height="20" rx="2"/><line x1="8" y1="6" x2="16" y2="6"/><line x1="8" y1="10" x2="10" y2="10"/><line x1="14" y1="10" x2="16" y2="10"/><line x1="8" y1="14" x2="10" y2="14"/><line x1="14" y1="14" x2="16" y2="14"/><line x1="8" y1="18" x2="16" y2="18"/></svg>
-                                    <span class="sidebar-link-label truncate">Kalkulator HPP</span>
-                                </a>
-                            @endif
+                    @if ($canMenu('stocks') || $canMenu('products') || $canMenu('customers') || $canMenu('hpp'))
+                        <div>
+                            <div class="sidebar-group-divider mx-2 mb-2 hidden border-t border-white/15"></div>
+                            <div class="sidebar-group-label mb-1 px-2.5 text-[9.5px] font-bold uppercase tracking-widest text-white/60">Stok &amp; Produksi</div>
+                            <div class="space-y-0.5">
+                                @if ($canMenu('stocks'))
+                                    <a href="{{ route('stocks.index') }}" data-tooltip="Stok Barang" title="Stok Barang" class="sidebar-link group flex items-center gap-2.5 rounded-r-lg px-2.5 py-1.5 transition {{ $navClass($is('stocks.*')) }}">
+                                        <svg class="{{ $iconClass($is('stocks.*')) }}" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg>
+                                        <span class="sidebar-link-label truncate">Stok Barang</span>
+                                    </a>
+                                @endif
+                                @if ($canMenu('products'))
+                                    <a href="{{ route('products.index') }}" data-tooltip="Bahan & Layanan" title="Bahan & Layanan" class="sidebar-link group flex items-center gap-2.5 rounded-r-lg px-2.5 py-1.5 transition {{ $navClass($is('products.*')) }}">
+                                        <svg class="{{ $iconClass($is('products.*')) }}" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/></svg>
+                                        <span class="sidebar-link-label truncate">Bahan &amp; Layanan</span>
+                                    </a>
+                                @endif
+                                @if ($canMenu('customers'))
+                                    <a href="{{ route('customers.index') }}" data-tooltip="Data Pelanggan" title="Data Pelanggan" class="sidebar-link group flex items-center gap-2.5 rounded-r-lg px-2.5 py-1.5 transition {{ $navClass($is('customers.*')) }}">
+                                        <svg class="{{ $iconClass($is('customers.*')) }}" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+                                        <span class="sidebar-link-label truncate">Data Pelanggan</span>
+                                    </a>
+                                @endif
+                                @if ($canMenu('hpp'))
+                                    <a href="{{ route('hpp.index') }}" data-tooltip="Kalkulator HPP" title="Kalkulator HPP" class="sidebar-link group flex items-center gap-2.5 rounded-r-lg px-2.5 py-1.5 transition {{ $navClass($is('hpp.*')) }}">
+                                        <svg class="{{ $iconClass($is('hpp.*')) }}" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="4" y="2" width="16" height="20" rx="2"/><line x1="8" y1="6" x2="16" y2="6"/><line x1="8" y1="10" x2="10" y2="10"/><line x1="14" y1="10" x2="16" y2="10"/><line x1="8" y1="14" x2="10" y2="14"/><line x1="14" y1="14" x2="16" y2="14"/><line x1="8" y1="18" x2="16" y2="18"/></svg>
+                                        <span class="sidebar-link-label truncate">Kalkulator HPP</span>
+                                    </a>
+                                @endif
+                            </div>
                         </div>
-                    </div>
+                    @endif
 
-                    <div>
-                        <div class="sidebar-group-divider mx-2 mb-2 hidden border-t border-white/15"></div>
-                        <div class="sidebar-group-label mb-1 px-2.5 text-[9.5px] font-bold uppercase tracking-widest text-white/60">Keuangan &amp; Toko</div>
-                        <div class="space-y-0.5">
-                            <a href="{{ route('cashbook.index') }}" data-tooltip="Kas Harian" title="Kas Harian" class="sidebar-link group flex items-center gap-2.5 rounded-r-lg px-2.5 py-1.5 transition {{ $navClass($is('cashbook.*')) }}">
-                                <svg class="{{ $iconClass($is('cashbook.*')) }}" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M12 1v22"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
-                                <span class="sidebar-link-label truncate">Kas Harian</span>
-                            </a>
-                            @if ($isAdmin)
-                                <a href="{{ route('reports.index') }}" data-tooltip="Laporan & Laba" title="Laporan & Laba" class="sidebar-link group flex items-center gap-2.5 rounded-r-lg px-2.5 py-1.5 transition {{ $navClass($is('reports.*')) }}">
-                                    <svg class="{{ $iconClass($is('reports.*')) }}" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
-                                    <span class="sidebar-link-label truncate">Laporan &amp; Laba</span>
-                                </a>
-                                <a href="{{ route('users.index') }}" data-tooltip="Akun Pengguna" title="Akun Pengguna" class="sidebar-link group flex items-center gap-2.5 rounded-r-lg px-2.5 py-1.5 transition {{ $navClass($is('users.*')) }}">
-                                    <svg class="{{ $iconClass($is('users.*')) }}" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
-                                    <span class="sidebar-link-label truncate">Akun Pengguna</span>
-                                </a>
-                                <a href="{{ route('settings.index') }}" data-tooltip="Pengaturan Nota" title="Pengaturan Nota" class="sidebar-link group flex items-center gap-2.5 rounded-r-lg px-2.5 py-1.5 transition {{ $navClass($is('settings.*')) }}">
-                                    <svg class="{{ $iconClass($is('settings.*')) }}" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.77 1 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
-                                    <span class="sidebar-link-label truncate">Pengaturan Nota</span>
-                                </a>
-                            @endif
+                    @if ($canMenu('cashbook') || $canMenu('reports') || $isAdmin)
+                        <div>
+                            <div class="sidebar-group-divider mx-2 mb-2 hidden border-t border-white/15"></div>
+                            <div class="sidebar-group-label mb-1 px-2.5 text-[9.5px] font-bold uppercase tracking-widest text-white/60">Keuangan &amp; Toko</div>
+                            <div class="space-y-0.5">
+                                @if ($canMenu('cashbook'))
+                                    <a href="{{ route('cashbook.index') }}" data-tooltip="Kas Harian" title="Kas Harian" class="sidebar-link group flex items-center gap-2.5 rounded-r-lg px-2.5 py-1.5 transition {{ $navClass($is('cashbook.*')) }}">
+                                        <svg class="{{ $iconClass($is('cashbook.*')) }}" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M12 1v22"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
+                                        <span class="sidebar-link-label truncate">Kas Harian</span>
+                                    </a>
+                                @endif
+                                @if ($canMenu('reports'))
+                                    <a href="{{ route('reports.index') }}" data-tooltip="Laporan & Laba" title="Laporan & Laba" class="sidebar-link group flex items-center gap-2.5 rounded-r-lg px-2.5 py-1.5 transition {{ $navClass($is('reports.*')) }}">
+                                        <svg class="{{ $iconClass($is('reports.*')) }}" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+                                        <span class="sidebar-link-label truncate">Laporan &amp; Laba</span>
+                                    </a>
+                                @endif
+                                @if ($isAdmin)
+                                    <a href="{{ route('users.index') }}" data-tooltip="Akun Pengguna" title="Akun Pengguna" class="sidebar-link group flex items-center gap-2.5 rounded-r-lg px-2.5 py-1.5 transition {{ $navClass($is('users.*')) }}">
+                                        <svg class="{{ $iconClass($is('users.*')) }}" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+                                        <span class="sidebar-link-label truncate">Akun Pengguna</span>
+                                    </a>
+                                    <a href="{{ route('settings.index') }}" data-tooltip="Pengaturan Nota" title="Pengaturan Nota" class="sidebar-link group flex items-center gap-2.5 rounded-r-lg px-2.5 py-1.5 transition {{ $navClass($is('settings.*')) }}">
+                                        <svg class="{{ $iconClass($is('settings.*')) }}" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.77 1 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+                                        <span class="sidebar-link-label truncate">Pengaturan Nota</span>
+                                    </a>
+                                @endif
+                            </div>
                         </div>
-                    </div>
+                    @endif
                 </nav>
             </div>
 
@@ -229,24 +256,27 @@
                     </div>
                 </div>
 
-                {{-- Toggle Dark / Light Mode di Header Paling Kanan --}}
-                <button type="button"
-                        data-theme-toggle
-                        onclick="toggleSakinahTheme()"
-                        aria-label="Toggle Dark Mode"
-                        class="btn-paper shrink-0 rounded-xl px-2.5 py-2 text-xs">
-                    <svg data-theme-icon="moon" class="h-4 w-4 text-[#523285]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                        <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
-                    </svg>
-                    <svg data-theme-icon="sun" class="hidden h-4 w-4 text-[#E8D400]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                        <circle cx="12" cy="12" r="5"/>
-                        <line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/>
-                        <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/>
-                        <line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/>
-                        <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/>
-                    </svg>
-                    <span data-theme-label class="hidden sm:inline">Gelap</span>
-                </button>
+                {{-- Aksi Header Kanan (Keranjang POS & Toggle Dark/Light Mode) --}}
+                <div class="flex shrink-0 items-center gap-2.5">
+                    @stack('header_actions')
+                    <button type="button"
+                            data-theme-toggle
+                            onclick="toggleSakinahTheme()"
+                            aria-label="Toggle Dark Mode"
+                            class="btn-paper shrink-0 rounded-xl px-2.5 py-2 text-xs">
+                        <svg data-theme-icon="moon" class="h-4 w-4 text-[#523285]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+                        </svg>
+                        <svg data-theme-icon="sun" class="hidden h-4 w-4 text-[#E8D400]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <circle cx="12" cy="12" r="5"/>
+                            <line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/>
+                            <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/>
+                            <line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/>
+                            <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/>
+                        </svg>
+                        <span data-theme-label class="hidden sm:inline">Gelap</span>
+                    </button>
+                </div>
             </header>
 
             {{-- Page Content --}}

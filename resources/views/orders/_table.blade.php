@@ -117,6 +117,7 @@
                     <td class="px-3 py-2.5 text-right whitespace-nowrap">
                         <div class="inline-flex items-center gap-1.5">
                             <a href="{{ route('orders.show', $o) }}" class="rounded-md border border-[#DDD5CA] bg-white px-2 py-1 text-[11px] font-semibold text-[#3B2322] hover:bg-[#FAF7F2]">Nota</a>
+                            <a href="{{ route('orders.surat-jalan', $o) }}" class="rounded-md border border-sky-200 bg-sky-50 px-2 py-1 text-[11px] font-semibold text-[#0E82C4] hover:bg-sky-100">SJ</a>
                             @if (auth()->user()?->isAdmin())
                                 <a href="{{ route('orders.edit', $o) }}" class="rounded-md border border-[#DDD5CA] bg-white px-2 py-1 text-[11px] font-semibold text-[#0E94D4] hover:bg-sky-50">Edit</a>
                                 <form method="POST"

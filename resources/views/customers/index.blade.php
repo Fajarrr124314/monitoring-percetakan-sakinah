@@ -17,19 +17,28 @@
             <input type="text" name="phone" placeholder="+62 8..." class="sakinah-input">
         </div>
         <div>
+            <label class="sakinah-label">Kategori Harga</label>
+            <select name="price_tier_id" class="sakinah-input">
+                <option value="">Otomatis (Default)</option>
+                @foreach ($priceTiers as $tier)
+                    <option value="{{ $tier->id }}">{{ $tier->name }}</option>
+                @endforeach
+            </select>
+        </div>
+        <div>
             <label class="sakinah-label">Kota</label>
             <input type="text" name="city" value="Karawang" class="sakinah-input">
         </div>
         <div>
-            <label class="sakinah-label">Provinsi</label>
-            <input type="text" name="province" value="Jawa Barat" class="sakinah-input">
-        </div>
-        <div>
             <button type="submit" class="btn-espresso w-full">+ Tambah</button>
         </div>
-        <div class="sm:col-span-6">
-            <label class="sakinah-label">Alamat Lengkap (tampil di nota jika diisi)</label>
+        <div class="sm:col-span-4">
+            <label class="sakinah-label">Alamat Lengkap (tampil di nota &amp; surat jalan)</label>
             <input type="text" name="address" placeholder="Alamat pelanggan..." class="sakinah-input">
+        </div>
+        <div class="sm:col-span-2">
+            <label class="sakinah-label">Provinsi</label>
+            <input type="text" name="province" value="Jawa Barat" class="sakinah-input">
         </div>
     </form>
 
@@ -47,10 +56,13 @@
                     <summary class="flex cursor-pointer list-none flex-wrap items-center justify-between gap-2 text-xs">
                         <div>
                             <span class="font-bold text-[#241414] text-sm">{{ $c->name }}</span>
+                            @if ($c->priceTier)
+                                <span class="ml-1.5 rounded bg-sky-50 border border-sky-200 px-1.5 py-0.5 text-[10px] font-bold text-[#0E82C4]">{{ $c->priceTier->name }}</span>
+                            @endif
                             <span class="ml-2 font-mono text-[#6E5C59]">{{ $c->phone ?: 'Tanpa NoTelp' }}</span>
                             <span class="ml-2 text-[#6E5C59]">{{ implode(', ', array_filter([$c->address, $c->city, $c->province])) }}</span>
                         </div>
-                        <div class="flex items-center gap-2.5">
+                        <div class="flex flex-wrap items-center gap-2">
                             @if ($custWa = \App\Services\NotaFormatter::whatsappUrl($c->phone, "Halo {$c->name}, dari " . ($businessName ?? 'Percetakan Sakinah') . '.'))
                                 <a href="{{ $custWa }}"
                                    target="_blank"
@@ -60,6 +72,18 @@
                                    class="inline-flex items-center gap-1 rounded-full bg-[#25D366] px-2.5 py-1 text-[11px] font-bold text-white shadow-2xs hover:bg-[#1EBE5D] transition">
                                     @include('partials.whatsapp-icon', ['class' => 'h-3 w-3 shrink-0'])
                                     <span>WA</span>
+                                </a>
+                            @endif
+                            @if ($c->orders_count > 0)
+                                <a href="{{ route('orders.index', ['customer_id' => $c->id, 'view' => 'nota']) }}"
+                                   onclick="event.stopPropagation();"
+                                   class="rounded-lg border border-[#DDD5CA] bg-white px-2.5 py-1 text-[11px] font-bold text-[#3B2322] hover:bg-[#FAF7F2]">
+                                    Nota
+                                </a>
+                                <a href="{{ route('customers.surat-jalan', $c) }}"
+                                   onclick="event.stopPropagation();"
+                                   class="rounded-lg border border-sky-200 bg-sky-50 px-2.5 py-1 text-[11px] font-bold text-[#0E82C4] hover:bg-sky-100">
+                                    Surat Jalan
                                 </a>
                             @endif
                             <span class="rounded-full bg-[#F3EFE8] px-2.5 py-0.5 font-mono text-[11px] font-bold text-[#3B2322]">{{ $c->orders_count }} order</span>
@@ -80,19 +104,28 @@
                                 <input type="text" name="phone" value="{{ $c->phone }}" class="sakinah-input">
                             </div>
                             <div>
-                                <label class="sakinah-label">Kota</label>
-                                <input type="text" name="city" value="{{ $c->city }}" class="sakinah-input">
+                                <label class="sakinah-label">Kategori Harga</label>
+                                <select name="price_tier_id" class="sakinah-input">
+                                    <option value="">Default</option>
+                                    @foreach ($priceTiers as $tier)
+                                        <option value="{{ $tier->id }}" @selected((int) $c->price_tier_id === $tier->id)>{{ $tier->name }}</option>
+                                    @endforeach
+                                </select>
                             </div>
                             <div>
-                                <label class="sakinah-label">Provinsi</label>
-                                <input type="text" name="province" value="{{ $c->province }}" class="sakinah-input">
+                                <label class="sakinah-label">Kota</label>
+                                <input type="text" name="city" value="{{ $c->city }}" class="sakinah-input">
                             </div>
                             <div class="flex gap-2">
                                 <button type="submit" class="btn-espresso flex-1">Simpan</button>
                             </div>
-                            <div class="sm:col-span-6">
+                            <div class="sm:col-span-4">
                                 <label class="sakinah-label">Alamat</label>
                                 <input type="text" name="address" value="{{ $c->address }}" class="sakinah-input">
+                            </div>
+                            <div class="sm:col-span-2">
+                                <label class="sakinah-label">Provinsi</label>
+                                <input type="text" name="province" value="{{ $c->province }}" class="sakinah-input">
                             </div>
                         </form>
                         @if ($c->orders_count === 0 && auth()->user()?->isAdmin())

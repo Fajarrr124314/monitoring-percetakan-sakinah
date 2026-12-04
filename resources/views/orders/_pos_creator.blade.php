@@ -12,6 +12,23 @@
     })->values();
 @endphp
 
+@push('header_actions')
+    <button type="button"
+            id="headerPosCartBtn"
+            onclick="openCartCheckoutModal()"
+            title="Buka Keranjang Pesanan"
+            class="relative inline-flex h-11 w-11 items-center justify-center rounded-full border border-slate-200 bg-slate-50 text-slate-700 shadow-sm transition hover:scale-105 hover:border-[#0E94D4] hover:text-[#0E82C4] cursor-pointer dark:border-[#3A2C29] dark:bg-[#231918] dark:text-[#F5EFE8]">
+        <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/>
+            <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/>
+        </svg>
+        <span id="headerPosCartCount"
+              class="hidden absolute -top-1 -right-1 flex h-5 min-w-[20px] items-center justify-center rounded-full bg-[#B80C6E] px-1 font-mono text-[11px] font-extrabold text-white shadow ring-2 ring-white dark:ring-[#1E1615]">
+            0
+        </span>
+    </button>
+@endpush
+
 <div id="posOrderApp" class="space-y-4">
     {{-- Notifikasi Mengambang: Order Berhasil Dibuat --}}
     <div id="posSuccessToast"
@@ -72,22 +89,8 @@
             </div>
 
             <div class="flex flex-wrap items-center gap-2">
-                @if ($priceTiers->isNotEmpty())
-                    <div class="flex items-center gap-1.5 rounded-xl border border-[#0E94D4]/30 bg-sky-50/70 px-2.5 py-1 dark:border-[#0E94D4]/40 dark:bg-sky-950/30">
-                        <span class="text-[11px] font-bold text-[#0E82C4] dark:text-[#67E8F9]">Harga:</span>
-                        <select id="posPriceTierId" onchange="onPosPriceTierChange(this.value)" class="bg-transparent text-xs font-extrabold text-[#241414] focus:outline-none cursor-pointer dark:text-white">
-                            @foreach ($priceTiers as $tier)
-                                <option value="{{ $tier->id }}" @selected($defaultTier && $tier->id === $defaultTier->id)>{{ $tier->name }}</option>
-                            @endforeach
-                        </select>
-                    </div>
-                @endif
-                <button type="button"
-                        id="posCartBadgeBtn"
-                        onclick="openCartCheckoutModal()"
-                        class="hidden btn-sakinah text-xs">
-                    <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/></svg>
-                    <span id="posCartBadgeLabel">Keranjang (0)</span>
+                <button type="button" onclick="openShortcutModal()" class="btn-paper text-xs" title="Atur shortcut Ctrl+Huruf/Angka untuk tambah item cepat">
+                    Shortcut (Ctrl+)
                 </button>
                 <a href="{{ route('orders.create', array_merge(request()->query(), ['mode' => 'classic'])) }}" class="btn-paper text-xs">
                     Mode Form Lengkap
@@ -95,6 +98,22 @@
                 <a href="{{ route('orders.index') }}" class="btn-paper text-xs">
                     Daftar Pesanan
                 </a>
+                <div class="ml-auto inline-flex items-center rounded-xl border border-slate-200 bg-slate-100/90 p-1 text-xs shadow-inner dark:border-[#3A2C29] dark:bg-[#231918]" role="group" aria-label="Mode Tampilan Produk">
+                    <button type="button"
+                            id="btnPosViewList"
+                            onclick="setPosViewMode('list')"
+                            class="inline-flex items-center gap-1.5 rounded-lg bg-gradient-to-r from-[#0E82C4] to-[#B80C6E] px-3 py-1.5 font-bold text-white shadow-sm transition cursor-pointer">
+                        <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
+                        <span>List</span>
+                    </button>
+                    <button type="button"
+                            id="btnPosViewGrid"
+                            onclick="setPosViewMode('grid')"
+                            class="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 font-semibold text-slate-600 transition hover:text-slate-900 cursor-pointer dark:text-[#B8A8A0] dark:hover:text-white">
+                        <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+                        <span>Kotak</span>
+                    </button>
+                </div>
             </div>
         </div>
 
@@ -114,6 +133,12 @@
                     {{ $cat }}
                 </button>
             @endforeach
+        </div>
+
+        {{-- Bar Shortcut Aktif (Ctrl + Huruf/Angka) --}}
+        <div id="posActiveShortcutBar" class="hidden flex-wrap items-center gap-1.5 border-t border-slate-100 pt-2.5 text-xs dark:border-[#322422]">
+            <span class="text-[11px] font-bold text-slate-500 dark:text-[#B8A8A0]">Shortcut Aktif:</span>
+            <div id="posActiveShortcutList" class="flex flex-wrap items-center gap-1.5"></div>
         </div>
     </div>
 
@@ -142,21 +167,22 @@
                         ? 'Stok Habis'
                         : 'Stok: ' . rtrim(rtrim(number_format((float) $p->stock, 2, '.', ''), '0'), '.') . ' ' . $p->stock_unit);
             @endphp
-            <button type="button"
-                    onclick="openPosModalForProduct({{ $p->id }})"
-                    data-product-card
-                    data-product-id="{{ $p->id }}"
-                    data-product-name="{{ strtolower($p->name) }}"
-                    data-product-code="{{ strtolower($p->code) }}"
-                    data-product-category="{{ $p->category }}"
-                    class="group sakinah-card relative flex flex-col justify-between overflow-hidden p-4 text-left transition duration-150 hover:-translate-y-0.5 hover:border-[#0E94D4] hover:shadow-lg focus:outline-none focus:ring-2 focus:ring-[#0E94D4]/40 cursor-pointer">
+            <div data-product-card
+                 data-product-id="{{ $p->id }}"
+                 data-product-name="{{ strtolower($p->name) }}"
+                 data-product-code="{{ strtolower($p->code) }}"
+                 data-product-category="{{ trim($p->category) }}"
+                 class="group sakinah-card relative flex flex-col justify-between overflow-hidden p-4 text-left transition duration-150 hover:-translate-y-0.5 hover:border-[#0E94D4] hover:shadow-lg">
                 <span class="pointer-events-none absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-[#0E94D4] via-[#523285] to-[#B80C6E] opacity-70 transition group-hover:opacity-100"></span>
 
-                <div class="space-y-2.5 pt-1">
-                    <div class="flex items-center justify-between gap-2">
-                        <span class="rounded-md bg-slate-100 px-2 py-0.5 font-mono text-[10px] font-bold text-slate-600 dark:bg-[#2A1F1E] dark:text-[#D5C7C0]">
-                            {{ $p->code }}
-                        </span>
+                <div onclick="openPosModalForProduct({{ $p->id }})" class="cursor-pointer space-y-2.5 pt-1">
+                    <div class="flex flex-wrap items-center justify-between gap-1.5">
+                        <div class="flex items-center gap-1.5">
+                            <span class="rounded-md bg-slate-100 px-2 py-0.5 font-mono text-[10px] font-bold text-slate-600 dark:bg-[#2A1F1E] dark:text-[#D5C7C0]">
+                                {{ $p->code }}
+                            </span>
+                            <span data-shortcut-badge="{{ $p->id }}" class="hidden rounded-md bg-amber-100 px-1.5 py-0.5 font-mono text-[10px] font-extrabold text-amber-800 dark:bg-amber-950/60 dark:text-amber-300"></span>
+                        </div>
                         <span data-stock-badge="{{ $p->id }}" class="rounded-full px-2 py-0.5 text-[10px] font-bold {{ $stockBadgeClass }}">
                             {{ $stockLabel }}
                         </span>
@@ -182,12 +208,95 @@
                         </div>
                     </div>
 
-                    <span class="inline-flex items-center gap-1 rounded-xl bg-sky-50 px-2.5 py-1.5 text-[11px] font-bold text-[#0E82C4] transition group-hover:bg-gradient-to-r group-hover:from-[#0E82C4] group-hover:to-[#B80C6E] group-hover:text-white dark:bg-[#2A1F1E] dark:text-[#67E8F9]">
-                        <span>+ Pilih</span>
-                    </span>
+                    <div class="flex items-center gap-1.5">
+                        <button type="button"
+                                onclick="openPosModalForProduct({{ $p->id }})"
+                                title="Atur ukuran / catatan item"
+                                class="rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-slate-600 transition hover:bg-slate-50 dark:border-[#3A2C29] dark:bg-[#231918] dark:text-[#D5C7C0]">
+                            Ukuran
+                        </button>
+                        <button type="button"
+                                onclick="quickAddToCart({{ $p->id }})"
+                                class="inline-flex items-center gap-1 rounded-xl bg-gradient-to-r from-[#0E82C4] to-[#B80C6E] px-2.5 py-1.5 text-[11px] font-bold text-white shadow-sm transition hover:opacity-95">
+                            + Keranjang
+                        </button>
+                    </div>
                 </div>
-            </button>
+            </div>
         @endforeach
+    </div>
+
+    <div id="posProductList" class="hidden sakinah-card overflow-hidden">
+        <div class="overflow-x-auto">
+            <table class="min-w-full divide-y divide-slate-200 text-xs dark:divide-[#322422]">
+                <thead class="bg-slate-50 text-left font-bold uppercase tracking-wider text-slate-500 dark:bg-[#231918] dark:text-[#B8A8A0]">
+                    <tr>
+                        <th class="px-4 py-3">Kode &amp; Shortcut</th>
+                        <th class="px-4 py-3">Bahan / Layanan</th>
+                        <th class="px-4 py-3">Kategori</th>
+                        <th class="px-4 py-3">Stok</th>
+                        <th class="px-4 py-3 text-right">Harga</th>
+                        <th class="px-4 py-3 text-right">Aksi</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100 dark:divide-[#322422]">
+                    @foreach($products as $p)
+                        @php
+                            $isLow = $p->isLowStock();
+                            $isOut = $p->isOutOfStock();
+                            $stockBadgeClass = ! $p->track_stock
+                                ? 'bg-slate-100 text-slate-600 dark:bg-[#2B201E] dark:text-[#B8A8A0]'
+                                : ($isOut
+                                    ? 'bg-rose-100 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300'
+                                    : ($isLow
+                                        ? 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300'
+                                        : 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'));
+                            $stockLabel = ! $p->track_stock
+                                ? 'Non-Stok'
+                                : ($isOut
+                                    ? 'Stok Habis'
+                                    : 'Stok: ' . rtrim(rtrim(number_format((float) $p->stock, 2, '.', ''), '0'), '.') . ' ' . $p->stock_unit);
+                        @endphp
+                        <tr data-product-row
+                            data-product-id="{{ $p->id }}"
+                            data-product-name="{{ strtolower($p->name) }}"
+                            data-product-code="{{ strtolower($p->code) }}"
+                            data-product-category="{{ trim($p->category) }}"
+                            class="transition hover:bg-sky-50/50 dark:hover:bg-[#271D1B]">
+                            <td class="px-4 py-3 whitespace-nowrap">
+                                <span class="rounded-md bg-slate-100 px-2 py-0.5 font-mono text-[11px] font-bold text-slate-700 dark:bg-[#2A1F1E] dark:text-[#D5C7C0]">{{ $p->code }}</span>
+                                <span data-shortcut-badge="{{ $p->id }}" class="ml-1 hidden rounded-md bg-amber-100 px-1.5 py-0.5 font-mono text-[10px] font-extrabold text-amber-800 dark:bg-amber-950/60 dark:text-amber-300"></span>
+                            </td>
+                            <td class="px-4 py-3 font-bold text-slate-900 dark:text-[#F5EFE8]">
+                                {{ $p->name }}
+                                <span class="block text-[10px] font-normal text-slate-400 dark:text-[#9F8F89]">{{ $p->pricing_unit === 'm2' ? 'Hitung per m²' : 'Hitung per ' . $p->unit_label }}</span>
+                            </td>
+                            <td class="px-4 py-3 text-[#0E82C4] font-semibold dark:text-[#67E8F9]">{{ $p->category }}</td>
+                            <td class="px-4 py-3 whitespace-nowrap">
+                                <span data-stock-badge="{{ $p->id }}" class="rounded-full px-2 py-0.5 text-[10px] font-bold {{ $stockBadgeClass }}">{{ $stockLabel }}</span>
+                            </td>
+                            <td class="px-4 py-3 text-right whitespace-nowrap">
+                                <span data-card-price="{{ $p->id }}" class="font-mono text-sm font-extrabold text-[#B80C6E] tabular-nums dark:text-[#F472B6]">{{ NotaFormatter::rupiah($p->price) }}</span>
+                            </td>
+                            <td class="px-4 py-3 text-right whitespace-nowrap">
+                                <div class="inline-flex items-center gap-1.5">
+                                    <button type="button"
+                                            onclick="openPosModalForProduct({{ $p->id }})"
+                                            class="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-50 dark:border-[#3A2C29] dark:bg-[#231918] dark:text-[#D5C7C0]">
+                                        Ukuran
+                                    </button>
+                                    <button type="button"
+                                            onclick="quickAddToCart({{ $p->id }})"
+                                            class="rounded-lg bg-gradient-to-r from-[#0E82C4] to-[#B80C6E] px-3 py-1.5 text-[11px] font-bold text-white hover:opacity-95">
+                                        + Keranjang
+                                    </button>
+                                </div>
+                            </td>
+                        </tr>
+                    @endforeach
+                </tbody>
+            </table>
+        </div>
     </div>
 
     <div id="posEmptyState" class="hidden sakinah-card p-10 text-center text-sm text-slate-500 dark:text-[#B8A8A0]">
@@ -204,7 +313,7 @@
         <div class="flex shrink-0 items-center gap-2">
             <button type="button" onclick="clearPosCart()" class="btn-paper py-1.5 px-3 text-xs">Kosongkan</button>
             <button type="button" onclick="openCartCheckoutModal()" class="btn-sakinah py-2 px-4 text-xs">
-                Lanjut Selesaikan &rarr;
+                Buka Keranjang &rarr;
             </button>
         </div>
     </div>
@@ -239,21 +348,21 @@
                 </button>
             </div>
 
-            {{-- Step Switcher --}}
-            <div class="mt-3 grid grid-cols-2 gap-2">
-                <button type="button"
-                        id="tabStep1Btn"
-                        onclick="switchPosStep(1)"
-                        class="flex items-center justify-center gap-2 rounded-xl border px-3 py-2 text-xs font-bold transition cursor-pointer">
-                    <span class="flex h-5 w-5 items-center justify-center rounded-full text-[11px] font-extrabold">1</span>
-                    <span>Detail Cetakan &amp; Ukuran</span>
-                </button>
+            {{-- Step Switcher (Ala Shopee: Keranjang & Detail -> Pembayaran) --}}
+            <div id="posCartStepTabs" class="mt-3 grid grid-cols-2 gap-2">
                 <button type="button"
                         id="tabStep2Btn"
                         onclick="goToPosStep2()"
                         class="flex items-center justify-center gap-2 rounded-xl border px-3 py-2 text-xs font-bold transition cursor-pointer">
-                    <span class="flex h-5 w-5 items-center justify-center rounded-full text-[11px] font-extrabold">2</span>
-                    <span>Pelanggan, Pembayaran &amp; Selesai</span>
+                    <span class="flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[11px] font-extrabold">1</span>
+                    <span class="truncate">Keranjang &amp; Pelanggan</span>
+                </button>
+                <button type="button"
+                        id="tabStep3Btn"
+                        onclick="goToPosStep3()"
+                        class="flex items-center justify-center gap-2 rounded-xl border px-3 py-2 text-xs font-bold transition cursor-pointer">
+                    <span class="flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[11px] font-extrabold">2</span>
+                    <span class="truncate">Pembayaran (Checkout)</span>
                 </button>
             </div>
         </div>
@@ -281,8 +390,8 @@
                     </div>
 
                     <div>
-                        <label class="sakinah-label">Nama Pekerjaan / File</label>
-                        <input type="text" id="mItemDesc" placeholder="Misal: SPANDUK TOKO BERKAH" class="sakinah-input">
+                        <label class="sakinah-label">Keterangan</label>
+                        <input type="text" id="mItemDesc" placeholder="Misal: Spanduk Toko Berkah / Brosur A5" class="sakinah-input">
                     </div>
 
                     <div>
@@ -409,6 +518,17 @@
                             <label class="sakinah-label">Provinsi</label>
                             <input type="text" id="mNcProvince" value="Jawa Barat" class="sakinah-input">
                         </div>
+                        @if ($priceTiers->isNotEmpty())
+                            <div>
+                                <label class="sakinah-label">Kategori Pelanggan</label>
+                                <select id="mNcPriceTierId" class="sakinah-input">
+                                    <option value="">Default</option>
+                                    @foreach ($priceTiers as $tier)
+                                        <option value="{{ $tier->id }}">{{ $tier->name }}</option>
+                                    @endforeach
+                                </select>
+                            </div>
+                        @endif
                     </div>
 
                     <div>
@@ -451,7 +571,11 @@
                     </div>
                 </div>
 
-                {{-- Ringkasan Biaya & Pembayaran --}}
+                {{-- Ringkasan Biaya & Pembayaran (STEP 3) --}}
+            </div>
+
+            {{-- STEP 3: RINGKASAN BIAYA & PEMBAYARAN --}}
+            <div id="posStep3Pane" class="hidden space-y-4">
                 <div class="rounded-xl border border-slate-200 bg-slate-50/60 p-4 space-y-3 dark:border-[#352725] dark:bg-[#271C1B]">
                     <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
                         <div class="space-y-2.5 text-xs">
@@ -559,19 +683,25 @@
                 <button type="button" onclick="closePosModal()" class="btn-paper w-full sm:w-auto">Batal</button>
                 <div class="flex flex-col gap-2 sm:flex-row sm:items-center">
                     <button type="button" onclick="commitItemAndPickAnother()" class="btn-cyan w-full sm:w-auto text-xs">
-                        + Masuk Keranjang &amp; Pilih Kotak Lain
+                        + Masuk Keranjang &amp; Pilih Lagi
                     </button>
                     <button type="button" onclick="goToPosStep2()" class="btn-sakinah w-full sm:w-auto text-xs">
-                        Lanjut ke Pelanggan &amp; Bayar &rarr;
+                        Masuk &amp; Buka Keranjang &rarr;
                     </button>
                 </div>
             </div>
 
             <div id="posFooterStep2" class="hidden w-full flex-col-reverse gap-2 sm:flex-row sm:items-center sm:justify-between">
                 <div class="flex flex-wrap items-center gap-2">
-                    <button type="button" onclick="switchPosStep(1)" class="btn-paper text-xs">&larr; Kembali ke Item</button>
-                    <button type="button" onclick="addAnotherProductFromModal()" class="btn-paper text-xs">+ Pilih Produk Lain</button>
+                    <button type="button" onclick="addAnotherProductFromModal()" class="btn-paper text-xs">+ Tambah Item dari Katalog</button>
                 </div>
+                <button type="button" onclick="goToPosStep3()" class="btn-sakinah w-full sm:w-auto px-5 py-2.5 text-sm">
+                    Checkout &amp; Pembayaran &rarr;
+                </button>
+            </div>
+
+            <div id="posFooterStep3" class="hidden w-full flex-col-reverse gap-2 sm:flex-row sm:items-center sm:justify-between">
+                <button type="button" onclick="switchPosStep(2)" class="btn-paper text-xs">&larr; Kembali ke Keranjang</button>
                 <button type="button" id="posSubmitOrderBtn" onclick="submitPosOrder()" class="btn-sakinah w-full sm:w-auto px-5 py-2.5 text-sm">
                     Simpan &amp; Buat Order
                 </button>
@@ -580,10 +710,37 @@
     </div>
 </div>
 
+{{-- MODAL ATUR SHORTCUT KEYBOARD --}}
+<div id="posShortcutModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/60 p-4 backdrop-blur-xs">
+    <div class="flex max-h-[85vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl dark:border-[#3A2B29] dark:bg-[#1E1615]">
+        <div class="flex items-center justify-between border-b border-slate-200 px-5 py-3.5 dark:border-[#352725]">
+            <div>
+                <h3 class="text-sm font-extrabold text-slate-900 dark:text-[#F5EFE8]">Custom Shortcut Cari Produk (Ctrl + Huruf / Angka)</h3>
+                <p class="text-[11px] text-slate-500 dark:text-[#B8A8A0]">Tekan Ctrl + huruf atau angka di keyboard untuk langsung mencari dan menampilkan produk tersebut.</p>
+            </div>
+            <button type="button" onclick="closeShortcutModal()" class="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700 cursor-pointer">&times;</button>
+        </div>
+        <div id="posShortcutList" class="flex-1 space-y-2 overflow-y-auto p-4 text-xs"></div>
+        <div class="flex items-center justify-between border-t border-slate-200 px-5 py-3 dark:border-[#352725]">
+            <button type="button" onclick="clearAllShortcuts()" class="btn-paper text-xs text-rose-600">Reset Semua</button>
+            <button type="button" onclick="saveShortcutModal()" class="btn-sakinah text-xs">Simpan Shortcut</button>
+        </div>
+    </div>
+</div>
+
+@php
+    $posCustomersPayload = $customers->map(fn ($c) => [
+        'id' => $c->id,
+        'name' => $c->name,
+        'phone' => $c->phone,
+        'price_tier_id' => $c->price_tier_id,
+    ])->values();
+@endphp
+
 @push('scripts')
 <script>
 let POS_PRODUCTS = @json($posProductsPayload);
-let POS_CUSTOMERS = @json($customers->map(fn($c) => ['id' => $c->id, 'name' => $c->name, 'phone' => $c->phone])->values());
+let POS_CUSTOMERS = @json($posCustomersPayload);
 const POS_INITIAL_ITEMS = @json($initialItems ?? []);
 const POS_INITIAL_TITLE = @json($initialTitle ?? '');
 const POS_FROM_HPP = @json($fromHpp ?? false);
@@ -618,10 +775,25 @@ function posEscape(s) {
     return String(s ?? '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 }
 
+function setPosViewMode(mode) {
+    const isList = mode !== 'grid';
+    document.getElementById('posProductGrid')?.classList.toggle('hidden', isList);
+    document.getElementById('posProductList')?.classList.toggle('hidden', !isList);
+    const bGrid = document.getElementById('btnPosViewGrid');
+    const bList = document.getElementById('btnPosViewList');
+    const activeCls = 'inline-flex items-center gap-1.5 rounded-lg bg-gradient-to-r from-[#0E82C4] to-[#B80C6E] px-3 py-1.5 font-bold text-white shadow-sm transition cursor-pointer';
+    const inactiveCls = 'inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 font-semibold text-slate-600 transition hover:text-slate-900 cursor-pointer dark:text-[#B8A8A0] dark:hover:text-white';
+    if (bGrid && bList) {
+        bList.className = isList ? activeCls : inactiveCls;
+        bGrid.className = isList ? inactiveCls : activeCls;
+    }
+    try { localStorage.setItem('sakinah_pos_view_mode', isList ? 'list' : 'grid'); } catch (_) {}
+}
+
 function selectPosCategory(cat) {
-    posActiveCategory = cat;
+    posActiveCategory = String(cat || 'all').trim();
     document.querySelectorAll('.pos-cat-pill').forEach(btn => {
-        const active = btn.getAttribute('data-cat-pill') === cat;
+        const active = (btn.getAttribute('data-cat-pill') || '').trim() === posActiveCategory;
         btn.className = active
             ? 'pos-cat-pill rounded-full border px-3 py-1 text-xs font-bold transition cursor-pointer bg-[#3B2322] border-[#3B2322] text-white dark:bg-[#0E94D4] dark:border-[#0E94D4]'
             : 'pos-cat-pill rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-xs font-semibold text-slate-600 transition hover:border-[#0E94D4] hover:text-[#0E94D4] dark:border-[#3F2E2B] dark:bg-[#271C1B] dark:text-[#D5C7C0] cursor-pointer';
@@ -631,17 +803,27 @@ function selectPosCategory(cat) {
 
 function filterPosCards() {
     const q = (document.getElementById('posSearchInput')?.value || '').trim().toLowerCase();
+    const activeCatLower = posActiveCategory.toLowerCase();
     let visible = 0;
 
     document.querySelectorAll('[data-product-card]').forEach(card => {
         const name = card.getAttribute('data-product-name') || '';
         const code = card.getAttribute('data-product-code') || '';
-        const cat = card.getAttribute('data-product-category') || '';
-        const catMatch = posActiveCategory === 'all' || cat === posActiveCategory;
+        const cat = (card.getAttribute('data-product-category') || '').trim();
+        const catMatch = activeCatLower === 'all' || cat.toLowerCase() === activeCatLower;
         const qMatch = q === '' || name.includes(q) || code.includes(q) || cat.toLowerCase().includes(q);
         const show = catMatch && qMatch;
         card.classList.toggle('hidden', !show);
         if (show) visible++;
+    });
+
+    document.querySelectorAll('[data-product-row]').forEach(row => {
+        const name = row.getAttribute('data-product-name') || '';
+        const code = row.getAttribute('data-product-code') || '';
+        const cat = (row.getAttribute('data-product-category') || '').trim();
+        const catMatch = activeCatLower === 'all' || cat.toLowerCase() === activeCatLower;
+        const qMatch = q === '' || name.includes(q) || code.includes(q) || cat.toLowerCase().includes(q);
+        row.classList.toggle('hidden', !(catMatch && qMatch));
     });
 
     const empty = document.getElementById('posEmptyState');
@@ -669,7 +851,7 @@ function closePosModal() {
 
 function getPosProductPrice(p) {
     if (!p) return 0;
-    const tierId = document.getElementById('posPriceTierId')?.value || document.getElementById('mPriceTierId')?.value || '';
+    const tierId = document.getElementById('mPriceTierId')?.value || '';
     if (tierId && p.tier_prices && p.tier_prices[String(tierId)] !== undefined) {
         return Number(p.tier_prices[String(tierId)]) || 0;
     }
@@ -705,7 +887,7 @@ function onPosPriceTierChange(newTierId) {
     }
 
     updateCartIndicators();
-    if (posCurrentStep === 2) {
+    if (posCurrentStep === 2 || posCurrentStep === 3) {
         renderCartSummaryStep2();
         recalcModalTotals();
     }
@@ -914,34 +1096,184 @@ function goToPosStep2() {
     switchPosStep(2);
 }
 
+function goToPosStep3() {
+    if (posCurrentStep === 1) {
+        commitCurrentModalItem();
+    }
+    if (posCart.length === 0) return;
+    renderCartSummaryStep2();
+    recalcModalTotals();
+    switchPosStep(3);
+}
+
+function quickAddToCart(productId) {
+    const p = posPmap()[String(productId)];
+    if (!p) return;
+    posCart.push({
+        product_id: p.id,
+        description: '',
+        notes: '',
+        qty: 1,
+        width: 100,
+        height: 100,
+        dimension_unit: 'cm',
+        unit_price: getPosProductPrice(p),
+        unit_hpp: p.cost_price || 0,
+        design_fee: 0,
+        other_fee: 0,
+    });
+    updateCartIndicators();
+    showMiniCartToast(`+1 ${p.name} masuk keranjang (${posCart.length} item)`);
+}
+
+function duplicateCartItem(idx) {
+    const src = posCart[idx];
+    if (!src) return;
+    posCart.push({ ...src });
+    updateCartIndicators();
+    renderCartSummaryStep2();
+    recalcModalTotals();
+}
+
+function loadPosShortcuts() {
+    try {
+        const raw = localStorage.getItem('sakinah_pos_shortcuts');
+        return raw ? JSON.parse(raw) : {};
+    } catch (_) {
+        return {};
+    }
+}
+
+function renderShortcutBadges() {
+    const map = loadPosShortcuts();
+    const byProd = {};
+    Object.entries(map).forEach(([key, pid]) => {
+        if (pid) byProd[String(pid)] = key.toUpperCase();
+    });
+    document.querySelectorAll('[data-shortcut-badge]').forEach(el => {
+        const pid = el.getAttribute('data-shortcut-badge');
+        const key = byProd[String(pid)];
+        if (key) {
+            el.textContent = `Ctrl+${key}`;
+            el.classList.remove('hidden');
+        } else {
+            el.textContent = '';
+            el.classList.add('hidden');
+        }
+    });
+
+    const bar = document.getElementById('posActiveShortcutBar');
+    const list = document.getElementById('posActiveShortcutList');
+    if (bar && list) {
+        const pmap = posPmap();
+        const entries = Object.entries(map).filter(([k, pid]) => k && pid && pmap[String(pid)]);
+        bar.classList.toggle('hidden', entries.length === 0);
+        bar.classList.toggle('flex', entries.length > 0);
+        list.innerHTML = entries.map(([key, pid]) => {
+            const p = pmap[String(pid)];
+            return `
+                <button type="button"
+                        onclick="jumpToShortcutProduct(${Number(pid)})"
+                        title="Tekan Ctrl+${posEscape(key.toUpperCase())} atau klik untuk cari produk ini"
+                        class="inline-flex items-center gap-1.5 rounded-lg border border-amber-300 bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-900 transition hover:bg-amber-100 cursor-pointer dark:border-amber-800/60 dark:bg-amber-950/40 dark:text-amber-200">
+                    <kbd class="rounded bg-white px-1 py-0.2 font-mono text-[10px] font-extrabold text-[#B80C6E] shadow-2xs dark:bg-[#231918] dark:text-[#F472B6]">Ctrl+${posEscape(key.toUpperCase())}</kbd>
+                    <span class="truncate max-w-[140px]">${posEscape(p.name)}</span>
+                </button>
+            `;
+        }).join('');
+    }
+}
+
+function openShortcutModal() {
+    const modal = document.getElementById('posShortcutModal');
+    const list = document.getElementById('posShortcutList');
+    if (!modal || !list) return;
+    const map = loadPosShortcuts();
+    const byProd = {};
+    Object.entries(map).forEach(([k, pid]) => { byProd[String(pid)] = k.toUpperCase(); });
+
+    list.innerHTML = POS_PRODUCTS.map(p => `
+        <div class="flex items-center justify-between gap-3 rounded-xl border border-slate-200 px-3 py-2 dark:border-[#352725]">
+            <div class="min-w-0">
+                <div class="font-bold text-slate-800 dark:text-[#F5EFE8] truncate">${posEscape(p.name)}</div>
+                <div class="font-mono text-[10px] text-slate-500">${posEscape(p.code)}</div>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+                <span class="font-mono text-xs font-bold text-slate-500">Ctrl +</span>
+                <input type="text"
+                       maxlength="1"
+                       data-shortcut-prod="${p.id}"
+                       value="${posEscape(byProd[String(p.id)] || '')}"
+                       placeholder="-"
+                       class="sakinah-input w-12 text-center font-mono font-extrabold uppercase">
+            </div>
+        </div>
+    `).join('');
+    modal.classList.remove('hidden');
+    modal.classList.add('flex');
+}
+
+function closeShortcutModal() {
+    const modal = document.getElementById('posShortcutModal');
+    modal?.classList.add('hidden');
+    modal?.classList.remove('flex');
+}
+
+function saveShortcutModal() {
+    const map = {};
+    document.querySelectorAll('[data-shortcut-prod]').forEach(inp => {
+        const val = (inp.value || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+        const pid = inp.getAttribute('data-shortcut-prod');
+        if (val && pid) {
+            map[val] = Number(pid);
+        }
+    });
+    try { localStorage.setItem('sakinah_pos_shortcuts', JSON.stringify(map)); } catch (_) {}
+    renderShortcutBadges();
+    closeShortcutModal();
+    showMiniCartToast('Shortcut produk disimpan');
+}
+
+function clearAllShortcuts() {
+    document.querySelectorAll('[data-shortcut-prod]').forEach(inp => { inp.value = ''; });
+}
+
 function switchPosStep(step) {
     posCurrentStep = step;
     const pane1 = document.getElementById('posStep1Pane');
     const pane2 = document.getElementById('posStep2Pane');
+    const pane3 = document.getElementById('posStep3Pane');
     const foot1 = document.getElementById('posFooterStep1');
     const foot2 = document.getElementById('posFooterStep2');
-    const tab1 = document.getElementById('tabStep1Btn');
+    const foot3 = document.getElementById('posFooterStep3');
+    const tabsWrap = document.getElementById('posCartStepTabs');
     const tab2 = document.getElementById('tabStep2Btn');
+    const tab3 = document.getElementById('tabStep3Btn');
 
     pane1.classList.toggle('hidden', step !== 1);
     pane2.classList.toggle('hidden', step !== 2);
+    pane3?.classList.toggle('hidden', step !== 3);
+
     foot1.classList.toggle('hidden', step !== 1);
     foot1.classList.toggle('flex', step === 1);
     foot2.classList.toggle('hidden', step !== 2);
     foot2.classList.toggle('flex', step === 2);
+    foot3?.classList.toggle('hidden', step !== 3);
+    foot3?.classList.toggle('flex', step === 3);
+
+    if (tabsWrap) {
+        tabsWrap.classList.toggle('hidden', step === 1);
+    }
 
     const activeCls = 'flex items-center justify-center gap-2 rounded-xl border border-[#0E94D4] bg-sky-50 px-3 py-2 text-xs font-extrabold text-[#0E82C4] transition cursor-pointer dark:bg-[#0E94D4]/20 dark:text-[#67E8F9]';
     const inactiveCls = 'flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-500 transition hover:text-slate-800 cursor-pointer dark:border-[#3A2B29] dark:bg-[#1E1615] dark:text-[#B8A8A0]';
 
-    tab1.className = step === 1 ? activeCls : inactiveCls;
-    tab2.className = step === 2 ? activeCls : inactiveCls;
+    if (tab2) tab2.className = step === 2 ? activeCls : inactiveCls;
+    if (tab3) tab3.className = step === 3 ? activeCls : inactiveCls;
 
     if (step === 1) {
         const pid = document.getElementById('mItemProductId').value;
         updateModalHeaderProduct(posPmap()[String(pid)]);
-        if (posEditingIndex === null && posCart.length > 0) {
-            openPosModalForProduct(posCart[posCart.length - 1].product_id, posCart.length - 1);
-        }
     } else {
         updateModalHeaderProduct(null);
     }
@@ -976,6 +1308,25 @@ function renderStep1CartPreview() {
     }).join('');
 }
 
+function updateCartItemField(idx, field, val) {
+    const it = posCart[idx];
+    if (!it) return;
+    if (field === 'qty') {
+        it.qty = Math.max(1, parseInt(val) || 1);
+    } else if (field === 'width' || field === 'height') {
+        it[field] = Math.max(0.01, parseFloat(val) || 0.01);
+    } else {
+        it[field] = val;
+    }
+    const m = calcItemMetrics(it);
+    const subEl = document.querySelector(`[data-cart-sub="${idx}"]`);
+    const dimEl = document.querySelector(`[data-cart-dim="${idx}"]`);
+    if (subEl) subEl.textContent = posFormatRp(m.subtotal);
+    if (dimEl) dimEl.textContent = m.dimText;
+    updateCartIndicators();
+    recalcModalTotals();
+}
+
 function renderCartSummaryStep2() {
     const countEl = document.getElementById('mOrderItemCount');
     const listEl = document.getElementById('mCartSummaryList');
@@ -988,21 +1339,64 @@ function renderCartSummaryStep2() {
 
     listEl.innerHTML = posCart.map((it, idx) => {
         const m = calcItemMetrics(it);
+        const isM2 = m.product.pricing_unit === 'm2';
         return `
-            <div class="flex items-center justify-between gap-3 py-2 text-xs">
-                <div class="min-w-0 flex-1">
-                    <div class="font-bold text-slate-900 dark:text-[#F5EFE8]">
-                        ${posEscape(m.product.name)}
-                        ${it.description ? `<span class="font-normal text-slate-600 dark:text-[#C7B8B1]"> — ${posEscape(it.description)}</span>` : ''}
+            <div class="py-3 space-y-2 text-xs">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div class="min-w-0 flex-1">
+                        <span class="font-extrabold text-slate-900 dark:text-[#F5EFE8]">${idx + 1}. ${posEscape(m.product.name)}</span>
+                        <span data-cart-dim="${idx}" class="ml-1.5 rounded bg-sky-50 px-1.5 py-0.5 font-mono text-[10px] font-bold text-[#0E82C4] dark:bg-sky-950/50 dark:text-[#67E8F9]">${posEscape(m.dimText)}</span>
+                        <span class="ml-1 text-[10px] text-slate-400">${isM2 ? '· Harga otomatis per m² (' + posFormatRp(it.unit_price) + '/m²)' : '· Harga per ' + posEscape(m.product.unit_label || 'pcs') + ' (' + posFormatRp(it.unit_price) + ')'}</span>
                     </div>
-                    <div class="text-[11px] text-slate-500 dark:text-[#B8A8A0]">
-                        ${posEscape(m.dimText)}${it.notes ? ` · ${posEscape(it.notes)}` : ''}
+                    <div class="flex shrink-0 items-center gap-1.5">
+                        <span data-cart-sub="${idx}" class="font-mono text-sm font-extrabold text-[#B80C6E] tabular-nums dark:text-[#F472B6]">${posFormatRp(m.subtotal)}</span>
+                        <button type="button" onclick="duplicateCartItem(${idx})" title="Tambah item yang sama lagi" class="rounded-lg border border-emerald-200 px-2 py-1 text-[11px] font-bold text-emerald-700 hover:bg-emerald-50 dark:border-emerald-900/50 cursor-pointer">+1</button>
+                        <button type="button" onclick="removeCartItem(${idx})" title="Hapus item" class="rounded-lg border border-rose-200 px-2 py-1 text-[11px] font-bold text-rose-600 hover:bg-rose-50 dark:border-rose-900/50 cursor-pointer">&times;</button>
                     </div>
                 </div>
-                <div class="flex shrink-0 items-center gap-2.5">
-                    <span class="font-mono font-extrabold text-slate-900 tabular-nums dark:text-[#F5EFE8]">${posFormatRp(m.subtotal)}</span>
-                    <button type="button" onclick="openPosModalForProduct('${it.product_id}', ${idx})" class="rounded-lg border border-slate-200 px-2 py-1 text-[11px] font-bold text-[#0E82C4] hover:bg-sky-50 dark:border-[#3A2B29] dark:hover:bg-[#352725] cursor-pointer">Edit</button>
-                    <button type="button" onclick="removeCartItem(${idx})" class="rounded-lg border border-rose-200 px-2 py-1 text-[11px] font-bold text-rose-600 hover:bg-rose-50 dark:border-rose-900/50 cursor-pointer">&times;</button>
+                <div class="grid grid-cols-2 gap-2 sm:grid-cols-12 items-end">
+                    <div class="col-span-2 sm:col-span-3">
+                        <label class="block text-[10px] font-semibold text-slate-400 mb-0.5">Keterangan</label>
+                        <input type="text"
+                               value="${posEscape(it.description || '')}"
+                               oninput="updateCartItemField(${idx}, 'description', this.value)"
+                               placeholder="Keterangan item..."
+                               class="sakinah-input py-1.5 text-[11px]">
+                    </div>
+                    <div class="col-span-2 sm:col-span-3">
+                        <label class="block text-[10px] font-semibold text-slate-400 mb-0.5">Finishing / Catatan</label>
+                        <input type="text"
+                               value="${posEscape(it.notes || '')}"
+                               oninput="updateCartItemField(${idx}, 'notes', this.value)"
+                               placeholder="Finishing / catatan..."
+                               class="sakinah-input py-1.5 text-[11px]">
+                    </div>
+                    <div class="sm:col-span-2">
+                        <label class="block text-[10px] font-semibold text-slate-400 mb-0.5">Qty</label>
+                        <input type="number"
+                               min="1"
+                               value="${it.qty}"
+                               oninput="updateCartItemField(${idx}, 'qty', this.value)"
+                               class="sakinah-input py-1.5 text-center font-mono text-[11px]">
+                    </div>
+                    <div class="col-span-2 sm:col-span-4 grid grid-cols-3 gap-1">
+                        <div>
+                            <label class="block text-[10px] font-semibold text-slate-400 mb-0.5">Lebar</label>
+                            <input type="number" step="any" min="0.01" value="${it.width}" oninput="updateCartItemField(${idx}, 'width', this.value)" class="sakinah-input py-1.5 text-center font-mono text-[11px]">
+                        </div>
+                        <div>
+                            <label class="block text-[10px] font-semibold text-slate-400 mb-0.5">Tinggi</label>
+                            <input type="number" step="any" min="0.01" value="${it.height}" oninput="updateCartItemField(${idx}, 'height', this.value)" class="sakinah-input py-1.5 text-center font-mono text-[11px]">
+                        </div>
+                        <div>
+                            <label class="block text-[10px] font-semibold text-slate-400 mb-0.5">Satuan</label>
+                            <select onchange="updateCartItemField(${idx}, 'dimension_unit', this.value)" class="sakinah-input py-1.5 text-[11px]">
+                                <option value="cm" ${it.dimension_unit === 'cm' ? 'selected' : ''}>cm</option>
+                                <option value="m" ${it.dimension_unit === 'm' ? 'selected' : ''}>m</option>
+                                <option value="mm" ${it.dimension_unit === 'mm' ? 'selected' : ''}>mm</option>
+                            </select>
+                        </div>
+                    </div>
                 </div>
             </div>
         `;
@@ -1017,7 +1411,7 @@ function removeCartItem(idx) {
         posEditingIndex--;
     }
     updateCartIndicators();
-    if (posCurrentStep === 2) {
+    if (posCurrentStep === 2 || posCurrentStep === 3) {
         if (posCart.length === 0) {
             closePosModal();
         } else {
@@ -1038,21 +1432,27 @@ function clearPosCart() {
 
 function updateCartIndicators() {
     const count = posCart.length;
+    const totalQty = posCart.reduce((acc, it) => acc + (parseInt(it.qty) || 1), 0);
     const total = posCart.reduce((acc, it) => acc + calcItemMetrics(it).subtotal, 0);
 
-    const badgeBtn = document.getElementById('posCartBadgeBtn');
-    const badgeLbl = document.getElementById('posCartBadgeLabel');
+    const hdrBtn = document.getElementById('headerPosCartBtn');
+    const hdrCount = document.getElementById('headerPosCartCount');
+    if (hdrBtn && hdrCount) {
+        hdrCount.classList.toggle('hidden', count === 0);
+        hdrCount.textContent = String(totalQty);
+        if (count > 0) {
+            hdrBtn.className = 'relative inline-flex h-11 w-11 items-center justify-center rounded-full bg-gradient-to-r from-[#0E82C4] to-[#B80C6E] text-white shadow-md transition hover:scale-105 cursor-pointer';
+        } else {
+            hdrBtn.className = 'relative inline-flex h-11 w-11 items-center justify-center rounded-full border border-slate-200 bg-slate-50 text-slate-700 shadow-sm transition hover:scale-105 hover:border-[#0E94D4] hover:text-[#0E82C4] cursor-pointer dark:border-[#3A2C29] dark:bg-[#231918] dark:text-[#F5EFE8]';
+        }
+    }
+
     const bar = document.getElementById('posFloatingCartBar');
     const barTitle = document.getElementById('posCartBarTitle');
-
-    if (badgeBtn && badgeLbl) {
-        badgeBtn.classList.toggle('hidden', count === 0);
-        badgeLbl.textContent = `Keranjang (${count} · ${posFormatRp(total)})`;
-    }
     if (bar && barTitle) {
         bar.classList.toggle('hidden', count === 0);
         bar.classList.toggle('flex', count > 0);
-        barTitle.textContent = `Keranjang Order (${count} item · ${posFormatRp(total)})`;
+        barTitle.textContent = `Keranjang Order (${count} item · ${totalQty} qty · ${posFormatRp(total)})`;
     }
 }
 
@@ -1067,9 +1467,14 @@ function toggleModalNewCustomer(syncPhone = false) {
     if (box) box.classList.toggle('hidden', !isNew);
     if (phoneWrap) phoneWrap.classList.toggle('hidden', isNew);
 
-    if (!isNew && phoneInp && (syncPhone || phoneInp.value === '')) {
+    if (!isNew) {
         const cust = POS_CUSTOMERS.find(c => String(c.id) === String(sel.value));
-        phoneInp.value = cust?.phone || '';
+        if (phoneInp && (syncPhone || phoneInp.value === '')) {
+            phoneInp.value = cust?.phone || '';
+        }
+        if (syncPhone && cust?.price_tier_id) {
+            onPosPriceTierChange(cust.price_tier_id);
+        }
     }
 }
 
@@ -1391,6 +1796,7 @@ async function submitPosOrder() {
         price_tier_id: document.getElementById('mPriceTierId')?.value || document.getElementById('posPriceTierId')?.value || null,
         nc_name: document.getElementById('mNcName').value.trim(),
         nc_phone: document.getElementById('mNcPhone').value.trim(),
+        nc_price_tier_id: document.getElementById('mNcPriceTierId')?.value || null,
         nc_city: document.getElementById('mNcCity').value.trim(),
         nc_address: document.getElementById('mNcAddress').value.trim(),
         nc_province: document.getElementById('mNcProvince').value.trim(),
@@ -1468,12 +1874,54 @@ async function submitPosOrder() {
     }
 }
 
+function jumpToShortcutProduct(productId) {
+    const p = posPmap()[String(productId)];
+    if (!p) return;
+
+    const searchInp = document.getElementById('posSearchInput');
+    if (searchInp) {
+        searchInp.value = p.code || p.name;
+    }
+    selectPosCategory('all');
+
+    const targetEl = document.querySelector(`[data-product-row][data-product-id="${p.id}"]:not(.hidden), [data-product-card][data-product-id="${p.id}"]:not(.hidden)`);
+    if (targetEl) {
+        targetEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        targetEl.classList.add('ring-2', 'ring-[#B80C6E]', 'bg-amber-50/70');
+        setTimeout(() => {
+            targetEl.classList.remove('ring-2', 'ring-[#B80C6E]', 'bg-amber-50/70');
+        }, 1800);
+    }
+    showMiniCartToast(`Ditemukan: ${p.name}`);
+}
+
 document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') {
+        const scModal = document.getElementById('posShortcutModal');
+        if (scModal && !scModal.classList.contains('hidden')) {
+            closeShortcutModal();
+            return;
+        }
         const modal = document.getElementById('posOrderModal');
         if (modal && !modal.classList.contains('hidden')) {
             closePosModal();
         }
+        return;
+    }
+
+    if (!e.ctrlKey || e.metaKey || e.altKey) return;
+
+    const scOpen = !document.getElementById('posShortcutModal')?.classList.contains('hidden');
+    if (scOpen) return;
+
+    const key = String(e.key || '').toUpperCase();
+    if (!/^[A-Z0-9]$/.test(key)) return;
+
+    const shortcuts = loadPosShortcuts();
+    const matchedPid = shortcuts[key];
+    if (matchedPid) {
+        e.preventDefault();
+        jumpToShortcutProduct(Number(matchedPid));
     }
 });
 
@@ -1484,6 +1932,8 @@ document.getElementById('posOrderModal')?.addEventListener('click', (e) => {
 });
 
 document.addEventListener('DOMContentLoaded', () => {
+    setPosViewMode(localStorage.getItem('sakinah_pos_view_mode') || 'list');
+    renderShortcutBadges();
     if (POS_FROM_HPP && POS_INITIAL_ITEMS.length > 0) {
         posCart = POS_INITIAL_ITEMS.map(it => ({ ...it }));
         updateCartIndicators();

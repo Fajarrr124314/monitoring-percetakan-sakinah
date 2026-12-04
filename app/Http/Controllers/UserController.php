@@ -18,21 +18,32 @@ class UserController extends Controller
 
     public function store(Request $request): RedirectResponse
     {
+        $roleKeys = implode(',', array_keys(User::ROLES));
+        $menuKeys = implode(',', array_keys(User::ALL_MENUS));
+
         $data = $request->validate([
             'name' => 'required|string|max:120',
             'username' => 'required|string|max:80|alpha_dash|unique:users,username',
-            'role' => 'required|in:admin,kasir',
+            'role' => "required|in:{$roleKeys}",
             'password' => 'required|string|min:6|max:100',
+            'allowed_menus' => 'nullable|array',
+            'allowed_menus.*' => "string|in:{$menuKeys}",
         ], [
             'username.unique' => 'Username sudah dipakai.',
             'username.alpha_dash' => 'Username hanya boleh huruf, angka, tanda hubung, atau garis bawah.',
             'password.min' => 'Password minimal 6 karakter.',
         ]);
 
+        $allowedMenus = null;
+        if ($data['role'] !== 'admin' && $request->boolean('custom_menus_submitted')) {
+            $allowedMenus = array_values(array_unique($data['allowed_menus'] ?? []));
+        }
+
         User::create([
             'name' => trim($data['name']),
             'username' => strtolower(trim($data['username'])),
             'role' => $data['role'],
+            'allowed_menus' => $allowedMenus,
             'is_active' => true,
             'email' => strtolower(trim($data['username'])).'@percetakan-sakinah.test',
             'password' => $data['password'],
@@ -43,10 +54,15 @@ class UserController extends Controller
 
     public function update(Request $request, User $user): RedirectResponse
     {
+        $roleKeys = implode(',', array_keys(User::ROLES));
+        $menuKeys = implode(',', array_keys(User::ALL_MENUS));
+
         $data = $request->validate([
             'name' => 'required|string|max:120',
-            'role' => 'required|in:admin,kasir',
+            'role' => "required|in:{$roleKeys}",
             'password' => 'nullable|string|min:6|max:100',
+            'allowed_menus' => 'nullable|array',
+            'allowed_menus.*' => "string|in:{$menuKeys}",
         ]);
 
         if ($user->id === $request->user()?->id && $data['role'] !== 'admin') {
@@ -57,6 +73,15 @@ class UserController extends Controller
             'name' => trim($data['name']),
             'role' => $data['role'],
         ];
+
+        if ($data['role'] === 'admin') {
+            $attrs['allowed_menus'] = null;
+        } elseif ($request->boolean('custom_menus_submitted')) {
+            $attrs['allowed_menus'] = array_values(array_unique($data['allowed_menus'] ?? []));
+        } elseif ($user->role !== $data['role']) {
+            $attrs['allowed_menus'] = null;
+        }
+
         if (! empty($data['password'])) {
             $attrs['password'] = $data['password'];
         }

@@ -445,7 +445,7 @@ class OrderController extends Controller
                     'pricing_unit',
                     'unit_label',
                 ]),
-                'customers' => Customer::orderBy('name')->get(['id', 'name', 'phone']),
+                'customers' => Customer::orderBy('name')->get(['id', 'name', 'phone', 'price_tier_id']),
             ], 201);
         }
 
@@ -831,6 +831,22 @@ class OrderController extends Controller
         return back()->with('success', 'Data pembayaran berhasil diperbarui.');
     }
 
+    public function suratJalan(Order $order): View
+    {
+        $order->load(['customer', 'items']);
+        $settings = Setting::current();
+
+        return view('orders.surat-jalan', [
+            'customer' => $order->customer,
+            'orders' => collect([$order]),
+            'settings' => $settings,
+            'logoDataUri' => $settings->logoDataUri(),
+            'contactPhone' => $order->contact_phone,
+            'sjNumber' => 'SJ-'.$order->order_no,
+            'totalItemsCount' => $order->items->count(),
+        ]);
+    }
+
     public function pdf(Request $request, Order $order)
     {
         $orientation = $request->query('orientation', 'landscape') === 'portrait' ? 'portrait' : 'landscape';
@@ -864,6 +880,7 @@ class OrderController extends Controller
             'price_tier_id' => 'nullable|integer|exists:price_tiers,id',
             'nc_name' => 'required_if:customer_id,new|nullable|string|max:150',
             'nc_phone' => 'nullable|string|max:50',
+            'nc_price_tier_id' => 'nullable|integer|exists:price_tiers,id',
             'nc_address' => 'nullable|string|max:255',
             'nc_city' => 'nullable|string|max:100',
             'nc_province' => 'nullable|string|max:100',

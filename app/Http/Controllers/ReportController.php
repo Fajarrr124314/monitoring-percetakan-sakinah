@@ -6,6 +6,7 @@ use App\Models\Order;
 use App\Models\OrderPayment;
 use App\Models\Setting;
 use App\Services\NotaFormatter;
+use App\Services\NotaLayoutBuilder;
 use App\Services\XlsxWriter;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
@@ -152,14 +153,55 @@ class ReportController extends Controller
         $period = $this->resolvePeriod($request);
         $start = $period['start'];
         $end = $period['end'];
+        $q = trim((string) $request->query('q', ''));
+        $sort = (string) $request->query('sort', 'date_desc');
 
-        $orders = Order::with('customer')
+        $query = Order::with('customer')
             ->where('status', '!=', 'batal')
             ->whereDate('order_date', '>=', $start)
-            ->whereDate('order_date', '<=', $end)
-            ->orderByDesc('order_date')
-            ->orderByDesc('id')
-            ->get();
+            ->whereDate('order_date', '<=', $end);
+
+        if ($q !== '') {
+            $query->where(function ($sub) use ($q): void {
+                $sub->where('order_no', 'like', "%{$q}%")
+                    ->orWhere('title', 'like', "%{$q}%")
+                    ->orWhere('customer_phone', 'like', "%{$q}%")
+                    ->orWhereHas('customer', fn ($c) => $c->where('name', 'like', "%{$q}%"));
+            });
+        }
+
+        match ($sort) {
+            'date_asc' => $query->orderBy('order_date')->orderBy('id'),
+            'total_desc' => $query->orderByDesc('total')->orderByDesc('id'),
+            'total_asc' => $query->orderBy('total')->orderBy('id'),
+            'order_no_asc' => $query->orderBy('order_no'),
+            default => $query->orderByDesc('order_date')->orderByDesc('id'),
+        };
+
+        $orders = $query->get();
+
+        if ($request->query('view') === 'nota') {
+            $orders->load(['customer', 'items', 'payments']);
+            $settings = Setting::current();
+            $builder = new NotaLayoutBuilder($settings);
+            $sheets = [];
+            foreach ($orders as $order) {
+                foreach ($builder->buildOrderSheets($order) as $sheet) {
+                    $sheets[] = $sheet;
+                }
+            }
+
+            return view('reports.nota', [
+                'orders' => $orders,
+                'sheets' => $sheets,
+                'settings' => $settings,
+                'periodLabel' => $period['label'],
+                'start' => $start,
+                'end' => $end,
+                'selectedMonth' => $period['selected_month'],
+                'q' => $q,
+            ]);
+        }
 
         $omzet = 0;
         $hpp = 0;
@@ -181,6 +223,8 @@ class ReportController extends Controller
             'orders' => $orders,
             'start' => $start,
             'end' => $end,
+            'q' => $q,
+            'sort' => $sort,
             'selectedMonth' => $period['selected_month'],
             'periodLabel' => $period['label'],
             'archives' => $archives,

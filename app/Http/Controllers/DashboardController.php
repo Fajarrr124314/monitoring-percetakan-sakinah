@@ -90,6 +90,34 @@ class DashboardController extends Controller
             ->whereDate('order_date', $now->toDateString())
             ->count();
 
+        $chartStart = $now->copy()->startOfMonth()->subMonths(5);
+        $chartEnd = $now->copy()->endOfMonth();
+        $chartOrders = Order::query()
+            ->toBase()
+            ->select(['order_date', 'total', 'total_hpp'])
+            ->where('status', '!=', 'batal')
+            ->whereDate('order_date', '>=', $chartStart->toDateString())
+            ->whereDate('order_date', '<=', $chartEnd->toDateString())
+            ->get()
+            ->groupBy(fn (object $o) => substr((string) $o->order_date, 0, 7));
+
+        $bulanPendek = [1 => 'Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+        $monthlyChartData = [];
+        for ($i = 5; $i >= 0; $i--) {
+            $m = $now->copy()->startOfMonth()->subMonths($i);
+            $key = $m->format('Y-m');
+            $group = $chartOrders->get($key);
+            $rev = $group ? (int) $group->sum('total') : 0;
+            $hpp = $group ? (int) $group->sum('total_hpp') : 0;
+            $monthlyChartData[] = [
+                'key' => $key,
+                'label' => ($bulanPendek[(int) $m->month] ?? $m->format('M')).' '.$m->format('y'),
+                'omzet' => $isAdmin ? $rev : 0,
+                'profit' => $isAdmin ? ($rev - $hpp) : 0,
+                'count' => $group ? $group->count() : 0,
+            ];
+        }
+
         return view('dashboard', [
             'counts' => $counts,
             'monthRevenue' => $isAdmin ? $monthRevenue : 0,
@@ -105,6 +133,7 @@ class DashboardController extends Controller
             'lowStockProducts' => $lowStockProducts,
             'lowStockCount' => $lowStockCount,
             'todayCashIn' => $todayCashIn,
+            'monthlyChartData' => $monthlyChartData,
         ]);
     }
 }

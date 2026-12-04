@@ -36,31 +36,45 @@
                             <img
                                 src="{{ $logoDataUri }}"
                                 alt="Logo Sakinah"
+                                class="nota-logo-node"
+                                data-nota-group="logo"
+                                data-nota-key="logo"
                                 style="position: absolute; left: {{ $p['logo']['x'] }}pt; top: {{ $p['logo']['y'] }}pt; width: {{ $p['logo']['w'] }}pt; height: {{ $p['logo']['h'] }}pt; object-fit: contain; object-position: left center;"
                             >
                         @endif
 
                         @foreach ($p['lines'] as $l)
-                            <div style="position: absolute; left: {{ $l['x1'] }}pt; top: {{ $l['y'] - 0.25 }}pt; width: {{ $l['x2'] - $l['x1'] }}pt; border-top: 0.5pt solid {{ $l['color'] }};"></div>
+                            <div class="nota-line-node" data-nota-group="{{ $l['group'] ?? 'table' }}" data-nota-key="{{ $l['key'] ?? ('line_'.$loop->index) }}" style="position: absolute; left: {{ $l['x1'] }}pt; top: {{ $l['y'] - 0.3 }}pt; width: {{ $l['x2'] - $l['x1'] }}pt; border-top: 0.75pt solid {{ $l['color'] === '#808080' ? '#333333' : $l['color'] }};"></div>
                         @endforeach
 
                         @foreach ($p['texts'] as $t)
                             @php
-                                $w = $t['maxWidth'] ?? ($t['align'] === 'right' ? 220 : null);
-                                $left = $t['align'] === 'right' ? $t['x'] - ($w ?? 0) : $t['x'];
+                                $w = $t['maxWidth'] ?? null;
+                                $isRight = ($t['align'] ?? 'left') === 'right';
+                                $posCss = $isRight
+                                    ? 'right: '.round($notaW - $t['x'], 2).'pt;'
+                                    : 'left: '.$t['x'].'pt;';
                                 $top = $t['y'] - $baseline * $t['size'];
                             @endphp
-                            <div style="
+                            <div class="nota-text-node"
+                                 data-base-size="{{ $t['size'] }}"
+                                 data-nota-bold="{{ $t['bold'] ? '1' : '0' }}"
+                                 data-nota-role="{{ $t['role'] ?? 'body' }}"
+                                 data-nota-group="{{ $t['group'] ?? 'body' }}"
+                                 data-nota-key="{{ $t['key'] ?? ('text_'.$loop->index) }}"
+                                 style="
                                 position: absolute;
                                 top: {{ $top }}pt;
-                                left: {{ $left }}pt;
-                                {{ $w ? "width: {$w}pt;" : '' }}
+                                {{ $posCss }}
+                                width: fit-content;
+                                {{ $w ? "max-width: {$w}pt;" : '' }}
                                 text-align: {{ $t['align'] }};
                                 font-size: {{ $t['size'] }}pt;
                                 line-height: {{ $notaCfg['line_height'] }};
                                 letter-spacing: {{ $notaCfg['letter_spacing'] }}pt;
                                 font-weight: {{ $t['bold'] ? 700 : 400 }};
-                                white-space: pre;
+                                color: #000000;
+                                white-space: nowrap;
                                 {{ $t['maxWidth'] ? 'overflow: hidden; text-overflow: ellipsis;' : '' }}
                             ">{{ $t['text'] }}</div>
                         @endforeach
@@ -146,7 +160,7 @@ function setNotaOrientation(mode) {
     }
     dynPage.textContent = isPortrait
         ? '@media print { @page { size: A4 portrait; margin: 0; } }'
-        : '@media print { @page { size: {{ $notaW }}pt {{ $notaH }}pt; margin: 0; } }';
+        : '@media print { @page { size: 9.5in 5.5in; margin: 0; } }';
 }
 document.addEventListener('DOMContentLoaded', () => setNotaOrientation(@json($notaCfg['default_orientation'])));
 </script>

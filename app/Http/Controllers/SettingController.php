@@ -41,24 +41,93 @@ class SettingController extends Controller
             'default_tax_percent' => 'required|numeric|min:0|max:100',
             'nota_font_family' => 'nullable|in:courier,sans,serif',
             'nota_font_scale' => 'nullable|numeric|min:0.8|max:1.25',
-            'nota_letter_spacing' => 'nullable|numeric|min:0|max:2',
+            'nota_letter_spacing' => 'nullable|numeric|min:-0.5|max:2',
             'nota_line_height' => 'nullable|numeric|min:1|max:1.8',
             'nota_default_orientation' => 'nullable|in:landscape,portrait',
             'nota_offset_x_pt' => 'nullable|integer|min:-45|max:45',
             'nota_offset_y_pt' => 'nullable|integer|min:-45|max:45',
+            'nota_logo_offset_x_pt' => 'nullable|integer|min:-80|max:80',
+            'nota_logo_offset_y_pt' => 'nullable|integer|min:-80|max:80',
+            'nota_header_offset_x_pt' => 'nullable|integer|min:-80|max:80',
+            'nota_header_offset_y_pt' => 'nullable|integer|min:-80|max:80',
+            'nota_element_offsets' => 'nullable|string|max:2000',
+            'nota_text_overrides' => 'nullable|string|max:4000',
+            'nota_hidden_elements' => 'nullable|string|max:2000',
+            'nota_custom_texts' => 'nullable|string|max:6000',
             'nota_doc_title' => 'nullable|string|max:40',
             'nota_signature_left' => 'nullable|string|max:40',
             'nota_signature_right' => 'nullable|string|max:40',
         ]);
 
+        $decodedElemOffsets = json_decode((string) ($data['nota_element_offsets'] ?? '{}'), true);
+        $cleanElemOffsets = [];
+        if (is_array($decodedElemOffsets)) {
+            foreach ($decodedElemOffsets as $gKey => $gVal) {
+                if (is_string($gKey) && is_array($gVal)) {
+                    $cleanElemOffsets[$gKey] = [
+                        'x' => max(-250, min(250, (int) ($gVal['x'] ?? 0))),
+                        'y' => max(-250, min(250, (int) ($gVal['y'] ?? 0))),
+                    ];
+                }
+            }
+        }
+
+        $decodedOverrides = json_decode((string) ($data['nota_text_overrides'] ?? '{}'), true);
+        $cleanOverrides = [];
+        if (is_array($decodedOverrides)) {
+            foreach ($decodedOverrides as $oKey => $oVal) {
+                if (is_string($oKey) && is_string($oVal)) {
+                    $cleanOverrides[$oKey] = mb_substr($oVal, 0, 200);
+                }
+            }
+        }
+
+        $decodedHidden = json_decode((string) ($data['nota_hidden_elements'] ?? '[]'), true);
+        $cleanHidden = [];
+        if (is_array($decodedHidden)) {
+            foreach ($decodedHidden as $hKey) {
+                if (is_string($hKey) && $hKey !== '') {
+                    $cleanHidden[] = $hKey;
+                }
+            }
+        }
+
+        $decodedCustomTexts = json_decode((string) ($data['nota_custom_texts'] ?? '[]'), true);
+        $cleanCustomTexts = [];
+        if (is_array($decodedCustomTexts)) {
+            foreach ($decodedCustomTexts as $ct) {
+                if (! is_array($ct) || empty($ct['id'])) {
+                    continue;
+                }
+                $cleanCustomTexts[] = [
+                    'id' => preg_replace('/[^a-zA-Z0-9_\-]/', '', (string) $ct['id']),
+                    'target' => ($ct['target'] ?? 'nota') === 'sj' ? 'sj' : 'nota',
+                    'field' => (string) ($ct['field'] ?? 'custom'),
+                    'text' => mb_substr((string) ($ct['text'] ?? ''), 0, 200),
+                    'x' => max(0, min(650, (float) ($ct['x'] ?? 40))),
+                    'y' => max(0, min(800, (float) ($ct['y'] ?? 40))),
+                    'size' => max(6.0, min(18.0, (float) ($ct['size'] ?? 8.5))),
+                    'bold' => (bool) ($ct['bold'] ?? false),
+                ];
+            }
+        }
+
         $notaConfig = [
-            'font_family' => $data['nota_font_family'] ?? 'courier',
+            'font_family' => $data['nota_font_family'] ?? 'sans',
             'font_scale' => (float) ($data['nota_font_scale'] ?? 1.0),
-            'letter_spacing' => (float) ($data['nota_letter_spacing'] ?? 0.35),
-            'line_height' => (float) ($data['nota_line_height'] ?? 1.3),
+            'letter_spacing' => (float) ($data['nota_letter_spacing'] ?? 0.0),
+            'line_height' => (float) ($data['nota_line_height'] ?? 1.25),
             'default_orientation' => $data['nota_default_orientation'] ?? 'landscape',
             'offset_x_pt' => (int) ($data['nota_offset_x_pt'] ?? 0),
             'offset_y_pt' => (int) ($data['nota_offset_y_pt'] ?? 0),
+            'logo_offset_x_pt' => (int) ($data['nota_logo_offset_x_pt'] ?? 0),
+            'logo_offset_y_pt' => (int) ($data['nota_logo_offset_y_pt'] ?? 0),
+            'header_offset_x_pt' => (int) ($data['nota_header_offset_x_pt'] ?? 0),
+            'header_offset_y_pt' => (int) ($data['nota_header_offset_y_pt'] ?? 0),
+            'element_offsets' => $cleanElemOffsets,
+            'text_overrides' => $cleanOverrides,
+            'hidden_elements' => array_values(array_unique($cleanHidden)),
+            'custom_texts' => $cleanCustomTexts,
             'show_header_kop' => $request->boolean('nota_show_header_kop'),
             'show_logo' => $request->boolean('nota_show_logo'),
             'show_tagline' => $request->boolean('nota_show_tagline'),
@@ -66,7 +135,7 @@ class SettingController extends Controller
             'show_terbilang' => $request->boolean('nota_show_terbilang'),
             'show_signatures' => $request->boolean('nota_show_signatures'),
             'show_footer_notes' => $request->boolean('nota_show_footer_notes'),
-            'doc_title' => trim((string) ($data['nota_doc_title'] ?? '')) ?: 'Faktur',
+            'doc_title' => trim((string) ($data['nota_doc_title'] ?? '')) ?: 'Invoice',
             'signature_left' => trim((string) ($data['nota_signature_left'] ?? '')) ?: 'Petugas',
             'signature_right' => trim((string) ($data['nota_signature_right'] ?? '')) ?: 'Penerima',
         ];

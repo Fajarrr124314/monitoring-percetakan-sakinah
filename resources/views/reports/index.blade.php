@@ -78,11 +78,16 @@
                         <div class="flex flex-wrap items-center gap-2 border-t border-slate-100 pt-3 dark:border-[#322422]">
                             <a href="{{ route('reports.index', ['month' => $arc['month']]) }}"
                                class="btn-paper flex-1 text-center text-xs {{ $isSelected ? 'border-[#0E94D4] text-[#0E82C4]' : '' }}">
-                                {{ $isSelected ? 'Sedang Ditampilkan' : 'Lihat Rincian' }}
+                                {{ $isSelected ? 'Ditampilkan' : 'Rincian' }}
+                            </a>
+                            <a href="{{ route('reports.index', ['month' => $arc['month'], 'view' => 'nota']) }}"
+                               target="_blank"
+                               class="btn-paper text-center text-xs">
+                                Print Nota
                             </a>
                             <a href="{{ route('reports.export', ['month' => $arc['month']]) }}"
                                class="btn-cyan flex-1 text-center text-xs">
-                                Export Excel (.xlsx)
+                                Excel (.xlsx)
                             </a>
                         </div>
                     </div>
@@ -119,10 +124,29 @@
                 <label class="sakinah-label">Sampai Tanggal</label>
                 <input type="date" name="end" value="{{ $end }}" class="sakinah-input">
             </div>
+            <div>
+                <label class="sakinah-label">Cari No. Order / Pelanggan</label>
+                <input type="text" name="q" value="{{ $q ?? '' }}" placeholder="Ketik kata kunci..." class="sakinah-input">
+            </div>
+            <div>
+                <label class="sakinah-label">Urutkan</label>
+                <select name="sort" class="sakinah-input">
+                    <option value="date_desc" @selected(($sort ?? 'date_desc') === 'date_desc')>Tanggal Terbaru</option>
+                    <option value="date_asc" @selected(($sort ?? '') === 'date_asc')>Tanggal Terlama</option>
+                    <option value="total_desc" @selected(($sort ?? '') === 'total_desc')>Total Tertinggi</option>
+                    <option value="total_asc" @selected(($sort ?? '') === 'total_asc')>Total Terendah</option>
+                    <option value="order_no_asc" @selected(($sort ?? '') === 'order_no_asc')>No. Order A-Z</option>
+                </select>
+            </div>
             <button type="submit" class="btn-espresso">Tampilkan</button>
             <a href="{{ route('reports.index') }}" class="btn-paper">Bulan Ini</a>
         </div>
         <div class="flex flex-wrap items-center gap-2">
+            <a href="{{ route('reports.index', array_filter(['month' => $selectedMonth !== '' ? $selectedMonth : null, 'start' => $selectedMonth === '' ? $start : null, 'end' => $selectedMonth === '' ? $end : null, 'q' => ($q ?? '') !== '' ? $q : null, 'sort' => $sort ?? 'date_desc', 'view' => 'nota'])) }}"
+               target="_blank"
+               class="btn-paper">
+                Print Semua Nota Periode Ini
+            </a>
             <a href="{{ route('reports.export', $selectedMonth !== '' ? ['month' => $selectedMonth] : ['start' => $start, 'end' => $end]) }}" class="btn-cyan">
                 Export Excel Keuangan (.xlsx)
             </a>
@@ -174,21 +198,37 @@
                         <th class="px-4 py-2.5 text-right">Est. HPP</th>
                         <th class="px-4 py-2.5 text-right">Est. Laba</th>
                         <th class="px-4 py-2.5 text-right">Sisa Piutang</th>
+                        <th class="px-4 py-2.5 text-right">Cetak</th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-slate-100 dark:divide-[#322422]">
                     @forelse ($orders as $o)
                         <tr class="hover:bg-slate-50 dark:hover:bg-[#271C1B]">
                             <td class="px-4 py-2.5 font-mono font-bold"><a href="{{ route('orders.show', $o) }}" class="hover:text-[#0E94D4] hover:underline">{{ $o->order_no }}</a></td>
-                            <td class="px-4 py-2.5">{{ NotaFormatter::dateNota($o->order_date) }}</td>
+                            <td class="px-4 py-2.5">
+                                @if ($o->order_date)
+                                    <a href="{{ route('reports.index', ['start' => $o->order_date->toDateString(), 'end' => $o->order_date->toDateString(), 'view' => 'nota']) }}"
+                                       target="_blank"
+                                       title="Klik untuk print semua nota pada tanggal {{ NotaFormatter::dateNota($o->order_date) }}"
+                                       class="font-semibold text-[#0E82C4] hover:underline dark:text-[#67E8F9]">
+                                        {{ NotaFormatter::dateNota($o->order_date) }}
+                                    </a>
+                                @endif
+                            </td>
                             <td class="px-4 py-2.5 font-semibold">{{ $o->customer?->name }}</td>
                             <td class="px-4 py-2.5 text-right font-mono font-bold tabular-nums">{{ NotaFormatter::money($o->total) }}</td>
                             <td class="px-4 py-2.5 text-right font-mono text-slate-500 tabular-nums dark:text-[#B8A8A0]">{{ NotaFormatter::money($o->total_hpp) }}</td>
                             <td class="px-4 py-2.5 text-right font-mono font-bold text-emerald-700 tabular-nums dark:text-emerald-400">{{ NotaFormatter::money($o->estimated_profit) }}</td>
                             <td class="px-4 py-2.5 text-right font-mono font-bold {{ $o->due > 0 ? 'text-[#B80C6E] dark:text-[#F472B6]' : 'text-slate-500 dark:text-[#B8A8A0]' }} tabular-nums">{{ NotaFormatter::money($o->due) }}</td>
+                            <td class="px-4 py-2.5 text-right whitespace-nowrap">
+                                <div class="inline-flex items-center gap-1">
+                                    <a href="{{ route('orders.pdf', $o) }}" target="_blank" class="rounded bg-sky-50 px-2 py-1 text-[11px] font-bold text-[#0E82C4] hover:bg-sky-100 dark:bg-[#2A1F1E] dark:text-[#67E8F9]">Nota</a>
+                                    <a href="{{ route('orders.surat-jalan', $o) }}" target="_blank" class="rounded bg-slate-100 px-2 py-1 text-[11px] font-bold text-slate-700 hover:bg-slate-200 dark:bg-[#2A1F1E] dark:text-[#D5C7C0]">SJ</a>
+                                </div>
+                            </td>
                         </tr>
                     @empty
-                        <tr><td colspan="7" class="px-4 py-8 text-center text-slate-500 dark:text-[#B8A8A0]">Belum ada transaksi pada rentang ini.</td></tr>
+                        <tr><td colspan="8" class="px-4 py-8 text-center text-slate-500 dark:text-[#B8A8A0]">Belum ada transaksi pada rentang ini.</td></tr>
                     @endforelse
                 </tbody>
             </table>
