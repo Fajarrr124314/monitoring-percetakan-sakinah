@@ -32,7 +32,7 @@ class EscpRawPrinter
 
     private const DRAFT = "\x1B\x78\x00";   // Draft quality (1x ketuk tajam & cepat di NCR)
 
-    private const NLQ_ROMAN = "\x1B\x78\x01\x1B\x6B\x00"; // Near Letter Quality + font Roman
+    private const NLQ_SANS = "\x1B\x78\x01\x1B\x6B\x01"; // Near Letter Quality + font Sans Serif (bersih & tegas seperti nota offline)
 
     private const BOLD_ON = "\x1B\x45";
 
@@ -491,7 +491,7 @@ class EscpRawPrinter
     {
         // ESC C n: 66 baris untuk 11 inci @ 6 LPI, 33 baris untuk 5.5 inci @ 6 LPI
         $pageLen = $paper === '9.5x5.5' ? chr(33) : chr(66);
-        $qualCmd = $quality === 'nlq' ? self::NLQ_ROMAN : self::DRAFT;
+        $qualCmd = $quality === 'nlq' ? self::NLQ_SANS : self::DRAFT;
 
         return self::INIT.self::CHAR_TABLE_STD.self::LPI_6.self::ESC.'C'.$pageLen.self::CPI_10.$qualCmd;
     }
