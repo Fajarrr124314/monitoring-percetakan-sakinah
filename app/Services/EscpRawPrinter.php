@@ -55,7 +55,7 @@ class EscpRawPrinter
         $printed = $printedAt ?? now('Asia/Jakarta');
 
         $paper = $cfg['dotmatrix_paper'] ?? '9.5x11';
-        $quality = $cfg['dotmatrix_quality'] ?? 'draft';
+        $quality = $cfg['dotmatrix_quality'] ?? 'nlq';
         $printer = $cfg['dotmatrix_printer_name'] ?? 'EPSON LX-310';
 
         // Kertas 9.5 x 11" (66 baris) muat hingga 16 item per lembar nyaman; 9.5 x 5.5" (33 baris) maks 5 item.
@@ -319,7 +319,7 @@ class EscpRawPrinter
     ): array {
         $cfg = $s->notaConfig();
         $paper = $cfg['dotmatrix_paper'] ?? '9.5x11';
-        $quality = $cfg['dotmatrix_quality'] ?? 'draft';
+        $quality = $cfg['dotmatrix_quality'] ?? 'nlq';
         $printer = $cfg['dotmatrix_printer_name'] ?? 'EPSON LX-310';
         $printed = now('Asia/Jakarta');
 

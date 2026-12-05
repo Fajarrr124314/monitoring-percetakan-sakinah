@@ -53,7 +53,7 @@ class Setting extends Model
         'signature_right' => 'Penerima',
         'dotmatrix_printer_name' => 'EPSON LX-310',
         'dotmatrix_paper' => '9.5x11',
-        'dotmatrix_quality' => 'draft',
+        'dotmatrix_quality' => 'nlq',
     ];
 
     /** Ambil konfigurasi tata letak & font nota dengan nilai default aman. */
@@ -137,7 +137,7 @@ class Setting extends Model
         $cfg['signature_right'] = trim((string) ($cfg['signature_right'] ?? '')) ?: 'Penerima';
         $cfg['dotmatrix_printer_name'] = trim((string) ($cfg['dotmatrix_printer_name'] ?? '')) ?: 'EPSON LX-310';
         $cfg['dotmatrix_paper'] = ($cfg['dotmatrix_paper'] ?? '9.5x11') === '9.5x5.5' ? '9.5x5.5' : '9.5x11';
-        $cfg['dotmatrix_quality'] = ($cfg['dotmatrix_quality'] ?? 'draft') === 'nlq' ? 'nlq' : 'draft';
+        $cfg['dotmatrix_quality'] = ($cfg['dotmatrix_quality'] ?? 'nlq') === 'draft' ? 'draft' : 'nlq';
 
         return $cfg;
     }
