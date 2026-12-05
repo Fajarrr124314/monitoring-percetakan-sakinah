@@ -83,32 +83,54 @@ class EscpRawPrinter
 
             $isFirst = $pi === 0;
             if ($isFirst) {
-                // ---- LOGO BIT-IMAGE (ESC * 120 DPI) DI KOP KIRI ATAS ----
-                if ($cfg['show_header_kop'] && ($cfg['show_logo'] ?? true) && ! in_array('logo', $cfg['hidden_elements'] ?? [], true)) {
-                    $logoData = $this->buildEscpLogoData($s);
-                    if ($logoData['bands'] !== []) {
-                        $logoPreview = $logoData['preview_data_uri'];
-                        $prvLines[] = '[LOGO '.$this->ascii($s->business_name).']';
-                        $rawLines[] = "\x1B\x33\x18".implode(self::CRLF, $logoData['bands']).self::CRLF."\x1B\x32";
-                    }
-                }
-
-                // ---- KOP USAHA & JUDUL (hanya di halaman pertama) ----
+                // ---- KOP USAHA & LOGO KIRI SEJAJAR (hanya halaman pertama) ----
                 $biz = $this->ascii($s->business_name);
                 $rightTitle = $docTitle.($totalPages > 1 ? ' (Hal. '.($pi + 1).'/'.$totalPages.')' : '');
-                $emit(
-                    $this->lr($biz, $rightTitle),
-                    self::BOLD_ON.$this->lr($biz, $rightTitle).self::BOLD_OFF
-                );
-                if ($cfg['show_header_kop']) {
-                    if (trim((string) $s->address) !== '') {
-                        $emit($this->lr($this->cut($this->ascii($s->address), 54), 'Tgl. Cetak : '.NotaFormatter::dateSlash($printed)));
-                    } else {
-                        $emit($this->lr('', 'Tgl. Cetak : '.NotaFormatter::dateSlash($printed)));
-                    }
+                $showLogo = $cfg['show_header_kop'] && ($cfg['show_logo'] ?? true) && ! in_array('logo', $cfg['hidden_elements'] ?? [], true);
+                $logoData = $showLogo ? $this->buildEscpLogoData($s, 108, 32) : ['bands' => [], 'preview_data_uri' => null];
+
+                if ($logoData['bands'] !== []) {
+                    $logoPreview = $logoData['preview_data_uri'];
+                    $kopWidth = 69; // 108px / 120dpi = 0.9" (9 kolom) + 2 spasi = 11 kolom -> sisa 69 kolom
+                    $kopLines = [
+                        [$this->lr($biz, $rightTitle, $kopWidth), true],
+                        $cfg['show_header_kop']
+                            ? [$this->lr($this->cut($this->ascii($s->address), 44), 'Tgl. Cetak : '.NotaFormatter::dateSlash($printed), $kopWidth), false]
+                            : [$this->lr('', 'Tgl. Cetak : '.NotaFormatter::dateSlash($printed), $kopWidth), false],
+                    ];
                     $contact = implode(' - ', array_filter([$s->phone, $s->email]));
-                    if ($contact !== '') {
-                        $emit($this->cut('Tlp/Email : '.$this->ascii($contact), self::COLS));
+                    if ($cfg['show_header_kop'] && $contact !== '') {
+                        $kopLines[] = [$this->cut('Tlp/Email : '.$this->ascii($contact), $kopWidth), false];
+                    }
+                    if ($cfg['show_header_kop'] && ($cfg['show_tagline'] ?? true) && trim((string) $s->tagline) !== '') {
+                        $kopLines[] = [$this->cut($this->ascii($s->tagline), $kopWidth), false];
+                    }
+
+                    $rows = max(count($logoData['bands']), count($kopLines));
+                    $rawKop = [];
+                    for ($ki = 0; $ki < $rows; $ki++) {
+                        $band = $logoData['bands'][$ki] ?? null;
+                        [$txt, $isBold] = $kopLines[$ki] ?? ['', false];
+                        $prvLines[] = str_repeat(' ', 11).$txt;
+                        $prefix = $band !== null ? $band.'  ' : str_repeat(' ', 11);
+                        $rawKop[] = $prefix.($isBold ? self::BOLD_ON.$txt.self::BOLD_OFF : $txt);
+                    }
+                    $rawLines[] = "\x1B\x33\x1B".implode(self::CRLF, $rawKop).self::CRLF."\x1B\x32";
+                } else {
+                    $emit(
+                        $this->lr($biz, $rightTitle),
+                        self::BOLD_ON.$this->lr($biz, $rightTitle).self::BOLD_OFF
+                    );
+                    if ($cfg['show_header_kop']) {
+                        if (trim((string) $s->address) !== '') {
+                            $emit($this->lr($this->cut($this->ascii($s->address), 54), 'Tgl. Cetak : '.NotaFormatter::dateSlash($printed)));
+                        } else {
+                            $emit($this->lr('', 'Tgl. Cetak : '.NotaFormatter::dateSlash($printed)));
+                        }
+                        $contact = implode(' - ', array_filter([$s->phone, $s->email]));
+                        if ($contact !== '') {
+                            $emit($this->cut('Tlp/Email : '.$this->ascii($contact), self::COLS));
+                        }
                     }
                 }
                 $emit(str_repeat('=', self::COLS));
@@ -306,23 +328,51 @@ class EscpRawPrinter
         };
 
         $logoPreview = null;
-        if ($cfg['show_header_kop'] && ($cfg['show_logo'] ?? true) && ! in_array('logo', $cfg['hidden_elements'] ?? [], true)) {
-            $logoData = $this->buildEscpLogoData($s);
-            if ($logoData['bands'] !== []) {
-                $logoPreview = $logoData['preview_data_uri'];
-                $prvLines[] = '[LOGO '.$this->ascii($s->business_name).']';
-                $rawLines[] = "\x1B\x33\x18".implode(self::CRLF, $logoData['bands']).self::CRLF."\x1B\x32";
-            }
-        }
-
-        $emit($this->lr($this->ascii($s->business_name), 'SURAT JALAN'), self::BOLD_ON.$this->lr($this->ascii($s->business_name), 'SURAT JALAN').self::BOLD_OFF);
-        if (trim((string) $s->address) !== '') {
-            $emit($this->lr($this->cut($this->ascii($s->address), 54), 'No : '.$this->ascii($sjNumber)));
-        } else {
-            $emit($this->lr('', 'No : '.$this->ascii($sjNumber)));
-        }
+        $showLogo = $cfg['show_header_kop'] && ($cfg['show_logo'] ?? true) && ! in_array('logo', $cfg['hidden_elements'] ?? [], true);
+        $logoData = $showLogo ? $this->buildEscpLogoData($s, 108, 32) : ['bands' => [], 'preview_data_uri' => null];
         $contact = implode(' - ', array_filter([$s->phone, $s->email]));
-        $emit($this->lr($contact !== '' ? $this->cut('Tlp/Email : '.$this->ascii($contact), 58) : '', 'Tgl: '.$printed->format('d/m/Y H:i')));
+
+        if ($logoData['bands'] !== []) {
+            $logoPreview = $logoData['preview_data_uri'];
+            $kopWidth = 69;
+            $kopLines = [
+                [$this->lr($this->ascii($s->business_name), 'SURAT JALAN', $kopWidth), true],
+                [
+                    $this->lr(
+                        trim((string) $s->address) !== '' ? $this->cut($this->ascii($s->address), 44) : '',
+                        'No : '.$this->ascii($sjNumber),
+                        $kopWidth
+                    ),
+                    false,
+                ],
+                [
+                    $this->lr(
+                        $contact !== '' ? $this->cut('Tlp/Email : '.$this->ascii($contact), 45) : '',
+                        'Tgl: '.$printed->format('d/m/Y H:i'),
+                        $kopWidth
+                    ),
+                    false,
+                ],
+            ];
+            $rows = max(count($logoData['bands']), count($kopLines));
+            $rawKop = [];
+            for ($ki = 0; $ki < $rows; $ki++) {
+                $band = $logoData['bands'][$ki] ?? null;
+                [$txt, $isBold] = $kopLines[$ki] ?? ['', false];
+                $prvLines[] = str_repeat(' ', 11).$txt;
+                $prefix = $band !== null ? $band.'  ' : str_repeat(' ', 11);
+                $rawKop[] = $prefix.($isBold ? self::BOLD_ON.$txt.self::BOLD_OFF : $txt);
+            }
+            $rawLines[] = "\x1B\x33\x1B".implode(self::CRLF, $rawKop).self::CRLF."\x1B\x32";
+        } else {
+            $emit($this->lr($this->ascii($s->business_name), 'SURAT JALAN'), self::BOLD_ON.$this->lr($this->ascii($s->business_name), 'SURAT JALAN').self::BOLD_OFF);
+            if (trim((string) $s->address) !== '') {
+                $emit($this->lr($this->cut($this->ascii($s->address), 54), 'No : '.$this->ascii($sjNumber)));
+            } else {
+                $emit($this->lr('', 'No : '.$this->ascii($sjNumber)));
+            }
+            $emit($this->lr($contact !== '' ? $this->cut('Tlp/Email : '.$this->ascii($contact), 58) : '', 'Tgl: '.$printed->format('d/m/Y H:i')));
+        }
         $emit(str_repeat('=', self::COLS));
 
         $emit($this->col2('Kepada Yth : '.$this->ascii($customer?->name ?? '-'), 'Ref Order : '.$this->ascii($orders->pluck('order_no')->implode(', ')), 42));
@@ -465,12 +515,12 @@ class EscpRawPrinter
             .$this->padLeft($jml, 10);
     }
 
-    private function lr(string $left, string $right): string
+    private function lr(string $left, string $right, int $width = self::COLS): string
     {
         $rLen = strlen($right);
-        $maxLeft = max(0, self::COLS - $rLen - 1);
+        $maxLeft = max(0, $width - $rLen - 1);
         $l = $this->cut($left, $maxLeft);
-        $gap = max(1, self::COLS - strlen($l) - $rLen);
+        $gap = max(1, $width - strlen($l) - $rLen);
 
         return $l.str_repeat(' ', $gap).$right;
     }
@@ -523,7 +573,7 @@ class EscpRawPrinter
      *
      * @return array{bands: string[], preview_data_uri: ?string}
      */
-    private function buildEscpLogoData(Setting $s): array
+    private function buildEscpLogoData(Setting $s, int $maxW = 200, int $maxH = 48): array
     {
         if (! function_exists('imagecreatefromstring')) {
             return ['bands' => [], 'preview_data_uri' => null];
@@ -603,8 +653,6 @@ class EscpRawPrinter
             $cropH = $srcH;
         }
 
-        $maxW = 200;
-        $maxH = 48;
         $scale = min($maxW / $cropW, $maxH / $cropH, 1.0);
         $dstW = max(1, (int) round($cropW * $scale));
         $dstH = max(1, (int) round($cropH * $scale));

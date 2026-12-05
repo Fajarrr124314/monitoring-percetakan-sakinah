@@ -43,16 +43,16 @@
                 <span>{{ $filename }}.prn</span>
             </div>
 
-            @if (!empty($payload['logo_preview']))
-                <div class="mb-2">
+            <div class="relative">
+                @if (!empty($payload['logo_preview']))
                     <img src="{{ $payload['logo_preview'] }}"
                          alt="Pratinjau Logo 1-Bit ESC/P"
-                         style="image-rendering: pixelated; height: 48px; width: auto;"
-                         class="block">
-                </div>
-            @endif
+                         style="image-rendering: pixelated; height: 64px; width: auto; position: absolute; top: 4px; left: 0;"
+                         class="block pointer-events-none">
+                @endif
 
-            <pre class="font-mono text-black whitespace-pre" style="font-size: 16px; line-height: 1.45;">{{ $previewText }}</pre>
+                <pre class="font-mono text-black whitespace-pre" style="font-size: 16px; line-height: 1.45;">{{ $previewText }}</pre>
+            </div>
         </div>
     </div>
 </div>

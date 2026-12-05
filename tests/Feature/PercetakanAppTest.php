@@ -1194,7 +1194,7 @@ class PercetakanAppTest extends TestCase
 
         if (function_exists('imagecreatefromstring') && is_file(public_path('images/logo-nota-default.png'))) {
             $this->assertStringContainsString("\x1B\x2A\x01", $raw);
-            $this->assertStringContainsString('[LOGO ', $notaRes->json('preview'));
+            $this->assertStringStartsWith('data:image/png;base64,', (string) $notaRes->json('logo_preview'));
         }
 
         // Hapus blok bit-image ESC * (m nL nH <n bytes>) lalu pastikan sisa byte teks RAW hanya ASCII murni
