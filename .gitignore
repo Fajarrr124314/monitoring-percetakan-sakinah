@@ -23,6 +23,7 @@
 /vendor
 /desktop-app/node_modules
 /desktop-app/dist
+/public/downloads/*.exe
 _ide_helper.php
 Homestead.json
 Homestead.yaml
