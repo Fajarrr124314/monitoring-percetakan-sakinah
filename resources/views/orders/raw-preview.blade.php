@@ -34,23 +34,26 @@
         </div>
     </div>
 
-    {{-- Pratinjau Kertas Continuous Form 9.5" (Hitam Putih 1-Bit Logo + 80 Kolom ESC/P) --}}
-    <div class="mx-auto w-fit max-w-full rounded-xl border border-[#D9D0C4] bg-white p-6 sm:p-8 shadow-md text-black">
-        <div class="mb-3 flex items-center justify-between border-b border-dashed border-slate-300 pb-2 text-[11px] text-slate-500">
-            <span>Pratinjau Output Dot-Matrix Epson LX-310 (10 CPI Pica · 80 Kolom · Kertas {{ $payload['paper'] }}")</span>
-            <span>{{ $filename }}.prn</span>
-        </div>
-
-        @if (!empty($payload['logo_preview']))
-            <div class="mb-2">
-                <img src="{{ $payload['logo_preview'] }}"
-                     alt="Pratinjau Logo 1-Bit ESC/P"
-                     style="image-rendering: pixelated; height: 48px; width: auto;"
-                     class="block">
+    {{-- Pratinjau Kertas Continuous Form 9.5" Skala 1:1 (8.0" Area Cetak = 80 Kolom @ 10 CPI) --}}
+    <div class="overflow-x-auto pb-2">
+        <div class="mx-auto rounded-xl border border-[#D9D0C4] bg-white shadow-md text-black"
+             style="width: 912px; min-height: {{ ($payload['paper'] ?? '9.5x11') === '9.5x5.5' ? '528px' : '620px' }}; padding: 28px 72px;">
+            <div class="mb-3 flex items-center justify-between border-b border-dashed border-slate-300 pb-2 text-[11px] text-slate-500">
+                <span>Pratinjau Output Dot-Matrix Epson LX-310 (10 CPI Pica · 80 Kolom · Kertas {{ $payload['paper'] }}")</span>
+                <span>{{ $filename }}.prn</span>
             </div>
-        @endif
 
-        <pre class="font-mono text-[14px] leading-[1.45] text-black whitespace-pre overflow-x-auto">{{ $previewText }}</pre>
+            @if (!empty($payload['logo_preview']))
+                <div class="mb-2">
+                    <img src="{{ $payload['logo_preview'] }}"
+                         alt="Pratinjau Logo 1-Bit ESC/P"
+                         style="image-rendering: pixelated; height: 48px; width: auto;"
+                         class="block">
+                </div>
+            @endif
+
+            <pre class="font-mono text-black whitespace-pre" style="font-size: 16px; line-height: 1.45;">{{ $previewText }}</pre>
+        </div>
     </div>
 </div>
 
