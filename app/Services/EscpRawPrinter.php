@@ -322,7 +322,7 @@ class EscpRawPrinter
             $emit($this->lr('', 'No : '.$this->ascii($sjNumber)));
         }
         $contact = implode(' - ', array_filter([$s->phone, $s->email]));
-        $emit($this->lr($contact !== '' ? $this->cut('Tlp/Email : '.$this->ascii($contact), 54) : '', 'Tgl: '.$printed->format('d/m/Y H:i')));
+        $emit($this->lr($contact !== '' ? $this->cut('Tlp/Email : '.$this->ascii($contact), 58) : '', 'Tgl: '.$printed->format('d/m/Y H:i')));
         $emit(str_repeat('=', self::COLS));
 
         $emit($this->col2('Kepada Yth : '.$this->ascii($customer?->name ?? '-'), 'Ref Order : '.$this->ascii($orders->pluck('order_no')->implode(', ')), 42));

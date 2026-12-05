@@ -34,10 +34,10 @@
         </div>
     </div>
 
-    {{-- Pratinjau Kertas Continuous Form (Hitam Putih 1-Bit Logo + 80 Kolom ESC/P) --}}
-    <div class="mx-auto max-w-[760px] rounded-xl border border-[#D9D0C4] bg-white p-6 shadow-md text-black">
+    {{-- Pratinjau Kertas Continuous Form 9.5" (Hitam Putih 1-Bit Logo + 80 Kolom ESC/P) --}}
+    <div class="mx-auto w-fit max-w-full rounded-xl border border-[#D9D0C4] bg-white px-8 py-6 shadow-md text-black">
         <div class="mb-3 flex items-center justify-between border-b border-dashed border-slate-300 pb-2 text-[11px] text-slate-500">
-            <span>Pratinjau Output Dot-Matrix Epson LX-310 (10 CPI Pica · 80 Kolom)</span>
+            <span>Pratinjau Output Dot-Matrix Epson LX-310 (10 CPI Pica · 80 Kolom · Kertas {{ $payload['paper'] }}")</span>
             <span>{{ $filename }}.prn</span>
         </div>
 
@@ -45,12 +45,12 @@
             <div class="mb-2">
                 <img src="{{ $payload['logo_preview'] }}"
                      alt="Pratinjau Logo 1-Bit ESC/P"
-                     style="image-rendering: pixelated; height: 42px; width: auto;"
+                     style="image-rendering: pixelated; height: 48px; width: auto;"
                      class="block">
             </div>
         @endif
 
-        <pre class="font-mono text-[13px] leading-[1.45] text-black whitespace-pre overflow-x-auto">{{ $previewText }}</pre>
+        <pre class="font-mono text-[14px] leading-[1.45] text-black whitespace-pre overflow-x-auto">{{ $previewText }}</pre>
     </div>
 </div>
 
