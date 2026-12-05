@@ -231,21 +231,16 @@ class EscpRawPrinter
                     $leftBlock[] = ' (________________)   (________________)';
                 }
 
-                // Rincian total & pembayaran rata ke bawah 1 kolom di kanan (34 kolom -> total 80 kolom)
+                // Rincian total & pembayaran rata ke bawah 1 kolom di kanan (6 baris seperti Faktur2Order)
+                $paidTotal = (int) $order->down_payment + (int) $order->cash_paid + (int) $order->noncash_paid;
                 $summaryRows = [
                     ['Total Transaksi', NotaFormatter::money($order->subtotal), false],
                     ['Diskon', NotaFormatter::money($order->discount), false],
                     ['PPN', NotaFormatter::money($order->tax), false],
-                    ['Biaya Lain', NotaFormatter::money($order->other_cost), false],
                     ['Grand Total', NotaFormatter::money($order->total), true],
-                    ['Uang Muka', NotaFormatter::money($order->down_payment), false],
-                    ['Tunai', NotaFormatter::money($order->cash_paid), false],
-                    ['Non Tunai', NotaFormatter::money($order->noncash_paid), false],
+                    ['Uang Muka', NotaFormatter::money($paidTotal), false],
+                    ['Sisa/Kekurangan', NotaFormatter::money($due), true],
                 ];
-                if (trim((string) $order->payment_ref) !== '') {
-                    $summaryRows[] = ['Ref', $this->cut($this->ascii($order->payment_ref), 15), false];
-                }
-                $summaryRows[] = ['Sisa/Kekurangan', NotaFormatter::money($due), true];
 
                 $maxRows = max(count($leftBlock), count($summaryRows));
                 for ($si = 0; $si < $maxRows; $si++) {

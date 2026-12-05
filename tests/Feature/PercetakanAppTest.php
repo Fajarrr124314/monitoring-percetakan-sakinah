@@ -1302,7 +1302,7 @@ class PercetakanAppTest extends TestCase
         $this->assertContains('Produk Multi 7', $page2Texts);
 
         // Semua label ringkasan total & PPN rata ke bawah pada satu kolom (x sama)
-        $summaryLabels = ['Total Transaksi', 'Diskon', 'PPN', 'Biaya Lain', 'Grand Total', 'Uang Muka', 'Tunai', 'Non Tunai', 'Sisa/Kekurangan'];
+        $summaryLabels = ['Total Transaksi', 'Diskon', 'PPN', 'Grand Total', 'Uang Muka', 'Sisa/Kekurangan'];
         $summaryXs = [];
         foreach ($pages[1]['texts'] as $node) {
             if (in_array($node['text'], $summaryLabels, true)) {
