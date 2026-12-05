@@ -211,8 +211,18 @@
                             </button>
                         </form>
                     </div>
+                    <a id="sidebarDownloadDesktopBtn"
+                       href="{{ asset('downloads/Percetakan-Sakinah-Desktop.exe') }}"
+                       download="Percetakan-Sakinah-Desktop.exe"
+                       title="Unduh Aplikasi Desktop Kasir (Windows .EXE) untuk cetak langsung Epson LX-310 tanpa QZ Tray"
+                       class="flex items-center justify-center gap-1.5 rounded-lg border border-white/25 bg-white/15 px-2.5 py-1.5 text-[11px] font-bold text-white transition hover:bg-white hover:text-[#241414]">
+                        <svg class="h-3.5 w-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="2.1" viewBox="0 0 24 24">
+                            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>
+                        </svg>
+                        <span>Unduh Aplikasi Desktop (.EXE)</span>
+                    </a>
                     <div class="border-t border-white/15 pt-1.5 text-[10px] text-white/65">
-                        Continuous Form 9.5 &times; 5.5" &middot; Atelier System
+                        Continuous Form 9.5 &times; 11" &middot; Atelier System
                     </div>
                 </div>
                 <form method="POST"
@@ -581,6 +591,11 @@
         })();
     </script>
     @include('partials.theme-script')
+    <script>
+        if (window.SakinahDesktop && window.SakinahDesktop.isDesktop) {
+            document.getElementById('sidebarDownloadDesktopBtn')?.classList.add('hidden');
+        }
+    </script>
     @stack('scripts')
 </body>
 </html>
