@@ -557,18 +557,63 @@ class EscpRawPrinter
             return ['bands' => [], 'preview_data_uri' => null];
         }
 
-        // Target kompak untuk kop kiri atas: maks 168 x 32 px (~1.4" x 0.44" di 120x72 DPI)
-        $maxW = 168;
-        $maxH = 32;
-        $scale = min($maxW / $srcW, $maxH / $srcH, 1.0);
-        $dstW = max(1, (int) round($srcW * $scale));
-        $dstH = max(1, (int) round($srcH * $scale));
+        // Target kompak untuk kop kiri atas: maks 200 x 48 px (6 band x 8 pin, ~0.66" tinggi)
+        $whiteCanvas = imagecreatetruecolor($srcW, $srcH);
+        $bgWhite = imagecolorallocate($whiteCanvas, 255, 255, 255);
+        imagefill($whiteCanvas, 0, 0, $bgWhite);
+        imagecopy($whiteCanvas, $src, 0, 0, 0, 0, $srcW, $srcH);
+        imagedestroy($src);
+
+        // Auto-crop margin putih/transparan agar ikon logo tampil penuh dan tidak kekecilan
+        $minX = $srcW;
+        $minY = $srcH;
+        $maxX = -1;
+        $maxY = -1;
+        for ($y = 0; $y < $srcH; $y += 2) {
+            for ($x = 0; $x < $srcW; $x += 2) {
+                $rgb = imagecolorat($whiteCanvas, $x, $y);
+                $r = ($rgb >> 16) & 0xFF;
+                $g = ($rgb >> 8) & 0xFF;
+                $bl = $rgb & 0xFF;
+                if (min($r, $g, $bl) < 232) {
+                    if ($x < $minX) {
+                        $minX = $x;
+                    }
+                    if ($x > $maxX) {
+                        $maxX = $x;
+                    }
+                    if ($y < $minY) {
+                        $minY = $y;
+                    }
+                    if ($y > $maxY) {
+                        $maxY = $y;
+                    }
+                }
+            }
+        }
+        if ($maxX >= $minX && $maxY >= $minY) {
+            $cropX = max(0, $minX - 2);
+            $cropY = max(0, $minY - 2);
+            $cropW = min($srcW - $cropX, ($maxX - $minX) + 5);
+            $cropH = min($srcH - $cropY, ($maxY - $minY) + 5);
+        } else {
+            $cropX = 0;
+            $cropY = 0;
+            $cropW = $srcW;
+            $cropH = $srcH;
+        }
+
+        $maxW = 200;
+        $maxH = 48;
+        $scale = min($maxW / $cropW, $maxH / $cropH, 1.0);
+        $dstW = max(1, (int) round($cropW * $scale));
+        $dstH = max(1, (int) round($cropH * $scale));
 
         $canvas = imagecreatetruecolor($dstW, $dstH);
         $white = imagecolorallocate($canvas, 255, 255, 255);
         imagefill($canvas, 0, 0, $white);
-        imagecopyresampled($canvas, $src, 0, 0, 0, 0, $dstW, $dstH, $srcW, $srcH);
-        imagedestroy($src);
+        imagecopyresampled($canvas, $whiteCanvas, 0, 0, $cropX, $cropY, $dstW, $dstH, $cropW, $cropH);
+        imagedestroy($whiteCanvas);
 
         $mono = imagecreatetruecolor($dstW, $dstH);
         $mWhite = imagecolorallocate($mono, 255, 255, 255);
@@ -589,7 +634,12 @@ class EscpRawPrinter
                         $g = ($rgb >> 8) & 0xFF;
                         $bl = $rgb & 0xFF;
                         $lum = 0.299 * $r + 0.587 * $g + 0.114 * $bl;
-                        if ($lum < 175) {
+                        $isColored = min($r, $g, $bl) < 225;
+                        // Warna gelap -> hitam pekat; warna cerah (mis. Kuning) -> titik halus 50% agar bentuk logo utuh
+                        $strike = $lum < 155
+                            || ($isColored && $lum < 210 && (($x + $y) % 2 === 0))
+                            || ($isColored && $lum >= 210 && ($x % 2 === 0) && ($y % 2 === 0));
+                        if ($strike) {
                             $byte |= (1 << (7 - $bit));
                             imagesetpixel($mono, $x, $y, $mBlack);
                         }
