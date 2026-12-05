@@ -181,10 +181,10 @@ class NotaLayoutBuilder
             if ($isFirst) {
                 // ---- Kop (hanya halaman pertama; halaman lanjutan langsung ke daftar produk) ----
                 if ($cfg['show_header_kop']) {
-                    $t(120.5 + $hdrDx, 30.9 + $hdrDy, $s->business_name, 12.0, ['bold' => true, 'maxWidth' => 410, 'role' => 'header', 'group' => 'header']);
-                    $t(120.5 + $hdrDx, 45.7 + $hdrDy, $s->address, 8.5, ['maxWidth' => 410, 'role' => 'header', 'group' => 'header']);
+                    $t(82.0 + $hdrDx, 30.9 + $hdrDy, $s->business_name, 12.0, ['bold' => true, 'maxWidth' => 420, 'role' => 'header', 'group' => 'header']);
+                    $t(82.0 + $hdrDx, 45.7 + $hdrDy, $s->address, 8.5, ['maxWidth' => 420, 'role' => 'header', 'group' => 'header']);
                     $contact = implode(' - ', array_filter([$s->phone, $s->email]));
-                    $t(120.5 + $hdrDx, 55.8 + $hdrDy, 'Tlp/Email : '.$contact, 8.5, ['maxWidth' => 440, 'role' => 'header', 'group' => 'header']);
+                    $t(82.0 + $hdrDx, 55.8 + $hdrDy, 'Tlp/Email : '.$contact, 8.5, ['maxWidth' => 440, 'role' => 'header', 'group' => 'header']);
                     if ($cfg['show_tagline']) {
                         $t(21.5 + $hdrDx, 84.8 + $hdrDy, $s->tagline, 8.5, ['maxWidth' => 270, 'role' => 'header', 'group' => 'header']);
                     }
@@ -331,7 +331,7 @@ class NotaLayoutBuilder
             $pages[] = [
                 'texts' => $texts,
                 'lines' => $lines,
-                'logo' => ['x' => 20.0 + $dx + $logoDx + $logoGx, 'y' => 20.0 + $dy + $logoDy + $logoGy, 'w' => 99.0, 'h' => 54.0],
+                'logo' => ['x' => 22.0 + $dx + $logoDx + $logoGx, 'y' => 21.0 + $dy + $logoDy + $logoGy, 'w' => 96.0, 'h' => 48.0],
                 'show_logo' => $isFirst && $cfg['show_header_kop'] && $cfg['show_logo'] && ! in_array('logo', $hiddenElements, true),
                 'watermark' => $watermark,
             ];
