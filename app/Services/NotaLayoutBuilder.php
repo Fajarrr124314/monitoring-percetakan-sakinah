@@ -24,15 +24,15 @@ class NotaLayoutBuilder
 
     private const LIGHT = '#c0c0c0';
 
-    private const ROW = 27.5;
+    private const ROW = 26.0;
 
-    private const LINE = 13.5;
+    private const LINE = 13.0;
 
-    private const ROW_COMPACT = 23.5;
+    private const ROW_COMPACT = 20.5;
 
-    private const LINE_COMPACT = 11.5;
+    private const LINE_COMPACT = 10.2;
 
-    private const TOTAL_LINE_COMPACT = 12.5;
+    private const TOTAL_LINE_COMPACT = 9.0;
 
     private const BOLD_WIDTHS = [
         'A' => 722, 'B' => 722, 'C' => 722, 'D' => 722, 'E' => 667, 'F' => 611, 'G' => 778, 'H' => 722,
@@ -86,6 +86,16 @@ class NotaLayoutBuilder
         }
 
         return $lines;
+    }
+
+    /**
+     * Alias kompatibilitas untuk memanggil build() dari controller arsip/laporan.
+     *
+     * @return array<int, array{texts: array, lines: array, logo: array{x:float,y:float,w:float,h:float}, watermark: ?string}>
+     */
+    public function buildOrderSheets(Order $order, ?Setting $settings = null, ?Carbon $printedAt = null): array
+    {
+        return $this->build($order, $settings, $printedAt);
     }
 
     /**
@@ -162,72 +172,81 @@ class NotaLayoutBuilder
                 $lines[] = ['x1' => $x1 + $dx + $gx, 'x2' => $x2 + $dx + $gx, 'y' => $y + $dy + $gy, 'color' => $color, 'group' => $group, 'key' => $key];
             };
 
+            $isFirst = $pi === 0;
             $isLast = $pi === $totalPages - 1;
-            $compact = $isLast && $count > self::NORMAL_LAST_PAGE_ITEMS;
+            $compact = $isLast && ($isFirst ? $count > self::NORMAL_LAST_PAGE_ITEMS : $count > 4);
             $row = $compact ? self::ROW_COMPACT : self::ROW;
             $itemLine = $compact ? self::LINE_COMPACT : self::LINE;
 
-            // ---- Kop ----
-            if ($cfg['show_header_kop']) {
-                $t(120.5 + $hdrDx, 30.9 + $hdrDy, $s->business_name, 13.0, ['bold' => true, 'maxWidth' => 410, 'role' => 'header', 'group' => 'header']);
-                $t(120.5 + $hdrDx, 45.7 + $hdrDy, $s->address, 9.2, ['maxWidth' => 410, 'role' => 'header', 'group' => 'header']);
-                $contact = implode(' - ', array_filter([$s->phone, $s->email]));
-                $t(120.5 + $hdrDx, 55.8 + $hdrDy, 'Tlp/Email : '.$contact, 9.2, ['maxWidth' => 440, 'role' => 'header', 'group' => 'header']);
-                if ($cfg['show_tagline']) {
-                    $t(21.5 + $hdrDx, 84.8 + $hdrDy, $s->tagline, 8.8, ['maxWidth' => 270, 'role' => 'header', 'group' => 'header']);
+            if ($isFirst) {
+                // ---- Kop (hanya halaman pertama; halaman lanjutan langsung ke daftar produk) ----
+                if ($cfg['show_header_kop']) {
+                    $t(120.5 + $hdrDx, 30.9 + $hdrDy, $s->business_name, 13.0, ['bold' => true, 'maxWidth' => 410, 'role' => 'header', 'group' => 'header']);
+                    $t(120.5 + $hdrDx, 45.7 + $hdrDy, $s->address, 9.2, ['maxWidth' => 410, 'role' => 'header', 'group' => 'header']);
+                    $contact = implode(' - ', array_filter([$s->phone, $s->email]));
+                    $t(120.5 + $hdrDx, 55.8 + $hdrDy, 'Tlp/Email : '.$contact, 9.2, ['maxWidth' => 440, 'role' => 'header', 'group' => 'header']);
+                    if ($cfg['show_tagline']) {
+                        $t(21.5 + $hdrDx, 84.8 + $hdrDy, $s->tagline, 8.8, ['maxWidth' => 270, 'role' => 'header', 'group' => 'header']);
+                    }
+                    $line(20, 573.5, 74, self::GRAY, 'header');
                 }
-                $line(20, 573.5, 74, self::GRAY, 'header');
-            }
-            $t(567.5 + $hdrDx, 45.7 + $hdrDy, $cfg['doc_title'], 10.0, ['bold' => true, 'align' => 'right', 'role' => 'header', 'group' => 'header']);
-            $t(567.5 + $hdrDx, 68.2 + $hdrDy, 'Tgl. Cetak : '.NotaFormatter::dateSlash($printed), 9.0, ['align' => 'right', 'role' => 'header', 'group' => 'header']);
-            if ($totalPages > 1) {
-                $t(567.5 + $hdrDx, 84.8 + $hdrDy, 'Hal. '.($pi + 1).'/'.$totalPages, 8.8, ['align' => 'right', 'role' => 'header', 'group' => 'header']);
-            }
+                $t(567.5 + $hdrDx, 45.7 + $hdrDy, $cfg['doc_title'], 10.0, ['bold' => true, 'align' => 'right', 'role' => 'header', 'group' => 'header']);
+                $t(567.5 + $hdrDx, 68.2 + $hdrDy, 'Tgl. Cetak : '.NotaFormatter::dateSlash($printed), 9.0, ['align' => 'right', 'role' => 'header', 'group' => 'header']);
+                if ($totalPages > 1) {
+                    $t(567.5 + $hdrDx, 84.8 + $hdrDy, 'Hal. '.($pi + 1).'/'.$totalPages, 8.8, ['align' => 'right', 'role' => 'header', 'group' => 'header']);
+                }
 
-            // ---- Kepada ----
-            $cust = $order->customer;
-            $t(21.5, 104.2, 'Kepada', 9.2, ['bold' => true, 'group' => 'customer']);
-            $t(103, 105.6, $order->due_at ? NotaFormatter::dateNota($order->due_at) : '', 10.0, ['group' => 'customer']);
-            $t(22, 119.2, $cust?->name ?? '', 10.0, ['maxWidth' => 245, 'group' => 'customer']);
-            $line(20, 269.45, 128.25, self::LIGHT, 'customer');
-            if ($cfg['show_customer_address']) {
-                $addrCity = implode(', ', array_filter([$cust?->address, $cust?->city]));
-                $t(22, 139.35, $addrCity, 9.2, ['maxWidth' => 245, 'group' => 'customer']);
-                $t(22, 150.95, $cust?->province ?? '', 9.2, ['maxWidth' => 245, 'group' => 'customer']);
-            } elseif ($order->contact_phone !== '') {
-                $t(22, 139.35, 'HP/WA: '.$order->contact_phone, 9.2, ['maxWidth' => 245, 'group' => 'customer']);
-            }
+                // ---- Kepada ----
+                $cust = $order->customer;
+                $t(21.5, 104.2, 'Kepada', 9.2, ['bold' => true, 'group' => 'customer']);
+                $t(103, 105.6, $order->due_at ? NotaFormatter::dateNota($order->due_at) : '', 10.0, ['group' => 'customer']);
+                $t(22, 119.2, $cust?->name ?? '', 10.0, ['maxWidth' => 245, 'group' => 'customer']);
+                $line(20, 269.45, 128.25, self::LIGHT, 'customer');
+                if ($cfg['show_customer_address']) {
+                    $addrCity = implode(', ', array_filter([$cust?->address, $cust?->city]));
+                    $t(22, 139.35, $addrCity, 9.2, ['maxWidth' => 245, 'group' => 'customer']);
+                    $t(22, 150.95, $cust?->province ?? '', 9.2, ['maxWidth' => 245, 'group' => 'customer']);
+                } elseif ($order->contact_phone !== '') {
+                    $t(22, 139.35, 'HP/WA: '.$order->contact_phone, 9.2, ['maxWidth' => 245, 'group' => 'customer']);
+                }
 
-            // ---- Info Order ----
-            $t(319.7, 104.2, 'No. Order', 9.2, ['bold' => true, 'group' => 'order_info']);
-            $t(393.9, 105.6, $order->order_no ?? '', 10.0, ['group' => 'order_info']);
-            $t(319.7, 117.8, 'Tanggal', 9.2, ['bold' => true, 'group' => 'order_info']);
-            $t(395.5, 119.1, NotaFormatter::dateNota($order->order_date), 10.0, ['group' => 'order_info']);
-            $t(463, 119.1, NotaFormatter::timeNota($order->order_date), 10.0, ['group' => 'order_info']);
-            $t(320, 131.2, 'Estimasi Selesai', 9.2, ['bold' => true, 'group' => 'order_info']);
-            $t(395.5, 132.6, $order->due_at ? NotaFormatter::dateNota($order->due_at) : '', 10.0, ['group' => 'order_info']);
-            $t(463, 132.6, NotaFormatter::timeNota($order->due_at), 10.0, ['group' => 'order_info']);
-            $t(320, 144.7, 'Karyawan', 9.2, ['bold' => true, 'group' => 'order_info']);
-            $t(395.5, 146.1, $order->creator_name ?: 'Designer', 10.0, ['maxWidth' => 175, 'group' => 'order_info']);
+                // ---- Info Order ----
+                $t(319.7, 104.2, 'No. Order', 9.2, ['bold' => true, 'group' => 'order_info']);
+                $t(393.9, 105.6, $order->order_no ?? '', 10.0, ['group' => 'order_info']);
+                $t(319.7, 117.8, 'Tanggal', 9.2, ['bold' => true, 'group' => 'order_info']);
+                $t(395.5, 119.1, NotaFormatter::dateNota($order->order_date), 10.0, ['group' => 'order_info']);
+                $t(463, 119.1, NotaFormatter::timeNota($order->order_date), 10.0, ['group' => 'order_info']);
+                $t(320, 131.2, 'Estimasi Selesai', 9.2, ['bold' => true, 'group' => 'order_info']);
+                $t(395.5, 132.6, $order->due_at ? NotaFormatter::dateNota($order->due_at) : '', 10.0, ['group' => 'order_info']);
+                $t(463, 132.6, NotaFormatter::timeNota($order->due_at), 10.0, ['group' => 'order_info']);
+                $t(320, 144.7, 'Karyawan', 9.2, ['bold' => true, 'group' => 'order_info']);
+                $t(395.5, 146.1, $order->creator_name ?: 'Designer', 10.0, ['maxWidth' => 175, 'group' => 'order_info']);
 
-            // ---- Tabel Item ----
-            $line(20, 573.5, 159.5, self::GRAY, 'table');
-            foreach ([
-                [22.4, 'No.', 'left'],
-                [44.0, 'Nama Item', 'left'],
-                [168.0, 'Keterangan', 'left'],
-                [362.0, 'Jumlah', 'right'],
-                [432.0, 'Dimensi', 'right'],
-                [502.0, 'Harga', 'right'],
-                [571.5, 'Subtotal', 'right'],
-            ] as [$hx, $hlabel, $halign]) {
-                $t($hx, 169.2, $hlabel, 9.2, ['bold' => true, 'align' => $halign, 'group' => 'table']);
+                // ---- Tabel Item ----
+                $line(20, 573.5, 159.5, self::GRAY, 'table');
+                foreach ([
+                    [22.4, 'No.', 'left'],
+                    [44.0, 'Nama Item', 'left'],
+                    [168.0, 'Keterangan', 'left'],
+                    [362.0, 'Jumlah', 'right'],
+                    [432.0, 'Dimensi', 'right'],
+                    [502.0, 'Harga', 'right'],
+                    [571.5, 'Subtotal', 'right'],
+                ] as [$hx, $hlabel, $halign]) {
+                    $t($hx, 169.2, $hlabel, 9.2, ['bold' => true, 'align' => $halign, 'group' => 'table']);
+                }
+                $line(20, 573.5, 176.5, self::GRAY, 'table');
+                $itemsTopY = 186.7;
+                $tableBottomBaseY = 176.5;
+            } else {
+                // Halaman lanjutan: langsung ke urutan produk tanpa mengulang header
+                $itemsTopY = 26.0;
+                $tableBottomBaseY = 18.0;
             }
-            $line(20, 573.5, 176.5, self::GRAY, 'table');
 
             $slice = $items->slice($start, $count)->values();
             foreach ($slice as $i => $it) {
-                $y = 186.7 + $row * $i;
+                $y = $itemsTopY + $row * $i;
                 $t(37.83, $y, (string) ($start + $i + 1), 9.5, ['align' => 'right', 'group' => 'table']);
                 $t(44.0, $y, $it->product_name, 9.5, ['maxWidth' => 118, 'group' => 'table']);
                 $itemDesc = trim((string) $it->description) !== ''
@@ -247,93 +266,51 @@ class NotaLayoutBuilder
 
             if (! $isLast) {
                 $t(567.5, 385, 'Bersambung ke halaman berikutnya...', 7, ['align' => 'right', 'group' => 'footer']);
-            } elseif ($compact) {
-                $L = 176.5 + $row * $count + 5;
-                $y0 = $L + 11;
-                $line(20, 573.5, $L, self::GRAY, 'totals');
-
-                $words = $cfg['show_terbilang'] ? self::wrapBold(NotaFormatter::terbilang((int) $order->total), 8.2 * $fontScale, 270) : [];
-                foreach ($words as $wi => $wline) {
-                    $t(21.5, $y0 + $wi * 11, $wline, 8.2, ['bold' => true, 'group' => 'totals']);
-                }
-
-                $mid = [
-                    ['Total Transaksi', $order->subtotal],
-                    ['Diskon', $order->discount],
-                    ['PPN', $order->tax],
-                    ['Biaya Lain', $order->other_cost],
-                    ['Total', $order->total],
-                ];
-                foreach ($mid as $mi => [$mlabel, $mv]) {
-                    $t(300.5, $y0 + self::TOTAL_LINE_COMPACT * $mi, $mlabel, 8.2, ['group' => 'totals']);
-                    $t(423, $y0 + self::TOTAL_LINE_COMPACT * $mi, NotaFormatter::money2($mv), 8.2, ['align' => 'right', 'group' => 'totals']);
-                }
-
-                $right = [
-                    ['Uang Muka', NotaFormatter::money2($order->down_payment)],
-                    ['Tunai', NotaFormatter::money2($order->cash_paid)],
-                    ['Non Tunai', NotaFormatter::money2($order->noncash_paid)],
-                    ['Ref', $order->payment_ref],
-                    ['Sisa/Kekurangan', NotaFormatter::money2($due)],
-                ];
-                foreach ($right as $ri => [$rlabel, $rv]) {
-                    $t(440, $y0 + self::TOTAL_LINE_COMPACT * $ri, $rlabel, 8.2, ['group' => 'totals']);
-                    $t(571.5, $y0 + self::TOTAL_LINE_COMPACT * $ri, $rv, 8.2, ['align' => 'right', 'maxWidth' => 80, 'group' => 'totals']);
-                }
-
-                if ($cfg['show_signatures']) {
-                    $sigY = $y0 + max(count($words), 2) * 11 + 4;
-                    $t(21.5, $sigY, $cfg['signature_left'], 8.2, ['group' => 'signatures']);
-                    $t(134, $sigY - 1.65, $cfg['signature_right'], 8.2, ['group' => 'signatures']);
-                }
-                if ($cfg['show_footer_notes']) {
-                    $F = $L + 74;
-                    $line(20, 569, $F, self::LIGHT, 'footer');
-                    $t(21.5, $F + 9.5, $s->footer_note, 8.0, ['maxWidth' => 545, 'group' => 'footer']);
-                    $t(21.5, $F + 20.5, $s->thanks_note, 8.0, ['maxWidth' => 545, 'group' => 'footer']);
-                }
             } else {
-                $L = 176.5 + self::ROW * $count + 7;
-                $y0 = $L + 12.2;
+                // Rincian Total & Pembayaran rata ke bawah satu kolom (seperti Faktur2Order)
+                $summaryRows = [
+                    ['Total Transaksi', NotaFormatter::money2($order->subtotal), false],
+                    ['Diskon', NotaFormatter::money2($order->discount), false],
+                    ['PPN', NotaFormatter::money2($order->tax), false],
+                    ['Biaya Lain', NotaFormatter::money2($order->other_cost), false],
+                    ['Grand Total', NotaFormatter::money2($order->total), true],
+                    ['Uang Muka', NotaFormatter::money2($order->down_payment), false],
+                    ['Tunai', NotaFormatter::money2($order->cash_paid), false],
+                    ['Non Tunai', NotaFormatter::money2($order->noncash_paid), false],
+                ];
+                if (trim((string) $order->payment_ref) !== '') {
+                    $summaryRows[] = ['Ref', (string) $order->payment_ref, false];
+                }
+                $summaryRows[] = ['Sisa/Kekurangan', NotaFormatter::money2($due), true];
+
+                $L = $tableBottomBaseY + $row * $count + ($compact ? 4.0 : 7.0);
+                $y0 = $L + ($compact ? 9.0 : 12.0);
+                $lineStep = $compact ? self::TOTAL_LINE_COMPACT : 11.2;
+                $totSize = $compact ? 8.2 : 9.0;
                 $line(20, 573.5, $L, self::GRAY, 'totals');
 
-                $words = $cfg['show_terbilang'] ? self::wrapBold(NotaFormatter::terbilang((int) $order->total), 9.0 * $fontScale, 270) : [];
+                $words = $cfg['show_terbilang'] ? self::wrapBold(NotaFormatter::terbilang((int) $order->total), $totSize * $fontScale, 330) : [];
                 foreach ($words as $wi => $wline) {
-                    $t(21.5, $y0 + $wi * 11, $wline, 9.0, ['bold' => true, 'group' => 'totals']);
+                    $t(21.5, $y0 + $wi * 11, $wline, $totSize, ['bold' => true, 'group' => 'totals']);
                 }
 
-                $mid = [
-                    ['Total Transaksi', $order->subtotal],
-                    ['Diskon', $order->discount],
-                    ['PPN', $order->tax],
-                    ['Biaya Lain', $order->other_cost],
-                    ['Total', $order->total],
-                ];
-                foreach ($mid as $mi => [$mlabel, $mv]) {
-                    $t(300.5, $y0 + self::LINE * $mi, $mlabel, 9.2, ['group' => 'totals']);
-                    $t(423, $y0 + self::LINE * $mi, NotaFormatter::money2($mv), 9.2, ['align' => 'right', 'group' => 'totals']);
-                }
-
-                $right = [
-                    ['Uang Muka', NotaFormatter::money2($order->down_payment)],
-                    ['Tunai', NotaFormatter::money2($order->cash_paid)],
-                    ['Non Tunai', NotaFormatter::money2($order->noncash_paid)],
-                    ['Ref', $order->payment_ref],
-                    ['Sisa/Kekurangan', NotaFormatter::money2($due)],
-                ];
-                foreach ($right as $ri => [$rlabel, $rv]) {
-                    $t(440, $y0 + self::LINE * $ri, $rlabel, 9.2, ['group' => 'totals']);
-                    $t(571.5, $y0 + self::LINE * $ri, $rv, 9.2, ['align' => 'right', 'maxWidth' => 80, 'group' => 'totals']);
+                foreach ($summaryRows as $si => [$slabel, $sv, $sbold]) {
+                    $sy = $y0 + $lineStep * $si;
+                    $t(375.0, $sy, $slabel, $totSize, ['bold' => $sbold, 'group' => 'totals']);
+                    $t(463.0, $sy, ':', $totSize, ['bold' => $sbold, 'group' => 'totals']);
+                    $t(571.5, $sy, $sv, $totSize, ['align' => 'right', 'bold' => $sbold, 'maxWidth' => 98, 'group' => 'totals']);
                 }
 
                 if ($cfg['show_signatures']) {
-                    $t(21.5, $L + 72.35, $cfg['signature_left'], 9.2, ['group' => 'signatures']);
-                    $t(134, $L + 70.7, $cfg['signature_right'], 9.2, ['group' => 'signatures']);
+                    $sigY = $y0 + max(count($words), 2) * 11 + ($compact ? 6 : 14);
+                    $t(21.5, $sigY, $cfg['signature_left'], $totSize, ['group' => 'signatures']);
+                    $t(145, $sigY, $cfg['signature_right'], $totSize, ['group' => 'signatures']);
                 }
                 if ($cfg['show_footer_notes']) {
-                    $line(20, 569, $L + 109.5, self::LIGHT, 'footer');
-                    $t(21.5, $L + 118.2, $s->footer_note, 8.8, ['maxWidth' => 545, 'group' => 'footer']);
-                    $t(21.5, $L + 130.2, $s->thanks_note, 8.8, ['maxWidth' => 545, 'group' => 'footer']);
+                    $F = max($y0 + count($summaryRows) * $lineStep + 4, $L + 74);
+                    $line(20, 569, $F, self::LIGHT, 'footer');
+                    $t(21.5, $F + 9.0, $s->footer_note, 8.0, ['maxWidth' => 545, 'group' => 'footer']);
+                    $t(21.5, $F + 19.5, $s->thanks_note, 8.0, ['maxWidth' => 545, 'group' => 'footer']);
                 }
             }
 
@@ -360,7 +337,7 @@ class NotaLayoutBuilder
                 'texts' => $texts,
                 'lines' => $lines,
                 'logo' => ['x' => 20.0 + $dx + $logoDx + $logoGx, 'y' => 20.0 + $dy + $logoDy + $logoGy, 'w' => 99.0, 'h' => 54.0],
-                'show_logo' => $cfg['show_header_kop'] && $cfg['show_logo'] && ! in_array('logo', $hiddenElements, true),
+                'show_logo' => $isFirst && $cfg['show_header_kop'] && $cfg['show_logo'] && ! in_array('logo', $hiddenElements, true),
                 'watermark' => $watermark,
             ];
             $start += $count;

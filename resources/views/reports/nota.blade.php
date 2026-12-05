@@ -23,7 +23,7 @@
 </div>
 
 @if (count($sheets) > 0)
-    @include('partials.nota-sheets', ['sheets' => $sheets, 'settings' => $settings])
+    @include('partials.nota-sheets', ['pages' => $sheets, 'settings' => $settings, 'logoDataUri' => $settings->logoDataUri()])
 @else
     <div class="mx-auto max-w-[600px] rounded-xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500">
         Tidak ada nota yang ditemukan pada periode / filter ini.

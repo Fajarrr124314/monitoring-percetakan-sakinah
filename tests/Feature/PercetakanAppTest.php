@@ -11,6 +11,7 @@ use App\Models\Product;
 use App\Models\Setting;
 use App\Models\StockMovement;
 use App\Models\User;
+use App\Services\EscpRawPrinter;
 use App\Services\HppCalculatorService;
 use App\Services\NotaFormatter;
 use App\Services\NotaLayoutBuilder;
@@ -1214,5 +1215,83 @@ class PercetakanAppTest extends TestCase
             ->assertOk()
             ->assertSee('Cetak RAW LX-310 (QZ Tray)')
             ->assertSee('dotmatrix-qz.js');
+    }
+
+    public function test_multipage_nota_skips_repeated_header_and_stacks_totals_vertically(): void
+    {
+        $user = User::where('role', 'admin')->firstOrFail();
+        $this->actingAs($user);
+
+        $cust = Customer::firstOrFail();
+        $product = Product::firstOrFail();
+
+        $order = Order::create([
+            'order_no' => 'SO-MULTI-001',
+            'customer_id' => $cust->id,
+            'order_date' => now('Asia/Jakarta'),
+            'status' => 'antrian',
+            'subtotal' => 70000,
+            'discount' => 5000,
+            'tax' => 7150,
+            'other_cost' => 2850,
+            'total' => 75000,
+            'down_payment' => 25000,
+            'cash_paid' => 0,
+            'noncash_paid' => 0,
+        ]);
+
+        for ($i = 1; $i <= 7; $i++) {
+            $order->items()->create([
+                'product_id' => $product->id,
+                'product_code' => $product->code,
+                'product_name' => "Produk Multi {$i}",
+                'description' => "Keterangan {$i}",
+                'pricing_unit' => 'pcs',
+                'qty' => 1,
+                'unit_label' => 'pcs',
+                'unit_price' => 10000,
+                'subtotal' => 10000,
+                'sort_order' => $i,
+            ]);
+        }
+
+        // NotaLayoutBuilder: halaman 1 punya header, halaman 2 langsung produk ke-6 & 7 tanpa header berulang
+        $pages = app(NotaLayoutBuilder::class)->build($order->fresh(['customer', 'items']));
+        $this->assertCount(2, $pages);
+
+        $page1Texts = array_column($pages[0]['texts'], 'text');
+        $page2Texts = array_column($pages[1]['texts'], 'text');
+        $this->assertContains('Kepada', $page1Texts);
+        $this->assertContains('Nama Item', $page1Texts);
+        $this->assertNotContains('Kepada', $page2Texts);
+        $this->assertNotContains('Nama Item', $page2Texts);
+        $this->assertContains('Produk Multi 6', $page2Texts);
+        $this->assertContains('Produk Multi 7', $page2Texts);
+
+        // Semua label ringkasan total & PPN rata ke bawah pada satu kolom (x sama)
+        $summaryLabels = ['Total Transaksi', 'Diskon', 'PPN', 'Biaya Lain', 'Grand Total', 'Uang Muka', 'Tunai', 'Non Tunai', 'Sisa/Kekurangan'];
+        $summaryXs = [];
+        foreach ($pages[1]['texts'] as $node) {
+            if (in_array($node['text'], $summaryLabels, true)) {
+                $summaryXs[$node['text']] = $node['x'];
+            }
+        }
+        $this->assertCount(count($summaryLabels), $summaryXs);
+        $this->assertCount(1, array_unique(array_values($summaryXs)));
+
+        // EscpRawPrinter (mode 9.5x5.5 -> 2 halaman untuk 7 item): halaman 2 tidak mengulang header
+        $setting = Setting::current();
+        $setting->update([
+            'nota_config' => array_merge($setting->notaConfig(), ['dotmatrix_paper' => '9.5x5.5']),
+        ]);
+        $escp = app(EscpRawPrinter::class)->formatNota($order->fresh(['customer', 'items']), $setting->fresh());
+        $escpPages = array_values(array_filter(explode("\x0C", $escp['raw']), fn ($p) => trim($p) !== ''));
+        $this->assertCount(2, $escpPages);
+        $this->assertStringContainsString('Kepada', $escpPages[0]);
+        $this->assertStringNotContainsString('Kepada', $escpPages[1]);
+        $this->assertStringNotContainsString('Nama Item', $escpPages[1]);
+        $this->assertStringContainsString('Produk Multi 6', $escpPages[1]);
+        $this->assertStringContainsString('Grand Total', $escpPages[1]);
+        $this->assertStringContainsString('PPN', $escpPages[1]);
     }
 }

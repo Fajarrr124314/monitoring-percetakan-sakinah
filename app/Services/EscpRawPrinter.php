@@ -78,56 +78,59 @@ class EscpRawPrinter
                 $rawLines[] = $escp ?? $plain;
             };
 
-            // ---- KOP USAHA & JUDUL ----
-            $biz = $this->ascii($s->business_name);
-            $rightTitle = $docTitle.($totalPages > 1 ? ' (Hal. '.($pi + 1).'/'.$totalPages.')' : '');
-            $emit(
-                $this->lr($biz, $rightTitle),
-                self::BOLD_ON.$this->lr($biz, $rightTitle).self::BOLD_OFF
-            );
-            if ($cfg['show_header_kop']) {
-                if (trim((string) $s->address) !== '') {
-                    $emit($this->lr($this->cut($this->ascii($s->address), 66), 'Tgl. Cetak : '.NotaFormatter::dateSlash($printed)));
-                } else {
-                    $emit($this->lr('', 'Tgl. Cetak : '.NotaFormatter::dateSlash($printed)));
+            $isFirst = $pi === 0;
+            if ($isFirst) {
+                // ---- KOP USAHA & JUDUL (hanya di halaman pertama) ----
+                $biz = $this->ascii($s->business_name);
+                $rightTitle = $docTitle.($totalPages > 1 ? ' (Hal. '.($pi + 1).'/'.$totalPages.')' : '');
+                $emit(
+                    $this->lr($biz, $rightTitle),
+                    self::BOLD_ON.$this->lr($biz, $rightTitle).self::BOLD_OFF
+                );
+                if ($cfg['show_header_kop']) {
+                    if (trim((string) $s->address) !== '') {
+                        $emit($this->lr($this->cut($this->ascii($s->address), 66), 'Tgl. Cetak : '.NotaFormatter::dateSlash($printed)));
+                    } else {
+                        $emit($this->lr('', 'Tgl. Cetak : '.NotaFormatter::dateSlash($printed)));
+                    }
+                    $contact = implode(' - ', array_filter([$s->phone, $s->email]));
+                    if ($contact !== '') {
+                        $emit($this->cut('Tlp/Email : '.$this->ascii($contact), self::COLS));
+                    }
                 }
-                $contact = implode(' - ', array_filter([$s->phone, $s->email]));
-                if ($contact !== '') {
-                    $emit($this->cut('Tlp/Email : '.$this->ascii($contact), self::COLS));
-                }
+                $emit(str_repeat('=', self::COLS));
+
+                // ---- INFO PELANGGAN & ORDER ----
+                $left1 = 'Kepada   : '.$this->ascii($cust?->name ?? '-');
+                $right1 = 'No. Order : '.$this->ascii($order->order_no ?? '-');
+                $emit($this->col2($left1, $right1, 52));
+
+                $addrCity = implode(', ', array_filter([$cust?->address, $cust?->city, $cust?->province]));
+                $left2 = $cfg['show_customer_address'] && $addrCity !== ''
+                    ? 'Alamat   : '.$this->ascii($addrCity)
+                    : ($order->contact_phone !== '' ? 'HP/WA    : '.$this->ascii($order->contact_phone) : '');
+                $right2 = 'Tanggal   : '.NotaFormatter::dateNota($order->order_date).' '.NotaFormatter::timeNota($order->order_date);
+                $emit($this->col2($left2, $right2, 52));
+
+                $dueStr = $order->due_at
+                    ? NotaFormatter::dateNota($order->due_at).' '.NotaFormatter::timeNota($order->due_at)
+                    : '-';
+                $left3 = ($cfg['show_customer_address'] && $order->contact_phone !== '')
+                    ? 'HP/WA    : '.$this->ascii($order->contact_phone)
+                    : '';
+                $right3 = 'Estimasi  : '.$dueStr;
+                $emit($this->col2($left3, $right3, 52));
+
+                $left4 = trim((string) $order->title) !== '' ? 'Pesanan  : '.$this->ascii($order->title) : '';
+                $right4 = 'Karyawan  : '.$this->ascii($order->creator_name ?: 'Designer');
+                $emit($this->col2($left4, $right4, 52));
+
+                // ---- HEADER TABEL ITEM (96 kolom) ----
+                $emit(str_repeat('-', self::COLS));
+                $hdr = $this->notaRow('No', 'Nama Item', 'Keterangan', 'Jumlah', 'Dimensi', 'Harga', 'Subtotal');
+                $emit($hdr, self::BOLD_ON.$hdr.self::BOLD_OFF);
+                $emit(str_repeat('-', self::COLS));
             }
-            $emit(str_repeat('=', self::COLS));
-
-            // ---- INFO PELANGGAN & ORDER ----
-            $left1 = 'Kepada   : '.$this->ascii($cust?->name ?? '-');
-            $right1 = 'No. Order : '.$this->ascii($order->order_no ?? '-');
-            $emit($this->col2($left1, $right1, 52));
-
-            $addrCity = implode(', ', array_filter([$cust?->address, $cust?->city, $cust?->province]));
-            $left2 = $cfg['show_customer_address'] && $addrCity !== ''
-                ? 'Alamat   : '.$this->ascii($addrCity)
-                : ($order->contact_phone !== '' ? 'HP/WA    : '.$this->ascii($order->contact_phone) : '');
-            $right2 = 'Tanggal   : '.NotaFormatter::dateNota($order->order_date).' '.NotaFormatter::timeNota($order->order_date);
-            $emit($this->col2($left2, $right2, 52));
-
-            $dueStr = $order->due_at
-                ? NotaFormatter::dateNota($order->due_at).' '.NotaFormatter::timeNota($order->due_at)
-                : '-';
-            $left3 = ($cfg['show_customer_address'] && $order->contact_phone !== '')
-                ? 'HP/WA    : '.$this->ascii($order->contact_phone)
-                : '';
-            $right3 = 'Estimasi  : '.$dueStr;
-            $emit($this->col2($left3, $right3, 52));
-
-            $left4 = trim((string) $order->title) !== '' ? 'Pesanan  : '.$this->ascii($order->title) : '';
-            $right4 = 'Karyawan  : '.$this->ascii($order->creator_name ?: 'Designer');
-            $emit($this->col2($left4, $right4, 52));
-
-            // ---- HEADER TABEL ITEM (96 kolom) ----
-            $emit(str_repeat('-', self::COLS));
-            $hdr = $this->notaRow('No', 'Nama Item', 'Keterangan', 'Jumlah', 'Dimensi', 'Harga', 'Subtotal');
-            $emit($hdr, self::BOLD_ON.$hdr.self::BOLD_OFF);
-            $emit(str_repeat('-', self::COLS));
 
             // ---- BARIS ITEM ----
             $rowOffset = $pi * $itemsPerPage;
@@ -176,26 +179,44 @@ class EscpRawPrinter
                 $emit($this->lr('', 'Bersambung ke halaman berikutnya...'));
             } else {
                 $terbilangLines = $cfg['show_terbilang']
-                    ? $this->wrapText('Terbilang: '.NotaFormatter::terbilang((int) $order->total), 46)
+                    ? $this->wrapText('Terbilang: '.NotaFormatter::terbilang((int) $order->total), 56)
                     : [];
 
-                $summaryRows = [
-                    ['Total Transaksi', NotaFormatter::money($order->subtotal), 'Uang Muka', NotaFormatter::money($order->down_payment)],
-                    ['Diskon', NotaFormatter::money($order->discount), 'Tunai', NotaFormatter::money($order->cash_paid)],
-                    ['PPN', NotaFormatter::money($order->tax), 'Non Tunai', NotaFormatter::money($order->noncash_paid)],
-                    ['Biaya Lain', NotaFormatter::money($order->other_cost), 'Ref', $this->cut($this->ascii($order->payment_ref), 10) ?: '-'],
-                    ['TOTAL', NotaFormatter::money($order->total), 'Sisa/Kurang', NotaFormatter::money($due)],
-                ];
+                $leftBlock = $terbilangLines;
+                if ($cfg['show_signatures']) {
+                    $leftBlock[] = '';
+                    $sigL = $this->padCenter($this->ascii($cfg['signature_left'] ?: 'Petugas'), 22);
+                    $sigR = $this->padCenter($this->ascii($cfg['signature_right'] ?: 'Penerima'), 22);
+                    $leftBlock[] = '  '.$sigL.'      '.$sigR;
+                    $leftBlock[] = '';
+                    $leftBlock[] = '';
+                    $leftBlock[] = '  (____________________)      (____________________)';
+                }
 
-                $maxRows = max(count($terbilangLines), count($summaryRows));
+                // Rincian total & pembayaran rata ke bawah 1 kolom di kanan (seperti Faktur2Order)
+                $summaryRows = [
+                    ['Total Transaksi', NotaFormatter::money($order->subtotal), false],
+                    ['Diskon', NotaFormatter::money($order->discount), false],
+                    ['PPN', NotaFormatter::money($order->tax), false],
+                    ['Biaya Lain', NotaFormatter::money($order->other_cost), false],
+                    ['Grand Total', NotaFormatter::money($order->total), true],
+                    ['Uang Muka', NotaFormatter::money($order->down_payment), false],
+                    ['Tunai', NotaFormatter::money($order->cash_paid), false],
+                    ['Non Tunai', NotaFormatter::money($order->noncash_paid), false],
+                ];
+                if (trim((string) $order->payment_ref) !== '') {
+                    $summaryRows[] = ['Ref', $this->cut($this->ascii($order->payment_ref), 16), false];
+                }
+                $summaryRows[] = ['Sisa/Kekurangan', NotaFormatter::money($due), true];
+
+                $maxRows = max(count($leftBlock), count($summaryRows));
                 for ($si = 0; $si < $maxRows; $si++) {
-                    $leftPart = $this->padRight($terbilangLines[$si] ?? '', 47);
+                    $leftPart = $this->padRight($leftBlock[$si] ?? '', 58);
                     if (isset($summaryRows[$si])) {
-                        [$l1, $v1, $l2, $v2] = $summaryRows[$si];
-                        $mid = $this->padRight($l1, 15).':'.$this->padLeft($v1, 9);
-                        $rgt = $this->padRight($l2, 11).':'.$this->padLeft($v2, 11);
-                        $lineText = $leftPart.' '.$mid.'  '.$rgt;
-                        if ($si === 4) {
+                        [$lbl, $val, $isBold] = $summaryRows[$si];
+                        $rightCol = $this->padRight($lbl, 16).' : '.$this->padLeft($val, 19);
+                        $lineText = $leftPart.$rightCol;
+                        if ($isBold) {
                             $emit($lineText, self::BOLD_ON.$lineText.self::BOLD_OFF);
                         } else {
                             $emit($lineText);
@@ -209,16 +230,6 @@ class EscpRawPrinter
                     $emit(str_repeat(' ', 38).'*** STATUS: BATAL ***', self::BOLD_ON.str_repeat(' ', 38).'*** STATUS: BATAL ***'.self::BOLD_OFF);
                 } elseif ((int) $order->total > 0 && $due <= 0) {
                     $emit(str_repeat(' ', 39).'*** STATUS: LUNAS ***', self::BOLD_ON.str_repeat(' ', 39).'*** STATUS: LUNAS ***'.self::BOLD_OFF);
-                }
-
-                if ($cfg['show_signatures']) {
-                    $emit('');
-                    $sigL = $this->padCenter($this->ascii($cfg['signature_left'] ?: 'Petugas'), 22);
-                    $sigR = $this->padCenter($this->ascii($cfg['signature_right'] ?: 'Penerima'), 22);
-                    $emit('    '.$sigL.str_repeat(' ', 34).$sigR);
-                    $emit('');
-                    $emit('');
-                    $emit('    (____________________)                                  (____________________)');
                 }
 
                 if ($cfg['show_footer_notes']) {
