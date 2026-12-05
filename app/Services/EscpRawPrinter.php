@@ -12,25 +12,27 @@ use Illuminate\Support\Collection;
  * Formatter RAW ESC/P khusus printer dot-matrix Epson LX-310 (9-pin)
  * pada kertas continuous form 9.5 x 11" (66 baris @ 6 LPI) atau 9.5 x 5.5" (33 baris).
  *
- * Menggunakan 12 CPI Elite (96 kolom per baris) dan murni ASCII 7-bit agar huruf & garis
- * tercetak tajam menggunakan font internal chip printer, tanpa rasterisasi browser.
+ * Menggunakan 10 CPI Pica (80 kolom per baris) dan murni ASCII 7-bit agar huruf & garis
+ * tercetak tegas, lega, dan tidak rapet menggunakan font internal chip printer, tanpa rasterisasi browser.
  */
 class EscpRawPrinter
 {
-    public const COLS = 96;
+    public const COLS = 80;
 
     // Kode ESC/P standar Epson LX-310
     private const ESC = "\x1B";
 
-    private const INIT = "\x1B\x40";        // Reset printer
+    private const INIT = "\x1B\x40";        // ESC @ : Reset printer ke default pabrik
 
-    private const LPI_6 = "\x1B\x32";       // 6 lines per inch
+    private const CHAR_TABLE_STD = "\x1B\x74\x00"; // ESC t 0 : Character table standar PC437
 
-    private const CPI_12 = "\x1B\x4D";      // Elite 12 CPI (~96 kolom di 8 inci)
+    private const LPI_6 = "\x1B\x32";       // ESC 2 : 6 lines per inch (1/6 inci)
 
-    private const DRAFT = "\x1B\x78\x00";   // Draft quality (cepat & tajam di NCR)
+    private const CPI_10 = "\x1B\x50";      // ESC P : Pica 10 CPI (80 kolom di 8 inci, lega & tidak rapet)
 
-    private const NLQ = "\x1B\x78\x01";     // Near Letter Quality (ketukan lebih pekat)
+    private const DRAFT = "\x1B\x78\x00";   // Draft quality (1x ketuk tajam & cepat di NCR)
+
+    private const NLQ_ROMAN = "\x1B\x78\x01\x1B\x6B\x00"; // Near Letter Quality + font Roman
 
     private const BOLD_ON = "\x1B\x45";
 
@@ -89,7 +91,7 @@ class EscpRawPrinter
                 );
                 if ($cfg['show_header_kop']) {
                     if (trim((string) $s->address) !== '') {
-                        $emit($this->lr($this->cut($this->ascii($s->address), 66), 'Tgl. Cetak : '.NotaFormatter::dateSlash($printed)));
+                        $emit($this->lr($this->cut($this->ascii($s->address), 54), 'Tgl. Cetak : '.NotaFormatter::dateSlash($printed)));
                     } else {
                         $emit($this->lr('', 'Tgl. Cetak : '.NotaFormatter::dateSlash($printed)));
                     }
@@ -103,14 +105,14 @@ class EscpRawPrinter
                 // ---- INFO PELANGGAN & ORDER ----
                 $left1 = 'Kepada   : '.$this->ascii($cust?->name ?? '-');
                 $right1 = 'No. Order : '.$this->ascii($order->order_no ?? '-');
-                $emit($this->col2($left1, $right1, 52));
+                $emit($this->col2($left1, $right1, 42));
 
                 $addrCity = implode(', ', array_filter([$cust?->address, $cust?->city, $cust?->province]));
                 $left2 = $cfg['show_customer_address'] && $addrCity !== ''
                     ? 'Alamat   : '.$this->ascii($addrCity)
                     : ($order->contact_phone !== '' ? 'HP/WA    : '.$this->ascii($order->contact_phone) : '');
                 $right2 = 'Tanggal   : '.NotaFormatter::dateNota($order->order_date).' '.NotaFormatter::timeNota($order->order_date);
-                $emit($this->col2($left2, $right2, 52));
+                $emit($this->col2($left2, $right2, 42));
 
                 $dueStr = $order->due_at
                     ? NotaFormatter::dateNota($order->due_at).' '.NotaFormatter::timeNota($order->due_at)
@@ -119,13 +121,13 @@ class EscpRawPrinter
                     ? 'HP/WA    : '.$this->ascii($order->contact_phone)
                     : '';
                 $right3 = 'Estimasi  : '.$dueStr;
-                $emit($this->col2($left3, $right3, 52));
+                $emit($this->col2($left3, $right3, 42));
 
                 $left4 = trim((string) $order->title) !== '' ? 'Pesanan  : '.$this->ascii($order->title) : '';
                 $right4 = 'Karyawan  : '.$this->ascii($order->creator_name ?: 'Designer');
-                $emit($this->col2($left4, $right4, 52));
+                $emit($this->col2($left4, $right4, 42));
 
-                // ---- HEADER TABEL ITEM (96 kolom) ----
+                // ---- HEADER TABEL ITEM (80 kolom / 10 CPI) ----
                 $emit(str_repeat('-', self::COLS));
                 $hdr = $this->notaRow('No', 'Nama Item', 'Keterangan', 'Jumlah', 'Dimensi', 'Harga', 'Subtotal');
                 $emit($hdr, self::BOLD_ON.$hdr.self::BOLD_OFF);
@@ -136,18 +138,18 @@ class EscpRawPrinter
             $rowOffset = $pi * $itemsPerPage;
             foreach ($chunk->values() as $idx => $it) {
                 $no = (string) ($rowOffset + $idx + 1);
-                $nama = $this->wrapText($this->ascii($it->product_name), 20);
+                $nama = $this->wrapText($this->ascii($it->product_name), 16);
                 $descRaw = trim((string) $it->description) !== ''
                     ? (string) $it->description
                     : (trim((string) $order->title) !== '' ? (string) $order->title : '-');
-                $ketLines = $this->wrapText($this->ascii($descRaw), 24);
+                $ketLines = $this->wrapText($this->ascii($descRaw), 19);
                 if (trim((string) $it->notes) !== '') {
-                    foreach ($this->wrapText('Catatan: '.$this->ascii($it->notes), 24) as $nl) {
+                    foreach ($this->wrapText('Catatan: '.$this->ascii($it->notes), 19) as $nl) {
                         $ketLines[] = $nl;
                     }
                 }
                 if (count($nama) < 2 && trim((string) $it->product_code) !== '') {
-                    $nama[] = $this->cut($this->ascii($it->product_code), 20);
+                    $nama[] = $this->cut($this->ascii($it->product_code), 16);
                 }
 
                 $dim = $it->pricing_unit === 'm2'
@@ -179,21 +181,21 @@ class EscpRawPrinter
                 $emit($this->lr('', 'Bersambung ke halaman berikutnya...'));
             } else {
                 $terbilangLines = $cfg['show_terbilang']
-                    ? $this->wrapText('Terbilang: '.NotaFormatter::terbilang((int) $order->total), 56)
+                    ? $this->wrapText('Terbilang: '.NotaFormatter::terbilang((int) $order->total), 42)
                     : [];
 
                 $leftBlock = $terbilangLines;
                 if ($cfg['show_signatures']) {
                     $leftBlock[] = '';
-                    $sigL = $this->padCenter($this->ascii($cfg['signature_left'] ?: 'Petugas'), 22);
-                    $sigR = $this->padCenter($this->ascii($cfg['signature_right'] ?: 'Penerima'), 22);
-                    $leftBlock[] = '  '.$sigL.'      '.$sigR;
+                    $sigL = $this->padCenter($this->ascii($cfg['signature_left'] ?: 'Petugas'), 18);
+                    $sigR = $this->padCenter($this->ascii($cfg['signature_right'] ?: 'Penerima'), 18);
+                    $leftBlock[] = ' '.$sigL.'   '.$sigR;
                     $leftBlock[] = '';
                     $leftBlock[] = '';
-                    $leftBlock[] = '  (____________________)      (____________________)';
+                    $leftBlock[] = ' (________________)   (________________)';
                 }
 
-                // Rincian total & pembayaran rata ke bawah 1 kolom di kanan (seperti Faktur2Order)
+                // Rincian total & pembayaran rata ke bawah 1 kolom di kanan (34 kolom -> total 80 kolom)
                 $summaryRows = [
                     ['Total Transaksi', NotaFormatter::money($order->subtotal), false],
                     ['Diskon', NotaFormatter::money($order->discount), false],
@@ -205,17 +207,17 @@ class EscpRawPrinter
                     ['Non Tunai', NotaFormatter::money($order->noncash_paid), false],
                 ];
                 if (trim((string) $order->payment_ref) !== '') {
-                    $summaryRows[] = ['Ref', $this->cut($this->ascii($order->payment_ref), 16), false];
+                    $summaryRows[] = ['Ref', $this->cut($this->ascii($order->payment_ref), 15), false];
                 }
                 $summaryRows[] = ['Sisa/Kekurangan', NotaFormatter::money($due), true];
 
                 $maxRows = max(count($leftBlock), count($summaryRows));
                 for ($si = 0; $si < $maxRows; $si++) {
-                    $leftPart = $this->padRight($leftBlock[$si] ?? '', 58);
+                    $leftPart = $this->padRight($leftBlock[$si] ?? '', 44);
                     if (isset($summaryRows[$si])) {
                         [$lbl, $val, $isBold] = $summaryRows[$si];
-                        $rightCol = $this->padRight($lbl, 16).' : '.$this->padLeft($val, 19);
-                        $lineText = $leftPart.$rightCol;
+                        $rightCol = $this->padRight($lbl, 16).' : '.$this->padLeft($val, 15);
+                        $lineText = $leftPart.'  '.$rightCol;
                         if ($isBold) {
                             $emit($lineText, self::BOLD_ON.$lineText.self::BOLD_OFF);
                         } else {
@@ -227,9 +229,9 @@ class EscpRawPrinter
                 }
 
                 if ($order->status === 'batal') {
-                    $emit(str_repeat(' ', 38).'*** STATUS: BATAL ***', self::BOLD_ON.str_repeat(' ', 38).'*** STATUS: BATAL ***'.self::BOLD_OFF);
+                    $emit(str_repeat(' ', 29).'*** STATUS: BATAL ***', self::BOLD_ON.str_repeat(' ', 29).'*** STATUS: BATAL ***'.self::BOLD_OFF);
                 } elseif ((int) $order->total > 0 && $due <= 0) {
-                    $emit(str_repeat(' ', 39).'*** STATUS: LUNAS ***', self::BOLD_ON.str_repeat(' ', 39).'*** STATUS: LUNAS ***'.self::BOLD_OFF);
+                    $emit(str_repeat(' ', 30).'*** STATUS: LUNAS ***', self::BOLD_ON.str_repeat(' ', 30).'*** STATUS: LUNAS ***'.self::BOLD_OFF);
                 }
 
                 if ($cfg['show_footer_notes']) {
@@ -293,35 +295,35 @@ class EscpRawPrinter
 
         $emit($this->lr($this->ascii($s->business_name), 'SURAT JALAN'), self::BOLD_ON.$this->lr($this->ascii($s->business_name), 'SURAT JALAN').self::BOLD_OFF);
         if (trim((string) $s->address) !== '') {
-            $emit($this->lr($this->cut($this->ascii($s->address), 66), 'No : '.$this->ascii($sjNumber)));
+            $emit($this->lr($this->cut($this->ascii($s->address), 54), 'No : '.$this->ascii($sjNumber)));
         } else {
             $emit($this->lr('', 'No : '.$this->ascii($sjNumber)));
         }
         $contact = implode(' - ', array_filter([$s->phone, $s->email]));
-        $emit($this->lr($contact !== '' ? $this->cut('Tlp/Email : '.$this->ascii($contact), 64) : '', 'Tgl: '.$printed->format('d/m/Y H:i')));
+        $emit($this->lr($contact !== '' ? $this->cut('Tlp/Email : '.$this->ascii($contact), 54) : '', 'Tgl: '.$printed->format('d/m/Y H:i')));
         $emit(str_repeat('=', self::COLS));
 
-        $emit($this->col2('Kepada Yth : '.$this->ascii($customer?->name ?? '-'), 'Ref Order : '.$this->ascii($orders->pluck('order_no')->implode(', ')), 52));
+        $emit($this->col2('Kepada Yth : '.$this->ascii($customer?->name ?? '-'), 'Ref Order : '.$this->ascii($orders->pluck('order_no')->implode(', ')), 42));
         $phone = $contactPhone !== '' ? $contactPhone : (string) ($customer?->phone ?? '');
         $addr = implode(', ', array_filter([$customer?->address, $customer?->city, $customer?->province]));
         if ($phone !== '' || $addr !== '') {
-            $emit($this->col2($phone !== '' ? 'Telp/WA    : '.$this->ascii($phone) : '', $addr !== '' ? 'Alamat: '.$this->ascii($addr) : '', 52));
+            $emit($this->col2($phone !== '' ? 'Telp/WA    : '.$this->ascii($phone) : '', $addr !== '' ? 'Alamat: '.$this->ascii($addr) : '', 42));
         }
         $emit(str_repeat('-', self::COLS));
 
-        // 3 + 1 + 14 + 1 + 22 + 1 + 27 + 1 + 14 + 1 + 11 = 96
-        $hdr = $this->sjRow('No', 'No. Order', 'Nama Barang / Bahan', 'Keterangan / Finishing', 'Dimensi', 'Jumlah');
+        // 2 + 1 + 12 + 1 + 18 + 1 + 22 + 1 + 11 + 1 + 10 = 80
+        $hdr = $this->sjRow('No', 'No. Order', 'Nama Barang', 'Keterangan / Finishing', 'Dimensi', 'Jumlah');
         $emit($hdr, self::BOLD_ON.$hdr.self::BOLD_OFF);
         $emit(str_repeat('-', self::COLS));
 
         $no = 1;
         foreach ($orders as $ord) {
             foreach ($ord->items as $it) {
-                $nama = $this->wrapText($this->ascii($it->product_name), 22);
+                $nama = $this->wrapText($this->ascii($it->product_name), 18);
                 $desc = trim((string) $it->description) !== '' ? (string) $it->description : ($ord->title ?: '-');
-                $ket = $this->wrapText($this->ascii($desc), 27);
+                $ket = $this->wrapText($this->ascii($desc), 22);
                 if (trim((string) $it->notes) !== '') {
-                    foreach ($this->wrapText('Catatan: '.$this->ascii($it->notes), 27) as $nl) {
+                    foreach ($this->wrapText('Catatan: '.$this->ascii($it->notes), 22) as $nl) {
                         $ket[] = $nl;
                     }
                 }
@@ -351,10 +353,10 @@ class EscpRawPrinter
             $emit('');
             $sigL = $this->padCenter('Pengirim / Hormat Kami', 24);
             $sigR = $this->padCenter('Diterima Oleh', 24);
-            $emit('    '.$sigL.str_repeat(' ', 32).$sigR);
+            $emit('   '.$sigL.str_repeat(' ', 22).$sigR);
             $emit('');
             $emit('');
-            $emit('    '.$this->padCenter('( '.$this->cut($this->ascii($senderName), 20).' )', 24).str_repeat(' ', 32).$this->padCenter('( '.$this->cut($this->ascii($customer?->name ?? 'Penerima'), 20).' )', 24));
+            $emit('   '.$this->padCenter('( '.$this->cut($this->ascii($senderName), 20).' )', 24).str_repeat(' ', 22).$this->padCenter('( '.$this->cut($this->ascii($customer?->name ?? 'Penerima'), 20).' )', 24));
         }
 
         $raw = $this->buildInitSequence($paper, $quality).implode(self::CRLF, $rawLines).self::FF;
@@ -412,30 +414,32 @@ class EscpRawPrinter
     {
         // ESC C n: 66 baris untuk 11 inci @ 6 LPI, 33 baris untuk 5.5 inci @ 6 LPI
         $pageLen = $paper === '9.5x5.5' ? chr(33) : chr(66);
-        $qualCmd = $quality === 'nlq' ? self::NLQ : self::DRAFT;
+        $qualCmd = $quality === 'nlq' ? self::NLQ_ROMAN : self::DRAFT;
 
-        return self::INIT.self::LPI_6.self::ESC.'C'.$pageLen.self::CPI_12.$qualCmd;
+        return self::INIT.self::CHAR_TABLE_STD.self::LPI_6.self::ESC.'C'.$pageLen.self::CPI_10.$qualCmd;
     }
 
+    /** Total lebar baris = 2 + 1 + 16 + 1 + 19 + 1 + 8 + 1 + 10 + 1 + 9 + 1 + 10 = 80 kolom (10 CPI Pica). */
     private function notaRow(string $no, string $nama, string $ket, string $jml, string $dim, string $hrg, string $sub): string
     {
-        return $this->padRight($no, 3).' '
-            .$this->padRight($nama, 20).' '
-            .$this->padRight($ket, 24).' '
-            .$this->padLeft($jml, 10).' '
-            .$this->padLeft($dim, 12).' '
-            .$this->padLeft($hrg, 10).' '
-            .$this->padLeft($sub, 11);
+        return $this->padRight($no, 2).' '
+            .$this->padRight($nama, 16).' '
+            .$this->padRight($ket, 19).' '
+            .$this->padLeft($jml, 8).' '
+            .$this->padLeft($dim, 10).' '
+            .$this->padLeft($hrg, 9).' '
+            .$this->padLeft($sub, 10);
     }
 
+    /** Total lebar baris = 2 + 1 + 12 + 1 + 18 + 1 + 22 + 1 + 11 + 1 + 10 = 80 kolom (10 CPI Pica). */
     private function sjRow(string $no, string $ordNo, string $nama, string $ket, string $dim, string $jml): string
     {
-        return $this->padRight($no, 3).' '
-            .$this->padRight($ordNo, 14).' '
-            .$this->padRight($nama, 22).' '
-            .$this->padRight($ket, 27).' '
-            .$this->padRight($dim, 14).' '
-            .$this->padLeft($jml, 11);
+        return $this->padRight($no, 2).' '
+            .$this->padRight($ordNo, 12).' '
+            .$this->padRight($nama, 18).' '
+            .$this->padRight($ket, 22).' '
+            .$this->padRight($dim, 11).' '
+            .$this->padLeft($jml, 10);
     }
 
     private function lr(string $left, string $right): string

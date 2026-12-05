@@ -146,7 +146,7 @@ class NotaLayoutBuilder
                     }
                     $gx = (float) ($elemOffsets[$key]['x'] ?? $elemOffsets[$grp]['x'] ?? 0);
                     $gy = (float) ($elemOffsets[$key]['y'] ?? $elemOffsets[$grp]['y'] ?? 0);
-                    $minPrintSize = max(8.8, $size);
+                    $minPrintSize = max(8.5, $size);
                     $texts[] = array_merge([
                         'x' => $x + $dx + $gx,
                         'y' => $y + $dy + $gy,
@@ -181,19 +181,19 @@ class NotaLayoutBuilder
             if ($isFirst) {
                 // ---- Kop (hanya halaman pertama; halaman lanjutan langsung ke daftar produk) ----
                 if ($cfg['show_header_kop']) {
-                    $t(120.5 + $hdrDx, 30.9 + $hdrDy, $s->business_name, 13.0, ['bold' => true, 'maxWidth' => 410, 'role' => 'header', 'group' => 'header']);
-                    $t(120.5 + $hdrDx, 45.7 + $hdrDy, $s->address, 9.2, ['maxWidth' => 410, 'role' => 'header', 'group' => 'header']);
+                    $t(120.5 + $hdrDx, 30.9 + $hdrDy, $s->business_name, 12.0, ['bold' => true, 'maxWidth' => 410, 'role' => 'header', 'group' => 'header']);
+                    $t(120.5 + $hdrDx, 45.7 + $hdrDy, $s->address, 8.5, ['maxWidth' => 410, 'role' => 'header', 'group' => 'header']);
                     $contact = implode(' - ', array_filter([$s->phone, $s->email]));
-                    $t(120.5 + $hdrDx, 55.8 + $hdrDy, 'Tlp/Email : '.$contact, 9.2, ['maxWidth' => 440, 'role' => 'header', 'group' => 'header']);
+                    $t(120.5 + $hdrDx, 55.8 + $hdrDy, 'Tlp/Email : '.$contact, 8.5, ['maxWidth' => 440, 'role' => 'header', 'group' => 'header']);
                     if ($cfg['show_tagline']) {
-                        $t(21.5 + $hdrDx, 84.8 + $hdrDy, $s->tagline, 8.8, ['maxWidth' => 270, 'role' => 'header', 'group' => 'header']);
+                        $t(21.5 + $hdrDx, 84.8 + $hdrDy, $s->tagline, 8.5, ['maxWidth' => 270, 'role' => 'header', 'group' => 'header']);
                     }
                     $line(20, 573.5, 74, self::GRAY, 'header');
                 }
-                $t(567.5 + $hdrDx, 45.7 + $hdrDy, $cfg['doc_title'], 10.0, ['bold' => true, 'align' => 'right', 'role' => 'header', 'group' => 'header']);
-                $t(567.5 + $hdrDx, 68.2 + $hdrDy, 'Tgl. Cetak : '.NotaFormatter::dateSlash($printed), 9.0, ['align' => 'right', 'role' => 'header', 'group' => 'header']);
+                $t(567.5 + $hdrDx, 45.7 + $hdrDy, $cfg['doc_title'], 8.5, ['bold' => true, 'align' => 'right', 'role' => 'header', 'group' => 'header']);
+                $t(567.5 + $hdrDx, 68.2 + $hdrDy, 'Tgl. Cetak : '.NotaFormatter::dateSlash($printed), 8.5, ['align' => 'right', 'role' => 'header', 'group' => 'header']);
                 if ($totalPages > 1) {
-                    $t(567.5 + $hdrDx, 84.8 + $hdrDy, 'Hal. '.($pi + 1).'/'.$totalPages, 8.8, ['align' => 'right', 'role' => 'header', 'group' => 'header']);
+                    $t(567.5 + $hdrDx, 84.8 + $hdrDy, 'Hal. '.($pi + 1).'/'.$totalPages, 8.5, ['align' => 'right', 'role' => 'header', 'group' => 'header']);
                 }
 
                 // ---- Kepada ----

@@ -1173,7 +1173,7 @@ class PercetakanAppTest extends TestCase
         $this->assertSame('9.5x11', $cfg['dotmatrix_paper']);
         $this->assertSame('draft', $cfg['dotmatrix_quality']);
 
-        // Endpoint RAW ESC/P Nota mengembalikan stream ESC/P valid Epson LX-310 (ESC @ + 66 lines 9.5x11 + 12 CPI + Draft + Form Feed)
+        // Endpoint RAW ESC/P Nota mengembalikan stream ESC/P valid Epson LX-310 (ESC @ + ESC t 0 + 66 lines 9.5x11 + 10 CPI + Draft + Form Feed)
         $notaRes = $this->getJson("/orders/{$order->id}/raw-escp")
             ->assertOk()
             ->assertJson([
@@ -1185,13 +1185,13 @@ class PercetakanAppTest extends TestCase
 
         $raw = base64_decode($notaRes->json('base64'), true);
         $this->assertNotFalse($raw);
-        $this->assertStringStartsWith("\x1B\x40\x1B\x32\x1BC".chr(66)."\x1BM\x1Bx\x00", $raw);
+        $this->assertStringStartsWith("\x1B\x40\x1B\x74\x00\x1B\x32\x1BC".chr(66)."\x1BP\x1Bx\x00", $raw);
         $this->assertStringEndsWith("\x0C", $raw);
         $this->assertStringContainsString($order->order_no, $notaRes->json('preview'));
         $this->assertStringContainsString('Nama Item', $notaRes->json('preview'));
 
         // Pastikan seluruh byte teks di RAW (selain ESC/control) hanya ASCII murni (aman untuk Epson LX-310)
-        $stripped = preg_replace('/\x1B(?:[@2MEF]|[Cx].)|\x0C/', '', $raw);
+        $stripped = preg_replace('/\x1B(?:[@2PEF]|[Cxkt].)|\x0C/', '', $raw);
         $this->assertSame(0, preg_match('/[^\x09\x0A\x0D\x20-\x7E]/', $stripped));
 
         // Endpoint RAW ESC/P Surat Jalan (per order & per pelanggan)

@@ -84,7 +84,7 @@ window.DotMatrixPrint = (function () {
                     <div class="w-full max-w-5xl rounded-2xl border border-[#DDD5CA] bg-white shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
                         <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[#EFE9E0] bg-[#FAF7F2] px-5 py-3">
                             <div>
-                                <div class="text-sm font-extrabold text-[#241414]">Pratinjau Teks RAW Dot-Matrix (96 Kolom ESC/P)</div>
+                                <div class="text-sm font-extrabold text-[#241414]">Pratinjau Teks RAW Dot-Matrix (80 Kolom ESC/P · 10 CPI Pica)</div>
                                 <div id="dmMeta" class="text-[11px] text-[#6E5C59]"></div>
                             </div>
                             <div class="flex items-center gap-2">
@@ -98,7 +98,7 @@ window.DotMatrixPrint = (function () {
                     </div>`;
                 document.body.appendChild(modal);
             }
-            document.getElementById('dmMeta').textContent = 'Target: ' + payload.printer + ' · Kertas: ' + payload.paper + ' · Mode: ' + payload.quality.toUpperCase() + ' (12 CPI Elite)';
+            document.getElementById('dmMeta').textContent = 'Target: ' + payload.printer + ' · Kertas: ' + payload.paper + ' · Mode: ' + payload.quality.toUpperCase() + ' (10 CPI Pica · 80 Kolom)';
             document.getElementById('dmPre').textContent = payload.preview;
             document.getElementById('dmDownloadBtn').onclick = function () {
                 const binStr = atob(payload.base64);
