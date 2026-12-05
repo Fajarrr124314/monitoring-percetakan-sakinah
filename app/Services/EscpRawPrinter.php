@@ -108,14 +108,17 @@ class EscpRawPrinter
 
                     $rows = max(count($logoData['bands']), count($kopLines));
                     $rawKop = [];
+                    // ESC $ 66 0 = lompat ke posisi absolut 1.10" (kolom 12) agar teks kop 100% lurus vertikal
+                    $absCol12 = self::ESC."\x24\x42\x00";
                     for ($ki = 0; $ki < $rows; $ki++) {
                         $band = $logoData['bands'][$ki] ?? null;
                         [$txt, $isBold] = $kopLines[$ki] ?? ['', false];
                         $prvLines[] = str_repeat(' ', 11).$txt;
-                        $prefix = $band !== null ? $band.'  ' : str_repeat(' ', 11);
+                        $prefix = ($band ?? '').$absCol12;
                         $rawKop[] = $prefix.($isBold ? self::BOLD_ON.$txt.self::BOLD_OFF : $txt);
                     }
-                    $rawLines[] = "\x1B\x33\x1B".implode(self::CRLF, $rawKop).self::CRLF."\x1B\x32";
+                    // ESC 3 30 (30/216" = 10/72"): beri napas antarbaris teks kop agar tidak berdempetan
+                    $rawLines[] = "\x1B\x33\x1E".implode(self::CRLF, $rawKop).self::CRLF."\x1B\x32";
                 } else {
                     $emit(
                         $this->lr($biz, $rightTitle),
@@ -356,14 +359,15 @@ class EscpRawPrinter
             ];
             $rows = max(count($logoData['bands']), count($kopLines));
             $rawKop = [];
+            $absCol12 = self::ESC."\x24\x42\x00";
             for ($ki = 0; $ki < $rows; $ki++) {
                 $band = $logoData['bands'][$ki] ?? null;
                 [$txt, $isBold] = $kopLines[$ki] ?? ['', false];
                 $prvLines[] = str_repeat(' ', 11).$txt;
-                $prefix = $band !== null ? $band.'  ' : str_repeat(' ', 11);
+                $prefix = ($band ?? '').$absCol12;
                 $rawKop[] = $prefix.($isBold ? self::BOLD_ON.$txt.self::BOLD_OFF : $txt);
             }
-            $rawLines[] = "\x1B\x33\x1B".implode(self::CRLF, $rawKop).self::CRLF."\x1B\x32";
+            $rawLines[] = "\x1B\x33\x1E".implode(self::CRLF, $rawKop).self::CRLF."\x1B\x32";
         } else {
             $emit($this->lr($this->ascii($s->business_name), 'SURAT JALAN'), self::BOLD_ON.$this->lr($this->ascii($s->business_name), 'SURAT JALAN').self::BOLD_OFF);
             if (trim((string) $s->address) !== '') {

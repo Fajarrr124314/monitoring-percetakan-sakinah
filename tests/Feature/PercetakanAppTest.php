@@ -1209,7 +1209,7 @@ class PercetakanAppTest extends TestCase
             $pos = $idx + 5 + $len;
         }
         $textOnly .= substr($raw, $pos);
-        $stripped = preg_replace('/\x1B(?:[@2PEF]|[Cxkt3].)|\x0C/', '', $textOnly);
+        $stripped = preg_replace('/\x1B(?:[@2PEF]|[Cxkt3].|\x24..)|\x0C/', '', $textOnly);
         $this->assertSame(0, preg_match('/[^\x09\x0A\x0D\x20-\x7E]/', $stripped));
 
         // Endpoint RAW ESC/P Surat Jalan (per order & per pelanggan)
