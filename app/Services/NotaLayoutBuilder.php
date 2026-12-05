@@ -24,15 +24,15 @@ class NotaLayoutBuilder
 
     private const LIGHT = '#c0c0c0';
 
-    private const ROW = 26.0;
+    private const ROW = 25.0;
 
-    private const LINE = 13.0;
+    private const LINE = 12.0;
 
-    private const ROW_COMPACT = 20.5;
+    private const ROW_COMPACT = 18.8;
 
-    private const LINE_COMPACT = 10.2;
+    private const LINE_COMPACT = 8.8;
 
-    private const TOTAL_LINE_COMPACT = 9.0;
+    private const TOTAL_LINE_COMPACT = 8.4;
 
     private const BOLD_WIDTHS = [
         'A' => 722, 'B' => 722, 'C' => 722, 'D' => 722, 'E' => 667, 'F' => 611, 'G' => 778, 'H' => 722,
@@ -190,10 +190,10 @@ class NotaLayoutBuilder
                     }
                     $line(20, 573.5, 74, self::GRAY, 'header');
                 }
-                $t(567.5 + $hdrDx, 45.7 + $hdrDy, $cfg['doc_title'], 8.5, ['bold' => true, 'align' => 'right', 'role' => 'header', 'group' => 'header']);
-                $t(567.5 + $hdrDx, 68.2 + $hdrDy, 'Tgl. Cetak : '.NotaFormatter::dateSlash($printed), 8.5, ['align' => 'right', 'role' => 'header', 'group' => 'header']);
+                $t(567.5 + $hdrDx, 42.0 + $hdrDy, $cfg['doc_title'], 8.5, ['bold' => true, 'align' => 'right', 'role' => 'header', 'group' => 'header']);
+                $t(567.5 + $hdrDx, 61.5 + $hdrDy, 'Tgl. Cetak : '.NotaFormatter::dateSlash($printed), 8.5, ['align' => 'right', 'role' => 'header', 'group' => 'header']);
                 if ($totalPages > 1) {
-                    $t(567.5 + $hdrDx, 84.8 + $hdrDy, 'Hal. '.($pi + 1).'/'.$totalPages, 8.5, ['align' => 'right', 'role' => 'header', 'group' => 'header']);
+                    $t(567.5 + $hdrDx, 82.0 + $hdrDy, 'Hal. '.($pi + 1).'/'.$totalPages, 8.5, ['align' => 'right', 'role' => 'header', 'group' => 'header']);
                 }
 
                 // ---- Kepada ----
@@ -233,10 +233,10 @@ class NotaLayoutBuilder
                     [502.0, 'Harga', 'right'],
                     [571.5, 'Subtotal', 'right'],
                 ] as [$hx, $hlabel, $halign]) {
-                    $t($hx, 169.2, $hlabel, 9.2, ['bold' => true, 'align' => $halign, 'group' => 'table']);
+                    $t($hx, 163.5, $hlabel, 9.0, ['bold' => true, 'align' => $halign, 'group' => 'table']);
                 }
                 $line(20, 573.5, 176.5, self::GRAY, 'table');
-                $itemsTopY = 186.7;
+                $itemsTopY = 181.5;
                 $tableBottomBaseY = 176.5;
             } else {
                 // Halaman lanjutan: langsung ke urutan produk tanpa mengulang header
@@ -283,9 +283,9 @@ class NotaLayoutBuilder
                 }
                 $summaryRows[] = ['Sisa/Kekurangan', NotaFormatter::money2($due), true];
 
-                $L = $tableBottomBaseY + $row * $count + ($compact ? 4.0 : 7.0);
-                $y0 = $L + ($compact ? 9.0 : 12.0);
-                $lineStep = $compact ? self::TOTAL_LINE_COMPACT : 11.2;
+                $L = $tableBottomBaseY + $row * $count + ($compact ? 9.0 : 10.0);
+                $y0 = $L + ($compact ? 6.0 : 10.0);
+                $lineStep = $compact ? self::TOTAL_LINE_COMPACT : 11.0;
                 $totSize = $compact ? 8.2 : 9.0;
                 $line(20, 573.5, $L, self::GRAY, 'totals');
 
@@ -307,10 +307,10 @@ class NotaLayoutBuilder
                     $t(145, $sigY, $cfg['signature_right'], $totSize, ['group' => 'signatures']);
                 }
                 if ($cfg['show_footer_notes']) {
-                    $F = max($y0 + count($summaryRows) * $lineStep + 4, $L + 74);
+                    $F = max($y0 + count($summaryRows) * $lineStep + 3, $L + 74);
                     $line(20, 569, $F, self::LIGHT, 'footer');
-                    $t(21.5, $F + 9.0, $s->footer_note, 8.0, ['maxWidth' => 545, 'group' => 'footer']);
-                    $t(21.5, $F + 19.5, $s->thanks_note, 8.0, ['maxWidth' => 545, 'group' => 'footer']);
+                    $t(21.5, $F + 4.5, $s->footer_note, 8.0, ['maxWidth' => 545, 'group' => 'footer']);
+                    $t(21.5, $F + 14.0, $s->thanks_note, 8.0, ['maxWidth' => 545, 'group' => 'footer']);
                 }
             }
 
