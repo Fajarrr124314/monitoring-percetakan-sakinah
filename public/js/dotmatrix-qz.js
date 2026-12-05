@@ -150,5 +150,26 @@ window.DotMatrixPrint = (function () {
         box.firstChild.textContent = msg;
     }
 
+    function updateDesktopButtonLabels() {
+        if (!window.SakinahDesktop || !window.SakinahDesktop.isDesktop) return;
+        document.querySelectorAll('a, button').forEach(function (el) {
+            if (!el.textContent) return;
+            const txt = el.textContent.trim();
+            if (txt === 'Cetak RAW LX-310 (QZ Tray)') {
+                el.textContent = 'Cetak RAW LX-310';
+            } else if (txt === 'Cetak Langsung QZ') {
+                el.textContent = 'Cetak Langsung LX-310';
+            } else if (txt === 'Cetak Sekarang (QZ Tray)') {
+                el.textContent = 'Cetak Sekarang (LX-310)';
+            }
+        });
+    }
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', updateDesktopButtonLabels);
+    } else {
+        updateDesktopButtonLabels();
+    }
+
     return { printViaQz, openPreviewModal };
 })();
