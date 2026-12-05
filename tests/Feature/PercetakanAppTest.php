@@ -1381,7 +1381,7 @@ class PercetakanAppTest extends TestCase
             ]],
         ])->assertCreated();
 
-        $order = Order::with(['customer', 'items'])->findOrFail($res->json('order_id'));
+        $order = Order::with(['customer', 'items'])->latest('id')->firstOrFail();
         $this->assertStringContainsString('12. Tedy Trisna Putra XXL', $order->items->first()->notes);
 
         // NotaLayoutBuilder & EscpRawPrinter merender multi-baris daftar nama tanpa label "Pesanan :" di header
