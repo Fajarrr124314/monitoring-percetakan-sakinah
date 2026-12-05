@@ -5,32 +5,32 @@
 @endphp
 
 <div class="overflow-x-auto">
-    <table class="w-full text-left text-xs">
-        <thead class="bg-[#3B2322] text-[11px] font-bold tracking-wide text-white">
+    <table class="w-full text-left text-[11px]">
+        <thead class="bg-[#3B2322] text-[10.5px] font-bold tracking-wide text-white">
             <tr>
-                <th class="px-3 py-2.5 text-center w-10">No</th>
-                <th class="px-3 py-2.5">No.Order</th>
-                <th class="px-3 py-2.5">Tgl.Order</th>
-                <th class="px-3 py-2.5">Estimasi</th>
-                <th class="px-3 py-2.5">Pelanggan</th>
-                <th class="px-3 py-2.5">NoTelp</th>
-                <th class="px-3 py-2.5 text-right">Jml Total</th>
-                <th class="px-3 py-2.5">Pembayaran</th>
-                <th class="px-3 py-2.5">Status</th>
-                <th class="px-3 py-2.5">Keterangan</th>
-                <th class="px-3 py-2.5 text-right">Aksi</th>
+                <th class="px-1.5 py-2 text-center w-8">No</th>
+                <th class="px-2 py-2">No.Order</th>
+                <th class="px-2 py-2">Tgl.Order</th>
+                <th class="px-2 py-2">Estimasi</th>
+                <th class="px-2 py-2">Pelanggan</th>
+                <th class="px-2 py-2">NoTelp</th>
+                <th class="px-2 py-2 text-right">Jml Total</th>
+                <th class="px-2 py-2">Pembayaran</th>
+                <th class="px-2 py-2">Status</th>
+                <th class="px-2 py-2">Keterangan</th>
+                <th class="px-2 py-2 text-right">Aksi</th>
             </tr>
         </thead>
         <tbody class="divide-y divide-[#EFE9E0]">
             @forelse ($rows as $idx => $o)
                 <tr class="hover:bg-[#FAF7F2]">
-                    <td class="px-3 py-2.5 text-center font-mono text-[#6E5C59]">{{ $offset + $idx + 1 }}</td>
-                    <td class="px-3 py-2.5 font-mono font-bold text-[#241414] whitespace-nowrap">
+                    <td class="px-1.5 py-2 text-center font-mono text-[#6E5C59]">{{ $offset + $idx + 1 }}</td>
+                    <td class="px-2 py-2 font-mono font-bold text-[#241414] whitespace-nowrap">
                         <a href="{{ route('orders.show', $o) }}" class="hover:text-[#0E94D4] hover:underline">{{ $o->order_no }}</a>
                     </td>
-                    <td class="px-3 py-2.5 whitespace-nowrap text-[#4B3B38]">{{ NotaFormatter::dateNota($o->order_date) }}</td>
-                    <td class="px-3 py-2.5 whitespace-nowrap text-[#4B3B38]">{{ $o->due_at ? NotaFormatter::dateNota($o->due_at) : '-' }}</td>
-                    <td class="px-3 py-2.5 font-semibold text-[#241414]">
+                    <td class="px-2 py-2 whitespace-nowrap text-[#4B3B38]">{{ NotaFormatter::dateNota($o->order_date) }}</td>
+                    <td class="px-2 py-2 whitespace-nowrap text-[#4B3B38]">{{ $o->due_at ? NotaFormatter::dateNota($o->due_at) : '-' }}</td>
+                    <td class="px-2 py-2 font-semibold text-[#241414] max-w-[125px]">
                         @if ($o->customer)
                             <a href="{{ route('orders.index', array_merge(request()->query(), ['customer_id' => $o->customer_id, 'page' => null])) }}"
                                title="Saring semua pesanan {{ $o->customer->name }}"
@@ -41,9 +41,9 @@
                             -
                         @endif
                     </td>
-                    <td class="px-3 py-2.5 font-mono text-[#6E5C59] whitespace-nowrap">
+                    <td class="px-2 py-2 font-mono text-[#6E5C59] whitespace-nowrap">
                         @if ($o->contact_phone !== '')
-                            <div class="inline-flex items-center gap-1.5">
+                            <div class="inline-flex items-center gap-1">
                                 <span>{{ $o->contact_phone }}</span>
                                 @if ($rowWa = NotaFormatter::orderWhatsappUrl($o))
                                     <a href="{{ $rowWa }}"
@@ -51,7 +51,7 @@
                                        rel="noopener noreferrer"
                                        title="WhatsApp {{ $o->customer?->name ?? 'Konsumen' }} ({{ $o->contact_phone }})"
                                        class="inline-flex items-center justify-center rounded-md bg-[#25D366] p-1 text-white hover:bg-[#1EBE5D] transition">
-                                        @include('partials.whatsapp-icon', ['class' => 'h-3 w-3'])
+                                        @include('partials.whatsapp-icon', ['class' => 'h-2.5 w-2.5'])
                                     </a>
                                 @endif
                             </div>
@@ -59,8 +59,8 @@
                             -
                         @endif
                     </td>
-                    <td class="px-3 py-2.5 text-right font-mono font-bold text-[#241414] tabular-nums whitespace-nowrap">{{ NotaFormatter::money($o->total) }}</td>
-                    <td class="px-3 py-2.5 whitespace-nowrap">
+                    <td class="px-2 py-2 text-right font-mono font-bold text-[#241414] tabular-nums whitespace-nowrap">{{ NotaFormatter::money($o->total) }}</td>
+                    <td class="px-2 py-2 whitespace-nowrap">
                         @if ($o->status === 'batal')
                             <span class="rounded-full border border-rose-200 bg-rose-50 px-2 py-0.5 text-[10px] font-bold text-rose-700">Batal</span>
                         @else
@@ -74,22 +74,22 @@
                                     <select name="payment_status"
                                             onchange="this.form.submit()"
                                             aria-label="Status Pembayaran {{ $o->order_no }}"
-                                            class="cursor-pointer rounded-lg border px-2 py-1 text-[11px] font-bold transition focus:outline-none {{ $isLunas ? 'border-emerald-300 bg-emerald-50 text-emerald-800' : 'border-amber-300 bg-amber-50 text-amber-900' }}">
+                                            class="cursor-pointer rounded-md border px-1.5 py-0.5 text-[10.5px] font-bold transition focus:outline-none {{ $isLunas ? 'border-emerald-300 bg-emerald-50 text-emerald-800' : 'border-amber-300 bg-amber-50 text-amber-900' }}">
                                         <option value="belum" @selected(! $isLunas)>Belum Lunas</option>
                                         <option value="lunas" @selected($isLunas)>Lunas</option>
                                     </select>
                                 </form>
                             @else
-                                <span class="inline-flex rounded-lg border border-emerald-300 bg-emerald-50 px-2 py-1 text-[11px] font-bold text-emerald-800">Lunas</span>
+                                <span class="inline-flex rounded-md border border-emerald-300 bg-emerald-50 px-1.5 py-0.5 text-[10.5px] font-bold text-emerald-800">Lunas</span>
                             @endif
                             @if ($o->due > 0)
-                                <div class="mt-0.5 font-mono text-[10px] font-semibold text-[#B80C6E]">
+                                <div class="mt-0.5 font-mono text-[9.5px] font-semibold text-[#B80C6E]">
                                     Sisa {{ NotaFormatter::money($o->due) }}
                                 </div>
                             @endif
                         @endif
                     </td>
-                    <td class="px-3 py-2.5 whitespace-nowrap">
+                    <td class="px-2 py-2 whitespace-nowrap">
                         @php
                             $statusSelectClasses = [
                                 'order' => 'border-sky-300 bg-sky-50 text-sky-900',
@@ -106,20 +106,20 @@
                             <select name="status"
                                     onchange="this.form.submit()"
                                     aria-label="Status Produksi {{ $o->order_no }}"
-                                    class="cursor-pointer rounded-lg border px-2 py-1 text-[11px] font-bold transition focus:outline-none {{ $statusSelectClasses[$o->status] ?? 'border-[#DDD5CA] bg-white text-[#241414]' }}">
+                                    class="cursor-pointer rounded-md border px-1.5 py-0.5 text-[10.5px] font-bold transition focus:outline-none {{ $statusSelectClasses[$o->status] ?? 'border-[#DDD5CA] bg-white text-[#241414]' }}">
                                 @foreach (Order::STATUSES as $stKey => $stLbl)
                                     <option value="{{ $stKey }}" @selected($o->status === $stKey)>{{ $stLbl }}</option>
                                 @endforeach
                             </select>
                         </form>
                     </td>
-                    <td class="px-3 py-2.5 text-[#5C4B48] max-w-[230px] truncate">{{ $o->status_note ?: Order::defaultStatusNote($o->status) }}</td>
-                    <td class="px-3 py-2.5 text-right whitespace-nowrap">
-                        <div class="inline-flex items-center gap-1.5">
-                            <a href="{{ route('orders.show', $o) }}" class="rounded-md border border-[#DDD5CA] bg-white px-2 py-1 text-[11px] font-semibold text-[#3B2322] hover:bg-[#FAF7F2]">Nota</a>
-                            <a href="{{ route('orders.surat-jalan', $o) }}" class="rounded-md border border-sky-200 bg-sky-50 px-2 py-1 text-[11px] font-semibold text-[#0E82C4] hover:bg-sky-100">SJ</a>
+                    <td class="px-2 py-2 text-[#5C4B48] max-w-[140px] truncate" title="{{ $o->status_note ?: Order::defaultStatusNote($o->status) }}">{{ $o->status_note ?: Order::defaultStatusNote($o->status) }}</td>
+                    <td class="px-2 py-2 text-right whitespace-nowrap">
+                        <div class="inline-flex items-center gap-1">
+                            <a href="{{ route('orders.show', $o) }}" class="rounded border border-[#DDD5CA] bg-white px-1.5 py-0.5 text-[10.5px] font-semibold text-[#3B2322] hover:bg-[#FAF7F2]">Nota</a>
+                            <a href="{{ route('orders.surat-jalan', $o) }}" class="rounded border border-sky-200 bg-sky-50 px-1.5 py-0.5 text-[10.5px] font-semibold text-[#0E82C4] hover:bg-sky-100">SJ</a>
                             @if (auth()->user()?->isAdmin())
-                                <a href="{{ route('orders.edit', $o) }}" class="rounded-md border border-[#DDD5CA] bg-white px-2 py-1 text-[11px] font-semibold text-[#0E94D4] hover:bg-sky-50">Edit</a>
+                                <a href="{{ route('orders.edit', $o) }}" class="rounded border border-[#DDD5CA] bg-white px-1.5 py-0.5 text-[10.5px] font-semibold text-[#0E94D4] hover:bg-sky-50">Edit</a>
                                 <form method="POST"
                                       action="{{ route('orders.destroy', $o) }}"
                                       class="inline"
@@ -131,7 +131,7 @@
                                       data-confirm-tone="danger">
                                     @csrf
                                     @method('DELETE')
-                                    <button type="submit" class="rounded-md border border-rose-200 bg-white px-2 py-1 text-[11px] font-semibold text-rose-700 hover:bg-rose-50 cursor-pointer">Hapus</button>
+                                    <button type="submit" class="rounded border border-rose-200 bg-white px-1.5 py-0.5 text-[10.5px] font-semibold text-rose-700 hover:bg-rose-50 cursor-pointer">Hapus</button>
                                 </form>
                             @endif
                         </div>
