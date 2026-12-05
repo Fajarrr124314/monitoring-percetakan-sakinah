@@ -1193,7 +1193,7 @@ class PercetakanAppTest extends TestCase
         $this->assertStringContainsString('Nama Item', $notaRes->json('preview'));
 
         if (function_exists('imagecreatefromstring') && is_file(public_path('images/logo-nota-default.png'))) {
-            $this->assertStringContainsString("\x1B\x2A\x01", $raw);
+            $this->assertStringContainsString("\x1B\x2A\x00", $raw);
             $this->assertStringStartsWith('data:image/png;base64,', (string) $notaRes->json('logo_preview'));
         }
 

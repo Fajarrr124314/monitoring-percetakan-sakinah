@@ -87,38 +87,53 @@ class EscpRawPrinter
                 $biz = $this->ascii($s->business_name);
                 $rightTitle = $docTitle.($totalPages > 1 ? ' (Hal. '.($pi + 1).'/'.$totalPages.')' : '');
                 $showLogo = $cfg['show_header_kop'] && ($cfg['show_logo'] ?? true) && ! in_array('logo', $cfg['hidden_elements'] ?? [], true);
-                $logoData = $showLogo ? $this->buildEscpLogoData($s, 108, 32) : ['bands' => [], 'preview_data_uri' => null];
+                // 40 px tinggi @ 72 DPI = 0.556" (5 band x 8 pin); lebar dihitung di 60 DPI agar 1:1 anti-gepeng
+                $logoData = $showLogo ? $this->buildEscpLogoData($s, 40) : ['bands' => [], 'cols' => 0, 'preview_data_uri' => null];
 
                 if ($logoData['bands'] !== []) {
                     $logoPreview = $logoData['preview_data_uri'];
-                    $kopWidth = 69; // 108px / 120dpi = 0.9" (9 kolom) + 2 spasi = 11 kolom -> sisa 69 kolom
-                    $kopLines = [
-                        [$this->lr($biz, $rightTitle, $kopWidth), true],
-                        $cfg['show_header_kop']
-                            ? [$this->lr($this->cut($this->ascii($s->address), 44), 'Tgl. Cetak : '.NotaFormatter::dateSlash($printed), $kopWidth), false]
-                            : [$this->lr('', 'Tgl. Cetak : '.NotaFormatter::dateSlash($printed), $kopWidth), false],
-                    ];
-                    $contact = implode(' - ', array_filter([$s->phone, $s->email]));
-                    if ($cfg['show_header_kop'] && $contact !== '') {
-                        $kopLines[] = [$this->cut('Tlp/Email : '.$this->ascii($contact), $kopWidth), false];
-                    }
-                    if ($cfg['show_header_kop'] && ($cfg['show_tagline'] ?? true) && trim((string) $s->tagline) !== '') {
-                        $kopLines[] = [$this->cut($this->ascii($s->tagline), $kopWidth), false];
-                    }
+                    $padCols = $logoData['cols'] + 2;
+                    $kopWidth = max(40, self::COLS - $padCols);
 
-                    $rows = max(count($logoData['bands']), count($kopLines));
+                    $addrWrapped = $cfg['show_header_kop'] ? $this->wrapText($this->ascii($s->address), max(20, $kopWidth - 24)) : [];
+                    $addrLine = $addrWrapped[0] ?? '';
+                    $contact = implode(' - ', array_filter([$s->phone, $s->email]));
+                    $contactWrapped = ($cfg['show_header_kop'] && $contact !== '') ? $this->wrapText($contact, $kopWidth) : [];
+
+                    // Cetak teks pada band 0, 2, 4 (jarak 16/72" agar tidak dempet vertikal), lalu sisa info di bawahnya
+                    $kopByBand = [
+                        0 => [$this->lr($biz, $rightTitle, $kopWidth), true],
+                        2 => [$this->lr($addrLine, 'Tgl. Cetak : '.NotaFormatter::dateSlash($printed), $kopWidth), false],
+                        4 => [$contactWrapped[0] ?? '', false],
+                    ];
+
+                    $rows = max(count($logoData['bands']), 5);
                     $rawKop = [];
-                    // ESC $ 66 0 = lompat ke posisi absolut 1.10" (kolom 12) agar teks kop 100% lurus vertikal
-                    $absCol12 = self::ESC."\x24\x42\x00";
                     for ($ki = 0; $ki < $rows; $ki++) {
                         $band = $logoData['bands'][$ki] ?? null;
-                        [$txt, $isBold] = $kopLines[$ki] ?? ['', false];
-                        $prvLines[] = str_repeat(' ', 11).$txt;
-                        $prefix = ($band ?? '').$absCol12;
-                        $rawKop[] = $prefix.($isBold ? self::BOLD_ON.$txt.self::BOLD_OFF : $txt);
+                        [$txt, $isBold] = $kopByBand[$ki] ?? ['', false];
+                        if ($txt !== '') {
+                            $prvLines[] = str_repeat(' ', $padCols).$txt;
+                        }
+                        if ($band !== null) {
+                            $lineRaw = $txt !== ''
+                                ? $band.'  '.($isBold ? self::BOLD_ON.$txt.self::BOLD_OFF : $txt)
+                                : $band;
+                            $rawKop[] = $lineRaw;
+                        } elseif ($txt !== '') {
+                            $rawKop[] = str_repeat(' ', $padCols).($isBold ? self::BOLD_ON.$txt.self::BOLD_OFF : $txt);
+                        }
                     }
-                    // ESC 3 30 (30/216" = 10/72"): beri napas antarbaris teks kop agar tidak berdempetan
-                    $rawLines[] = "\x1B\x33\x1E".implode(self::CRLF, $rawKop).self::CRLF."\x1B\x32";
+                    // ESC 3 24 (24/216" = 8/72"): strip logo menyatu sempurna tanpa garis putih, lalu ESC 2 (6 LPI)
+                    $rawLines[] = "\x1B\x33\x18".implode(self::CRLF, $rawKop).self::CRLF."\x1B\x32";
+
+                    // Baris lanjutan kontak (email) atau tagline di bawah logo memakai lebar penuh 80 kolom
+                    for ($ci = 1; $ci < count($contactWrapped); $ci++) {
+                        $emit(str_repeat(' ', $padCols).$contactWrapped[$ci]);
+                    }
+                    if ($cfg['show_header_kop'] && ($cfg['show_tagline'] ?? true) && trim((string) $s->tagline) !== '') {
+                        $emit($this->cut($this->ascii($s->tagline), self::COLS));
+                    }
                 } else {
                     $emit(
                         $this->lr($biz, $rightTitle),
@@ -132,7 +147,9 @@ class EscpRawPrinter
                         }
                         $contact = implode(' - ', array_filter([$s->phone, $s->email]));
                         if ($contact !== '') {
-                            $emit($this->cut('Tlp/Email : '.$this->ascii($contact), self::COLS));
+                            foreach ($this->wrapText('Tlp/Email : '.$contact, self::COLS) as $cl) {
+                                $emit($cl);
+                            }
                         }
                     }
                 }
@@ -327,42 +344,41 @@ class EscpRawPrinter
 
         $logoPreview = null;
         $showLogo = $cfg['show_header_kop'] && ($cfg['show_logo'] ?? true) && ! in_array('logo', $cfg['hidden_elements'] ?? [], true);
-        $logoData = $showLogo ? $this->buildEscpLogoData($s, 108, 32) : ['bands' => [], 'preview_data_uri' => null];
+        $logoData = $showLogo ? $this->buildEscpLogoData($s, 40) : ['bands' => [], 'cols' => 0, 'preview_data_uri' => null];
         $contact = implode(' - ', array_filter([$s->phone, $s->email]));
 
         if ($logoData['bands'] !== []) {
             $logoPreview = $logoData['preview_data_uri'];
-            $kopWidth = 69;
-            $kopLines = [
-                [$this->lr($this->ascii($s->business_name), 'SURAT JALAN', $kopWidth), true],
-                [
-                    $this->lr(
-                        trim((string) $s->address) !== '' ? $this->cut($this->ascii($s->address), 44) : '',
-                        'No : '.$this->ascii($sjNumber),
-                        $kopWidth
-                    ),
-                    false,
-                ],
-                [
-                    $this->lr(
-                        $contact !== '' ? $this->cut('Tlp/Email : '.$this->ascii($contact), 45) : '',
-                        'Tgl: '.$printed->format('d/m/Y H:i'),
-                        $kopWidth
-                    ),
-                    false,
-                ],
+            $padCols = $logoData['cols'] + 2;
+            $kopWidth = max(40, self::COLS - $padCols);
+            $addrLine = trim((string) $s->address) !== '' ? $this->cut($this->ascii($s->address), max(20, $kopWidth - 20)) : '';
+            $contactWrapped = $contact !== '' ? $this->wrapText($contact, max(20, $kopWidth - 22)) : [];
+
+            $kopByBand = [
+                0 => [$this->lr($this->ascii($s->business_name), 'SURAT JALAN', $kopWidth), true],
+                2 => [$this->lr($addrLine, 'No : '.$this->ascii($sjNumber), $kopWidth), false],
+                4 => [$this->lr($contactWrapped[0] ?? '', 'Tgl: '.$printed->format('d/m/Y H:i'), $kopWidth), false],
             ];
-            $rows = max(count($logoData['bands']), count($kopLines));
+            $rows = max(count($logoData['bands']), 5);
             $rawKop = [];
-            $absCol12 = self::ESC."\x24\x42\x00";
             for ($ki = 0; $ki < $rows; $ki++) {
                 $band = $logoData['bands'][$ki] ?? null;
-                [$txt, $isBold] = $kopLines[$ki] ?? ['', false];
-                $prvLines[] = str_repeat(' ', 11).$txt;
-                $prefix = ($band ?? '').$absCol12;
-                $rawKop[] = $prefix.($isBold ? self::BOLD_ON.$txt.self::BOLD_OFF : $txt);
+                [$txt, $isBold] = $kopByBand[$ki] ?? ['', false];
+                if ($txt !== '') {
+                    $prvLines[] = str_repeat(' ', $padCols).$txt;
+                }
+                if ($band !== null) {
+                    $rawKop[] = $txt !== ''
+                        ? $band.'  '.($isBold ? self::BOLD_ON.$txt.self::BOLD_OFF : $txt)
+                        : $band;
+                } elseif ($txt !== '') {
+                    $rawKop[] = str_repeat(' ', $padCols).($isBold ? self::BOLD_ON.$txt.self::BOLD_OFF : $txt);
+                }
             }
-            $rawLines[] = "\x1B\x33\x1E".implode(self::CRLF, $rawKop).self::CRLF."\x1B\x32";
+            $rawLines[] = "\x1B\x33\x18".implode(self::CRLF, $rawKop).self::CRLF."\x1B\x32";
+            for ($ci = 1; $ci < count($contactWrapped); $ci++) {
+                $emit(str_repeat(' ', $padCols).$contactWrapped[$ci]);
+            }
         } else {
             $emit($this->lr($this->ascii($s->business_name), 'SURAT JALAN'), self::BOLD_ON.$this->lr($this->ascii($s->business_name), 'SURAT JALAN').self::BOLD_OFF);
             if (trim((string) $s->address) !== '') {
@@ -567,15 +583,15 @@ class EscpRawPrinter
     }
 
     /**
-     * Mengubah file logo toko menjadi strip bit-image ESC/P (ESC * m=1, 120 DPI)
-     * sekaligus PNG 1-bit hitam-putih untuk pratinjau akurat di browser.
+     * Mengubah file logo toko menjadi strip bit-image ESC/P (ESC * m=0, 60 DPI H x 72 DPI V)
+     * dengan rasio fisik 1:1 agar logo TIDAK gepeng dan setiap strip lebarnya seragam.
      *
-     * @return array{bands: string[], preview_data_uri: ?string}
+     * @return array{bands: string[], cols: int, preview_data_uri: ?string}
      */
-    private function buildEscpLogoData(Setting $s, int $maxW = 200, int $maxH = 48): array
+    private function buildEscpLogoData(Setting $s, int $targetHeightPx = 40): array
     {
         if (! function_exists('imagecreatefromstring')) {
-            return ['bands' => [], 'preview_data_uri' => null];
+            return ['bands' => [], 'cols' => 0, 'preview_data_uri' => null];
         }
 
         $path = $s->logo_path
@@ -585,17 +601,17 @@ class EscpRawPrinter
             $path = public_path('images/logo-nota-default.png');
         }
         if (! is_file($path)) {
-            return ['bands' => [], 'preview_data_uri' => null];
+            return ['bands' => [], 'cols' => 0, 'preview_data_uri' => null];
         }
 
         $bin = @file_get_contents($path);
         if ($bin === false || $bin === '') {
-            return ['bands' => [], 'preview_data_uri' => null];
+            return ['bands' => [], 'cols' => 0, 'preview_data_uri' => null];
         }
 
         $src = @imagecreatefromstring($bin);
         if ($src === false) {
-            return ['bands' => [], 'preview_data_uri' => null];
+            return ['bands' => [], 'cols' => 0, 'preview_data_uri' => null];
         }
 
         $srcW = imagesx($src);
@@ -603,17 +619,16 @@ class EscpRawPrinter
         if ($srcW <= 0 || $srcH <= 0) {
             imagedestroy($src);
 
-            return ['bands' => [], 'preview_data_uri' => null];
+            return ['bands' => [], 'cols' => 0, 'preview_data_uri' => null];
         }
 
-        // Target kompak untuk kop kiri atas: maks 200 x 48 px (6 band x 8 pin, ~0.66" tinggi)
         $whiteCanvas = imagecreatetruecolor($srcW, $srcH);
         $bgWhite = imagecolorallocate($whiteCanvas, 255, 255, 255);
         imagefill($whiteCanvas, 0, 0, $bgWhite);
         imagecopy($whiteCanvas, $src, 0, 0, 0, 0, $srcW, $srcH);
         imagedestroy($src);
 
-        // Auto-crop margin putih/transparan agar ikon logo tampil penuh dan tidak kekecilan
+        // Auto-crop margin putih/transparan agar ikon logo tampil penuh
         $minX = $srcW;
         $minY = $srcH;
         $maxX = -1;
@@ -652,17 +667,29 @@ class EscpRawPrinter
             $cropH = $srcH;
         }
 
-        $scale = min($maxW / $cropW, $maxH / $cropH, 1.0);
-        $dstW = max(1, (int) round($cropW * $scale));
-        $dstH = max(1, (int) round($cropH * $scale));
+        // Hitung ukuran fisik tepat: ESC * m=0 = 60 DPI horizontal, 72 DPI vertikal -> 1:1 proporsional di kertas
+        $dstH = max(16, min(48, $targetHeightPx));
+        $physH = $dstH / 72.0;
+        $physW = $physH * ($cropW / max(1, $cropH));
+        // Batasi maks 1.0 inci (60 px = 10 kolom) agar teks kop kanan leluasa
+        if ($physW > 1.0) {
+            $physW = 1.0;
+            $dstH = max(16, (int) round(($physW * ($cropH / max(1, $cropW))) * 72.0));
+        }
+        // Bulatkan lebar ke kelipatan 6 px (= 0.1 inci = tepat 1 kolom 10 CPI!) agar tidak zig-zag
+        $cols = max(4, (int) ceil(($physW * 60.0) / 6.0));
+        $dstW = $cols * 6;
+        $drawW = max(1, (int) round($physW * 60.0));
 
         $canvas = imagecreatetruecolor($dstW, $dstH);
         $white = imagecolorallocate($canvas, 255, 255, 255);
         imagefill($canvas, 0, 0, $white);
-        imagecopyresampled($canvas, $whiteCanvas, 0, 0, $cropX, $cropY, $dstW, $dstH, $cropW, $cropH);
+        imagecopyresampled($canvas, $whiteCanvas, 0, 0, $cropX, $cropY, $drawW, $dstH, $cropW, $cropH);
         imagedestroy($whiteCanvas);
 
-        $mono = imagecreatetruecolor($dstW, $dstH);
+        // Buat preview PNG 1:1 (skala 72 DPI agar di layar persis proporsional dengan kertas!)
+        $prevW = max(1, (int) round($drawW * (72.0 / 60.0)));
+        $mono = imagecreatetruecolor($drawW, $dstH);
         $mWhite = imagecolorallocate($mono, 255, 255, 255);
         $mBlack = imagecolorallocate($mono, 0, 0, 0);
         imagefill($mono, 0, 0, $mWhite);
@@ -682,42 +709,40 @@ class EscpRawPrinter
                         $bl = $rgb & 0xFF;
                         $lum = 0.299 * $r + 0.587 * $g + 0.114 * $bl;
                         $isColored = min($r, $g, $bl) < 225;
-                        // Warna gelap -> hitam pekat; warna cerah (mis. Kuning) -> titik halus 50% agar bentuk logo utuh
                         $strike = $lum < 155
                             || ($isColored && $lum < 210 && (($x + $y) % 2 === 0))
                             || ($isColored && $lum >= 210 && ($x % 2 === 0) && ($y % 2 === 0));
                         if ($strike) {
                             $byte |= (1 << (7 - $bit));
-                            imagesetpixel($mono, $x, $y, $mBlack);
+                            if ($x < $drawW) {
+                                imagesetpixel($mono, $x, $y, $mBlack);
+                            }
                         }
                     }
                 }
                 $colBytes .= chr($byte);
             }
-
-            // Pangkas byte kosong di kanan agar printhead tidak jalan sia-sia
-            $trimmed = rtrim($colBytes, "\x00");
-            if ($trimmed === '') {
-                continue;
-            }
-            $bw = strlen($trimmed);
-            $bands[] = self::ESC."\x2A\x01".chr($bw % 256).chr(intdiv($bw, 256)).$trimmed;
+            // Jangan pangkas $colBytes agar semua band lebarnya persis $dstW (= $cols kolom 10 CPI)
+            $bands[] = self::ESC."\x2A\x00".chr($dstW % 256).chr(intdiv($dstW, 256)).$colBytes;
         }
 
         imagedestroy($canvas);
 
         $previewDataUri = null;
         if ($bands !== []) {
+            $monoProp = imagecreatetruecolor($prevW, $dstH);
+            imagecopyresampled($monoProp, $mono, 0, 0, 0, 0, $prevW, $dstH, $drawW, $dstH);
             ob_start();
-            imagepng($mono);
+            imagepng($monoProp);
             $pngBin = ob_get_clean();
+            imagedestroy($monoProp);
             if (is_string($pngBin) && $pngBin !== '') {
                 $previewDataUri = 'data:image/png;base64,'.base64_encode($pngBin);
             }
         }
         imagedestroy($mono);
 
-        return ['bands' => $bands, 'preview_data_uri' => $previewDataUri];
+        return ['bands' => $bands, 'cols' => $cols, 'preview_data_uri' => $previewDataUri];
     }
 
     /** Konversi string UTF-8 menjadi ASCII 7-bit murni agar aman di semua firmware Epson LX-310. */
