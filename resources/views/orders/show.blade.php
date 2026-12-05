@@ -38,11 +38,14 @@
                 <a href="{{ route('orders.edit', $order) }}" class="btn-paper">Edit Order</a>
             @endif
             <button type="button" onclick="window.print()" class="btn-espresso">Cetak Browser (Print)</button>
-            <button type="button" onclick="DotMatrixPrint.printViaQz('{{ route('orders.raw-escp', $order) }}', this)" class="btn-sakinah" title="Cetak tajam langsung ke Epson LX-310 lewat QZ Tray (font hardware printer)">
+            <a href="{{ route('orders.raw-preview', $order) }}" target="_blank" rel="noopener" class="btn-sakinah" title="Buka tab pratinjau logo 1-bit & teks 80 kolom lalu cetak lewat QZ Tray">
                 Cetak RAW LX-310 (QZ Tray)
+            </a>
+            <button type="button" onclick="DotMatrixPrint.printViaQz('{{ route('orders.raw-escp', $order) }}', this)" class="btn-paper" title="Langsung kirim ESC/P ke Epson LX-310 lewat QZ Tray tanpa buka tab pratinjau">
+                Cetak Langsung QZ
             </button>
-            <button type="button" onclick="DotMatrixPrint.openPreviewModal('{{ route('orders.raw-escp', $order) }}')" class="btn-paper" title="Lihat pratinjau teks 96 kolom atau unduh file .prn">
-                Pratinjau / .PRN
+            <button type="button" onclick="DotMatrixPrint.openPreviewModal('{{ route('orders.raw-escp', $order) }}')" class="btn-paper" title="Lihat pratinjau modal atau unduh file .prn">
+                Unduh .PRN
             </button>
             <form method="POST" action="{{ route('orders.raw-windows', $order) }}" class="inline">
                 @csrf

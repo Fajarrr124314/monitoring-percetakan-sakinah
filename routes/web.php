@@ -34,9 +34,11 @@ Route::middleware(['auth', 'active'])->group(function () {
     Route::post('/orders/{order}/status', [OrderController::class, 'updateStatus'])->middleware('menu:orders_index,monitor')->name('orders.status');
     Route::post('/orders/{order}/payment', [OrderController::class, 'recordPayment'])->middleware('menu:orders_index,receivables')->name('orders.payment');
     Route::get('/orders/{order}/pdf', [OrderController::class, 'pdf'])->middleware('menu:orders_index,orders_create,customers,reports')->name('orders.pdf');
+    Route::get('/orders/{order}/raw-preview', [OrderController::class, 'rawPreview'])->middleware('menu:orders_index,orders_create,customers')->name('orders.raw-preview');
     Route::get('/orders/{order}/raw-escp', [OrderController::class, 'rawEscp'])->middleware('menu:orders_index,orders_create,customers')->name('orders.raw-escp');
     Route::post('/orders/{order}/raw-windows', [OrderController::class, 'printWindows'])->middleware('menu:orders_index,orders_create,customers')->name('orders.raw-windows');
     Route::get('/orders/{order}/surat-jalan', [OrderController::class, 'suratJalan'])->middleware('menu:orders_index,orders_create,customers')->name('orders.surat-jalan');
+    Route::get('/orders/{order}/surat-jalan/raw-preview', [OrderController::class, 'rawSuratJalanPreview'])->middleware('menu:orders_index,orders_create,customers')->name('orders.surat-jalan.raw-preview');
     Route::get('/orders/{order}/surat-jalan/raw-escp', [OrderController::class, 'rawSuratJalanEscp'])->middleware('menu:orders_index,orders_create,customers')->name('orders.surat-jalan.raw-escp');
     Route::post('/orders/{order}/surat-jalan/raw-windows', [OrderController::class, 'printSuratJalanWindows'])->middleware('menu:orders_index,orders_create,customers')->name('orders.surat-jalan.raw-windows');
 
@@ -52,6 +54,7 @@ Route::middleware(['auth', 'active'])->group(function () {
     // Master Pelanggan (termasuk Surat Jalan per pelanggan)
     Route::resource('customers', CustomerController::class)->only(['index', 'store', 'update'])->middleware('menu:customers');
     Route::get('/customers/{customer}/surat-jalan', [CustomerController::class, 'suratJalan'])->middleware('menu:customers')->name('customers.surat-jalan');
+    Route::get('/customers/{customer}/surat-jalan/raw-preview', [CustomerController::class, 'rawSuratJalanPreview'])->middleware('menu:customers')->name('customers.surat-jalan.raw-preview');
     Route::get('/customers/{customer}/surat-jalan/raw-escp', [CustomerController::class, 'rawSuratJalanEscp'])->middleware('menu:customers')->name('customers.surat-jalan.raw-escp');
     Route::post('/customers/{customer}/surat-jalan/raw-windows', [CustomerController::class, 'printSuratJalanWindows'])->middleware('menu:customers')->name('customers.surat-jalan.raw-windows');
 

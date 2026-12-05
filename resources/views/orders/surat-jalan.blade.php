@@ -15,12 +15,17 @@
         </div>
         <div class="flex flex-wrap items-center gap-2">
             <button type="button" onclick="window.print()" class="btn-espresso">Cetak Browser (Print)</button>
-            @if (!empty($rawEscpUrl))
-                <button type="button" onclick="DotMatrixPrint.printViaQz('{{ $rawEscpUrl }}', this)" class="btn-sakinah">
+            @if (!empty($rawPreviewUrl))
+                <a href="{{ $rawPreviewUrl }}" target="_blank" rel="noopener" class="btn-sakinah">
                     Cetak RAW LX-310 (QZ Tray)
+                </a>
+            @endif
+            @if (!empty($rawEscpUrl))
+                <button type="button" onclick="DotMatrixPrint.printViaQz('{{ $rawEscpUrl }}', this)" class="btn-paper">
+                    Cetak Langsung QZ
                 </button>
                 <button type="button" onclick="DotMatrixPrint.openPreviewModal('{{ $rawEscpUrl }}')" class="btn-paper">
-                    Pratinjau / .PRN
+                    Unduh .PRN
                 </button>
             @endif
             @if (!empty($rawWindowsUrl))

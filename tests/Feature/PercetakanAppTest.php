@@ -1224,15 +1224,30 @@ class PercetakanAppTest extends TestCase
             ->assertJson(['ok' => true]);
         $this->assertStringContainsString('SURAT JALAN', $custSjRes->json('preview'));
 
-        // Tombol & script QZ Tray tersedia di halaman Nota & Surat Jalan
+        // Tombol & script QZ Tray + halaman tab pratinjau logo 1-bit tersedia di Nota & Surat Jalan
         $this->get("/orders/{$order->id}")
             ->assertOk()
             ->assertSee('Cetak RAW LX-310 (QZ Tray)')
+            ->assertSee("/orders/{$order->id}/raw-preview")
             ->assertSee('qz-tray.js');
         $this->get("/orders/{$order->id}/surat-jalan")
             ->assertOk()
             ->assertSee('Cetak RAW LX-310 (QZ Tray)')
+            ->assertSee("/orders/{$order->id}/surat-jalan/raw-preview")
             ->assertSee('dotmatrix-qz.js');
+
+        $this->get("/orders/{$order->id}/raw-preview")
+            ->assertOk()
+            ->assertSee('Cetak Sekarang (QZ Tray)')
+            ->assertSee('data:image/png;base64,')
+            ->assertSee($order->order_no);
+        $this->get("/orders/{$order->id}/surat-jalan/raw-preview")
+            ->assertOk()
+            ->assertSee('SURAT JALAN')
+            ->assertSee('data:image/png;base64,');
+        $this->get("/customers/{$cust->id}/surat-jalan/raw-preview")
+            ->assertOk()
+            ->assertSee('SURAT JALAN');
     }
 
     public function test_multipage_nota_skips_repeated_header_and_stacks_totals_vertically(): void

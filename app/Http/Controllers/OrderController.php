@@ -846,7 +846,43 @@ class OrderController extends Controller
             'sjNumber' => 'SJ-'.$order->order_no,
             'totalItemsCount' => $order->items->count(),
             'rawEscpUrl' => route('orders.surat-jalan.raw-escp', $order),
+            'rawPreviewUrl' => route('orders.surat-jalan.raw-preview', $order),
             'rawWindowsUrl' => route('orders.surat-jalan.raw-windows', $order),
+        ]);
+    }
+
+    public function rawPreview(Order $order, EscpRawPrinter $escp)
+    {
+        $settings = Setting::current();
+        $res = $escp->formatNota($order, $settings, now('Asia/Jakarta'));
+
+        return view('orders.raw-preview', [
+            'title' => 'Pratinjau RAW LX-310 — '.($order->order_no ?: ('Nota #'.$order->id)),
+            'subtitle' => ($order->customer?->name ?? '-').' · ESC/P 10 CPI (80 Kolom)',
+            'payload' => $res,
+            'filename' => $order->order_no ?: ('nota-'.$order->id),
+            'rawEscpUrl' => route('orders.raw-escp', $order),
+            'rawWindowsUrl' => route('orders.raw-windows', $order),
+            'backUrl' => route('orders.show', $order),
+        ]);
+    }
+
+    public function rawSuratJalanPreview(Order $order, EscpRawPrinter $escp)
+    {
+        $order->load(['customer', 'items']);
+        $settings = Setting::current();
+        $sjNo = 'SJ-'.$order->order_no;
+        $sender = auth()->user()?->name ?? 'Admin';
+        $res = $escp->formatSuratJalan(collect([$order]), $order->customer, $settings, $sjNo, (string) $order->contact_phone, $sender);
+
+        return view('orders.raw-preview', [
+            'title' => 'Pratinjau RAW Surat Jalan — '.$sjNo,
+            'subtitle' => ($order->customer?->name ?? '-').' · ESC/P 10 CPI (80 Kolom)',
+            'payload' => $res,
+            'filename' => $sjNo,
+            'rawEscpUrl' => route('orders.surat-jalan.raw-escp', $order),
+            'rawWindowsUrl' => route('orders.surat-jalan.raw-windows', $order),
+            'backUrl' => route('orders.surat-jalan', $order),
         ]);
     }
 
@@ -863,6 +899,7 @@ class OrderController extends Controller
             'quality' => $res['quality'],
             'base64' => $res['base64'],
             'preview' => $res['preview'],
+            'logo_preview' => $res['logo_preview'] ?? null,
         ]);
     }
 
@@ -882,6 +919,7 @@ class OrderController extends Controller
             'quality' => $res['quality'],
             'base64' => $res['base64'],
             'preview' => $res['preview'],
+            'logo_preview' => $res['logo_preview'] ?? null,
         ]);
     }
 

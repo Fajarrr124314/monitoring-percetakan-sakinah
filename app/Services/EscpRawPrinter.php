@@ -71,6 +71,7 @@ class EscpRawPrinter
         $rawPages = [];
         $previewPages = [];
 
+        $logoPreview = null;
         foreach ($chunks as $pi => $chunk) {
             $rawLines = [];
             $prvLines = [];
@@ -84,10 +85,11 @@ class EscpRawPrinter
             if ($isFirst) {
                 // ---- LOGO BIT-IMAGE (ESC * 120 DPI) DI KOP KIRI ATAS ----
                 if ($cfg['show_header_kop'] && ($cfg['show_logo'] ?? true) && ! in_array('logo', $cfg['hidden_elements'] ?? [], true)) {
-                    $logoBands = $this->buildEscpLogoBands($s);
-                    if ($logoBands !== []) {
+                    $logoData = $this->buildEscpLogoData($s);
+                    if ($logoData['bands'] !== []) {
+                        $logoPreview = $logoData['preview_data_uri'];
                         $prvLines[] = '[LOGO '.$this->ascii($s->business_name).']';
-                        $rawLines[] = "\x1B\x33\x18".implode(self::CRLF, $logoBands).self::CRLF."\x1B\x32";
+                        $rawLines[] = "\x1B\x33\x18".implode(self::CRLF, $logoData['bands']).self::CRLF."\x1B\x32";
                     }
                 }
 
@@ -269,6 +271,7 @@ class EscpRawPrinter
             'raw' => $raw,
             'base64' => base64_encode($raw),
             'preview' => implode("\n".str_repeat('=', self::COLS)."\n", $previewPages),
+            'logo_preview' => $logoPreview,
             'printer' => $printer,
             'paper' => $paper,
             'quality' => $quality,
@@ -302,11 +305,13 @@ class EscpRawPrinter
             $rawLines[] = $escp ?? $plain;
         };
 
+        $logoPreview = null;
         if ($cfg['show_header_kop'] && ($cfg['show_logo'] ?? true) && ! in_array('logo', $cfg['hidden_elements'] ?? [], true)) {
-            $logoBands = $this->buildEscpLogoBands($s);
-            if ($logoBands !== []) {
+            $logoData = $this->buildEscpLogoData($s);
+            if ($logoData['bands'] !== []) {
+                $logoPreview = $logoData['preview_data_uri'];
                 $prvLines[] = '[LOGO '.$this->ascii($s->business_name).']';
-                $rawLines[] = "\x1B\x33\x18".implode(self::CRLF, $logoBands).self::CRLF."\x1B\x32";
+                $rawLines[] = "\x1B\x33\x18".implode(self::CRLF, $logoData['bands']).self::CRLF."\x1B\x32";
             }
         }
 
@@ -382,6 +387,7 @@ class EscpRawPrinter
             'raw' => $raw,
             'base64' => base64_encode($raw),
             'preview' => implode("\n", $prvLines),
+            'logo_preview' => $logoPreview,
             'printer' => $printer,
             'paper' => $paper,
             'quality' => $quality,
@@ -513,14 +519,14 @@ class EscpRawPrinter
 
     /**
      * Mengubah file logo toko menjadi strip bit-image ESC/P (ESC * m=1, 120 DPI)
-     * agar logo tercetak hitam-putih tajam di kop kiri atas Epson LX-310.
+     * sekaligus PNG 1-bit hitam-putih untuk pratinjau akurat di browser.
      *
-     * @return string[]
+     * @return array{bands: string[], preview_data_uri: ?string}
      */
-    private function buildEscpLogoBands(Setting $s): array
+    private function buildEscpLogoData(Setting $s): array
     {
         if (! function_exists('imagecreatefromstring')) {
-            return [];
+            return ['bands' => [], 'preview_data_uri' => null];
         }
 
         $path = $s->logo_path
@@ -530,17 +536,17 @@ class EscpRawPrinter
             $path = public_path('images/logo-nota-default.png');
         }
         if (! is_file($path)) {
-            return [];
+            return ['bands' => [], 'preview_data_uri' => null];
         }
 
         $bin = @file_get_contents($path);
         if ($bin === false || $bin === '') {
-            return [];
+            return ['bands' => [], 'preview_data_uri' => null];
         }
 
         $src = @imagecreatefromstring($bin);
         if ($src === false) {
-            return [];
+            return ['bands' => [], 'preview_data_uri' => null];
         }
 
         $srcW = imagesx($src);
@@ -548,7 +554,7 @@ class EscpRawPrinter
         if ($srcW <= 0 || $srcH <= 0) {
             imagedestroy($src);
 
-            return [];
+            return ['bands' => [], 'preview_data_uri' => null];
         }
 
         // Target kompak untuk kop kiri atas: maks 168 x 32 px (~1.4" x 0.44" di 120x72 DPI)
@@ -563,6 +569,11 @@ class EscpRawPrinter
         imagefill($canvas, 0, 0, $white);
         imagecopyresampled($canvas, $src, 0, 0, 0, 0, $dstW, $dstH, $srcW, $srcH);
         imagedestroy($src);
+
+        $mono = imagecreatetruecolor($dstW, $dstH);
+        $mWhite = imagecolorallocate($mono, 255, 255, 255);
+        $mBlack = imagecolorallocate($mono, 0, 0, 0);
+        imagefill($mono, 0, 0, $mWhite);
 
         $bands = [];
         $bandCount = (int) ceil($dstH / 8);
@@ -580,6 +591,7 @@ class EscpRawPrinter
                         $lum = 0.299 * $r + 0.587 * $g + 0.114 * $bl;
                         if ($lum < 175) {
                             $byte |= (1 << (7 - $bit));
+                            imagesetpixel($mono, $x, $y, $mBlack);
                         }
                     }
                 }
@@ -597,7 +609,18 @@ class EscpRawPrinter
 
         imagedestroy($canvas);
 
-        return $bands;
+        $previewDataUri = null;
+        if ($bands !== []) {
+            ob_start();
+            imagepng($mono);
+            $pngBin = ob_get_clean();
+            if (is_string($pngBin) && $pngBin !== '') {
+                $previewDataUri = 'data:image/png;base64,'.base64_encode($pngBin);
+            }
+        }
+        imagedestroy($mono);
+
+        return ['bands' => $bands, 'preview_data_uri' => $previewDataUri];
     }
 
     /** Konversi string UTF-8 menjadi ASCII 7-bit murni agar aman di semua firmware Epson LX-310. */

@@ -51,7 +51,35 @@ class CustomerController extends Controller
             'sjNumber' => 'SJ-'.str_pad((string) $customer->id, 4, '0', STR_PAD_LEFT).'-'.now('Asia/Jakarta')->format('ymd'),
             'totalItemsCount' => $orders->sum(fn ($o) => $o->items->count()),
             'rawEscpUrl' => route('customers.surat-jalan.raw-escp', $customer),
+            'rawPreviewUrl' => route('customers.surat-jalan.raw-preview', $customer),
             'rawWindowsUrl' => route('customers.surat-jalan.raw-windows', $customer),
+        ]);
+    }
+
+    public function rawSuratJalanPreview(Customer $customer, EscpRawPrinter $escp)
+    {
+        $orders = $customer->orders()
+            ->with('items')
+            ->where('status', '!=', 'batal')
+            ->latest('order_date')
+            ->latest('id')
+            ->limit(15)
+            ->get();
+
+        $settings = Setting::current();
+        $contactPhone = trim((string) ($customer->phone ?: ($orders->first()?->contact_phone ?? '')));
+        $sjNo = 'SJ-'.str_pad((string) $customer->id, 4, '0', STR_PAD_LEFT).'-'.now('Asia/Jakarta')->format('ymd');
+        $sender = auth()->user()?->name ?? 'Admin';
+        $res = $escp->formatSuratJalan($orders, $customer, $settings, $sjNo, $contactPhone, $sender);
+
+        return view('orders.raw-preview', [
+            'title' => 'Pratinjau RAW Surat Jalan — '.$sjNo,
+            'subtitle' => ($customer->name ?? '-').' · ESC/P 10 CPI (80 Kolom)',
+            'payload' => $res,
+            'filename' => $sjNo,
+            'rawEscpUrl' => route('customers.surat-jalan.raw-escp', $customer),
+            'rawWindowsUrl' => route('customers.surat-jalan.raw-windows', $customer),
+            'backUrl' => route('customers.surat-jalan', $customer),
         ]);
     }
 
@@ -79,6 +107,7 @@ class CustomerController extends Controller
             'quality' => $res['quality'],
             'base64' => $res['base64'],
             'preview' => $res['preview'],
+            'logo_preview' => $res['logo_preview'] ?? null,
         ]);
     }
 
