@@ -191,8 +191,9 @@ class EscpRawPrinter
             $rowOffset = $pi * $itemsPerPage;
             foreach ($chunk->values() as $idx => $it) {
                 $no = (string) ($rowOffset + $idx + 1);
+                $hasCode = trim((string) $it->product_code) !== '';
                 $nama = [];
-                if (trim((string) $it->product_code) !== '') {
+                if ($hasCode) {
                     $nama[] = $this->cut($this->ascii($it->product_code), 16);
                 }
                 foreach ($this->wrapText($this->ascii($it->product_name), 16) as $nl) {
@@ -201,9 +202,16 @@ class EscpRawPrinter
                 $descRaw = trim((string) $it->description) !== ''
                     ? (string) $it->description
                     : (trim((string) $order->title) !== '' ? (string) $order->title : '-');
-                $ketLines = $this->wrapText($this->ascii($descRaw), 19);
-                if (trim((string) $it->notes) !== '') {
-                    foreach ($this->wrapText('Catatan: '.$this->ascii($it->notes), 19) as $nl) {
+                $ketLines = [];
+                if ($hasCode) {
+                    // Sejajarkan Keterangan dengan Nama Produk di baris ke-2 (baris 1 dipakai catatan/finishing jika ada)
+                    $ketLines[] = trim((string) $it->notes) !== '' ? $this->cut($this->ascii($it->notes), 19) : '';
+                }
+                foreach ($this->wrapText($this->ascii($descRaw), 19) as $dl) {
+                    $ketLines[] = $dl;
+                }
+                if (! $hasCode && trim((string) $it->notes) !== '') {
+                    foreach ($this->wrapText($this->ascii($it->notes), 19) as $nl) {
                         $ketLines[] = $nl;
                     }
                 }

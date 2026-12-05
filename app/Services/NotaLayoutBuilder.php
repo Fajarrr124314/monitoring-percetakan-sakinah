@@ -248,12 +248,13 @@ class NotaLayoutBuilder
             foreach ($slice as $i => $it) {
                 $y = $itemsTopY + $row * $i;
                 $hasCode = trim((string) $it->product_code) !== '';
+                $ketY = $hasCode ? ($y + $itemLine) : $y;
                 $t(37.83, $y, (string) ($start + $i + 1), 9.5, ['align' => 'right', 'group' => 'table']);
                 $t(44.0, $y, $hasCode ? $it->product_code : $it->product_name, $hasCode ? 8.8 : 9.5, ['maxWidth' => 118, 'group' => 'table']);
                 $itemDesc = trim((string) $it->description) !== ''
                     ? $it->description
                     : (trim((string) $order->title) !== '' ? $order->title : '-');
-                $t(168.0, $y, $itemDesc, 9.5, ['maxWidth' => 134, 'group' => 'table']);
+                $t(168.0, $ketY, $itemDesc, 9.5, ['maxWidth' => 134, 'group' => 'table']);
                 $t(362.0, $y, $it->qty.' '.$it->unit_label, 9.5, ['align' => 'right', 'maxWidth' => 52, 'group' => 'table']);
                 $dim = $it->pricing_unit === 'm2'
                     ? NotaFormatter::meters($it->width_cm).'x'.NotaFormatter::meters($it->height_cm).' m'
@@ -264,7 +265,9 @@ class NotaLayoutBuilder
                 if ($hasCode) {
                     $t(44.0, $y + $itemLine, $it->product_name, 9.5, ['maxWidth' => 118, 'group' => 'table']);
                 }
-                $t(168.0, $y + $itemLine, $it->notes ?: '-', 8.8, ['maxWidth' => 134, 'group' => 'table']);
+                if (trim((string) $it->notes) !== '') {
+                    $t(168.0, $hasCode ? $y : ($y + $itemLine), $it->notes, 8.8, ['maxWidth' => 134, 'group' => 'table']);
+                }
             }
 
             if (! $isLast) {
