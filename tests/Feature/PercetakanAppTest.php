@@ -1162,6 +1162,8 @@ class PercetakanAppTest extends TestCase
             'order_prefix' => 'SO',
             'default_tax_percent' => 0,
             'nota_default_orientation' => 'fanfold11',
+            'nota_show_header_kop' => '1',
+            'nota_show_logo' => '1',
             'dotmatrix_printer_name' => 'EPSON LX-310',
             'dotmatrix_paper' => '9.5x11',
             'dotmatrix_quality' => 'draft',
@@ -1190,8 +1192,24 @@ class PercetakanAppTest extends TestCase
         $this->assertStringContainsString($order->order_no, $notaRes->json('preview'));
         $this->assertStringContainsString('Nama Item', $notaRes->json('preview'));
 
-        // Pastikan seluruh byte teks di RAW (selain ESC/control) hanya ASCII murni (aman untuk Epson LX-310)
-        $stripped = preg_replace('/\x1B(?:[@2PEF]|[Cxkt].)|\x0C/', '', $raw);
+        if (function_exists('imagecreatefromstring') && is_file(public_path('images/logo-nota-default.png'))) {
+            $this->assertStringContainsString("\x1B\x2A\x01", $raw);
+            $this->assertStringContainsString('[LOGO ', $notaRes->json('preview'));
+        }
+
+        // Hapus blok bit-image ESC * (m nL nH <n bytes>) lalu pastikan sisa byte teks RAW hanya ASCII murni
+        $withoutBitImage = preg_replace_callback('/\x1B\x2A.(..)/s', static function (array $m) use (&$raw) {
+            return '';
+        }, $raw);
+        $pos = 0;
+        $textOnly = '';
+        while (($idx = strpos($raw, "\x1B\x2A", $pos)) !== false) {
+            $textOnly .= substr($raw, $pos, $idx - $pos);
+            $len = ord($raw[$idx + 3]) + ord($raw[$idx + 4]) * 256;
+            $pos = $idx + 5 + $len;
+        }
+        $textOnly .= substr($raw, $pos);
+        $stripped = preg_replace('/\x1B(?:[@2PEF]|[Cxkt3].)|\x0C/', '', $textOnly);
         $this->assertSame(0, preg_match('/[^\x09\x0A\x0D\x20-\x7E]/', $stripped));
 
         // Endpoint RAW ESC/P Surat Jalan (per order & per pelanggan)

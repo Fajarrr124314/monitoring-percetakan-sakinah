@@ -82,6 +82,15 @@ class EscpRawPrinter
 
             $isFirst = $pi === 0;
             if ($isFirst) {
+                // ---- LOGO BIT-IMAGE (ESC * 120 DPI) DI KOP KIRI ATAS ----
+                if ($cfg['show_header_kop'] && ($cfg['show_logo'] ?? true) && ! in_array('logo', $cfg['hidden_elements'] ?? [], true)) {
+                    $logoBands = $this->buildEscpLogoBands($s);
+                    if ($logoBands !== []) {
+                        $prvLines[] = '[LOGO '.$this->ascii($s->business_name).']';
+                        $rawLines[] = "\x1B\x33\x18".implode(self::CRLF, $logoBands).self::CRLF."\x1B\x32";
+                    }
+                }
+
                 // ---- KOP USAHA & JUDUL (hanya di halaman pertama) ----
                 $biz = $this->ascii($s->business_name);
                 $rightTitle = $docTitle.($totalPages > 1 ? ' (Hal. '.($pi + 1).'/'.$totalPages.')' : '');
@@ -293,6 +302,14 @@ class EscpRawPrinter
             $rawLines[] = $escp ?? $plain;
         };
 
+        if ($cfg['show_header_kop'] && ($cfg['show_logo'] ?? true) && ! in_array('logo', $cfg['hidden_elements'] ?? [], true)) {
+            $logoBands = $this->buildEscpLogoBands($s);
+            if ($logoBands !== []) {
+                $prvLines[] = '[LOGO '.$this->ascii($s->business_name).']';
+                $rawLines[] = "\x1B\x33\x18".implode(self::CRLF, $logoBands).self::CRLF."\x1B\x32";
+            }
+        }
+
         $emit($this->lr($this->ascii($s->business_name), 'SURAT JALAN'), self::BOLD_ON.$this->lr($this->ascii($s->business_name), 'SURAT JALAN').self::BOLD_OFF);
         if (trim((string) $s->address) !== '') {
             $emit($this->lr($this->cut($this->ascii($s->address), 54), 'No : '.$this->ascii($sjNumber)));
@@ -492,6 +509,95 @@ class EscpRawPrinter
         }
 
         return explode("\n", wordwrap($clean, $width, "\n", true));
+    }
+
+    /**
+     * Mengubah file logo toko menjadi strip bit-image ESC/P (ESC * m=1, 120 DPI)
+     * agar logo tercetak hitam-putih tajam di kop kiri atas Epson LX-310.
+     *
+     * @return string[]
+     */
+    private function buildEscpLogoBands(Setting $s): array
+    {
+        if (! function_exists('imagecreatefromstring')) {
+            return [];
+        }
+
+        $path = $s->logo_path
+            ? public_path($s->logo_path)
+            : public_path('images/logo-nota-default.png');
+        if (! is_file($path)) {
+            $path = public_path('images/logo-nota-default.png');
+        }
+        if (! is_file($path)) {
+            return [];
+        }
+
+        $bin = @file_get_contents($path);
+        if ($bin === false || $bin === '') {
+            return [];
+        }
+
+        $src = @imagecreatefromstring($bin);
+        if ($src === false) {
+            return [];
+        }
+
+        $srcW = imagesx($src);
+        $srcH = imagesy($src);
+        if ($srcW <= 0 || $srcH <= 0) {
+            imagedestroy($src);
+
+            return [];
+        }
+
+        // Target kompak untuk kop kiri atas: maks 168 x 32 px (~1.4" x 0.44" di 120x72 DPI)
+        $maxW = 168;
+        $maxH = 32;
+        $scale = min($maxW / $srcW, $maxH / $srcH, 1.0);
+        $dstW = max(1, (int) round($srcW * $scale));
+        $dstH = max(1, (int) round($srcH * $scale));
+
+        $canvas = imagecreatetruecolor($dstW, $dstH);
+        $white = imagecolorallocate($canvas, 255, 255, 255);
+        imagefill($canvas, 0, 0, $white);
+        imagecopyresampled($canvas, $src, 0, 0, 0, 0, $dstW, $dstH, $srcW, $srcH);
+        imagedestroy($src);
+
+        $bands = [];
+        $bandCount = (int) ceil($dstH / 8);
+        for ($b = 0; $b < $bandCount; $b++) {
+            $colBytes = '';
+            for ($x = 0; $x < $dstW; $x++) {
+                $byte = 0;
+                for ($bit = 0; $bit < 8; $bit++) {
+                    $y = $b * 8 + $bit;
+                    if ($y < $dstH) {
+                        $rgb = imagecolorat($canvas, $x, $y);
+                        $r = ($rgb >> 16) & 0xFF;
+                        $g = ($rgb >> 8) & 0xFF;
+                        $bl = $rgb & 0xFF;
+                        $lum = 0.299 * $r + 0.587 * $g + 0.114 * $bl;
+                        if ($lum < 175) {
+                            $byte |= (1 << (7 - $bit));
+                        }
+                    }
+                }
+                $colBytes .= chr($byte);
+            }
+
+            // Pangkas byte kosong di kanan agar printhead tidak jalan sia-sia
+            $trimmed = rtrim($colBytes, "\x00");
+            if ($trimmed === '') {
+                continue;
+            }
+            $bw = strlen($trimmed);
+            $bands[] = self::ESC."\x2A\x01".chr($bw % 256).chr(intdiv($bw, 256)).$trimmed;
+        }
+
+        imagedestroy($canvas);
+
+        return $bands;
     }
 
     /** Konversi string UTF-8 menjadi ASCII 7-bit murni agar aman di semua firmware Epson LX-310. */

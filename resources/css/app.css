@@ -295,6 +295,9 @@ html.dark body {
         page-break-after: always;
         break-after: page;
     }
+    .nota-page img {
+        filter: grayscale(100%) contrast(220%) !important;
+    }
     .nota-text-node {
         color: #000000 !important;
         font-family: 'MS Serif', 'Courier New', Courier, monospace !important;
