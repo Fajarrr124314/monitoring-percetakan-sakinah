@@ -191,7 +191,13 @@ class EscpRawPrinter
             $rowOffset = $pi * $itemsPerPage;
             foreach ($chunk->values() as $idx => $it) {
                 $no = (string) ($rowOffset + $idx + 1);
-                $nama = $this->wrapText($this->ascii($it->product_name), 16);
+                $nama = [];
+                if (trim((string) $it->product_code) !== '') {
+                    $nama[] = $this->cut($this->ascii($it->product_code), 16);
+                }
+                foreach ($this->wrapText($this->ascii($it->product_name), 16) as $nl) {
+                    $nama[] = $nl;
+                }
                 $descRaw = trim((string) $it->description) !== ''
                     ? (string) $it->description
                     : (trim((string) $order->title) !== '' ? (string) $order->title : '-');
@@ -200,9 +206,6 @@ class EscpRawPrinter
                     foreach ($this->wrapText('Catatan: '.$this->ascii($it->notes), 19) as $nl) {
                         $ketLines[] = $nl;
                     }
-                }
-                if (count($nama) < 2 && trim((string) $it->product_code) !== '') {
-                    $nama[] = $this->cut($this->ascii($it->product_code), 16);
                 }
 
                 $dim = $it->pricing_unit === 'm2'
