@@ -35,7 +35,7 @@
     </div>
 
     {{-- Pratinjau Kertas Continuous Form 9.5" (Hitam Putih 1-Bit Logo + 80 Kolom ESC/P) --}}
-    <div class="mx-auto w-fit max-w-full rounded-xl border border-[#D9D0C4] bg-white px-8 py-6 shadow-md text-black">
+    <div class="mx-auto w-fit max-w-full rounded-xl border border-[#D9D0C4] bg-white p-6 sm:p-8 shadow-md text-black">
         <div class="mb-3 flex items-center justify-between border-b border-dashed border-slate-300 pb-2 text-[11px] text-slate-500">
             <span>Pratinjau Output Dot-Matrix Epson LX-310 (10 CPI Pica · 80 Kolom · Kertas {{ $payload['paper'] }}")</span>
             <span>{{ $filename }}.prn</span>
