@@ -267,21 +267,16 @@ class NotaLayoutBuilder
             if (! $isLast) {
                 $t(567.5, 385, 'Bersambung ke halaman berikutnya...', 7, ['align' => 'right', 'group' => 'footer']);
             } else {
-                // Rincian Total & Pembayaran rata ke bawah satu kolom (seperti Faktur2Order)
+                // Rincian Total & Pembayaran rata ke bawah satu kolom (6 baris: Total Transaksi, Diskon, PPN, Grand Total, Uang Muka, Sisa/Kekurangan)
+                $paidTotal = (int) $order->down_payment + (int) $order->cash_paid + (int) $order->noncash_paid;
                 $summaryRows = [
                     ['Total Transaksi', NotaFormatter::money2($order->subtotal), false],
                     ['Diskon', NotaFormatter::money2($order->discount), false],
                     ['PPN', NotaFormatter::money2($order->tax), false],
-                    ['Biaya Lain', NotaFormatter::money2($order->other_cost), false],
                     ['Grand Total', NotaFormatter::money2($order->total), true],
-                    ['Uang Muka', NotaFormatter::money2($order->down_payment), false],
-                    ['Tunai', NotaFormatter::money2($order->cash_paid), false],
-                    ['Non Tunai', NotaFormatter::money2($order->noncash_paid), false],
+                    ['Uang Muka', NotaFormatter::money2($paidTotal), false],
+                    ['Sisa/Kekurangan', NotaFormatter::money2($due), true],
                 ];
-                if (trim((string) $order->payment_ref) !== '') {
-                    $summaryRows[] = ['Ref', (string) $order->payment_ref, false];
-                }
-                $summaryRows[] = ['Sisa/Kekurangan', NotaFormatter::money2($due), true];
 
                 $L = $tableBottomBaseY + $row * $count + ($compact ? 7.0 : 10.0);
                 $y0 = $L + ($compact ? 11.5 : 13.0);
