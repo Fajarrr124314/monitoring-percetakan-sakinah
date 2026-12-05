@@ -176,7 +176,7 @@ class EscpRawPrinter
                 $right3 = 'Estimasi  : '.$dueStr;
                 $emit($this->col2($left3, $right3, 42));
 
-                $left4 = trim((string) $order->title) !== '' ? 'Pesanan  : '.$this->ascii($order->title) : '';
+                $left4 = '';
                 $right4 = 'Karyawan  : '.$this->ascii($order->creator_name ?: 'Designer');
                 $emit($this->col2($left4, $right4, 42));
 
@@ -203,9 +203,16 @@ class EscpRawPrinter
                     ? (string) $it->description
                     : (trim((string) $order->title) !== '' ? (string) $order->title : '-');
                 $ketLines = $this->wrapText($this->ascii($descRaw), 19);
+                $noteLines = [];
                 if (trim((string) $it->notes) !== '') {
-                    foreach ($this->wrapText($this->ascii($it->notes), 19) as $nl) {
-                        $ketLines[] = $nl;
+                    foreach (preg_split('/\r?\n/', trim((string) $it->notes)) ?: [] as $rawLine) {
+                        $cleanLine = $this->ascii($rawLine);
+                        if ($cleanLine === '') {
+                            continue;
+                        }
+                        foreach ($this->wrapText($cleanLine, 58) as $nl) {
+                            $noteLines[] = $nl;
+                        }
                     }
                 }
 
@@ -216,8 +223,8 @@ class EscpRawPrinter
                 $hrg = NotaFormatter::money($it->unit_price);
                 $sub = NotaFormatter::money($it->subtotal);
 
-                $lineCount = max(count($nama), count($ketLines));
-                for ($li = 0; $li < $lineCount; $li++) {
+                $baseLines = max(count($nama), count($ketLines));
+                for ($li = 0; $li < $baseLines; $li++) {
                     $emit($this->notaRow(
                         $li === 0 ? $no : '',
                         $nama[$li] ?? '',
@@ -227,6 +234,10 @@ class EscpRawPrinter
                         $li === 0 ? $hrg : '',
                         $li === 0 ? $sub : ''
                     ));
+                }
+                // Rincian multi-baris (mis. daftar nama KEMEJA 1..12) dicetak rapi sejajar kolom Keterangan tanpa terpotong
+                foreach ($noteLines as $nl) {
+                    $emit(str_repeat(' ', 19).$nl);
                 }
             }
 
@@ -247,7 +258,6 @@ class EscpRawPrinter
                     $sigL = $this->padCenter($this->ascii($cfg['signature_left'] ?: 'Petugas'), 18);
                     $sigR = $this->padCenter($this->ascii($cfg['signature_right'] ?: 'Penerima'), 18);
                     $leftBlock[] = ' '.$sigL.'   '.$sigR;
-                    $leftBlock[] = '';
                     $leftBlock[] = '';
                     $leftBlock[] = ' (________________)   (________________)';
                 }

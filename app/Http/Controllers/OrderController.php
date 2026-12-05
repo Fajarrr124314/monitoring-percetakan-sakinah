@@ -1001,7 +1001,7 @@ class OrderController extends Controller
             'items' => 'required|array|min:1',
             'items.*.product_id' => 'required|exists:products,id',
             'items.*.description' => 'nullable|string|max:180',
-            'items.*.notes' => 'nullable|string|max:200',
+            'items.*.notes' => 'nullable|string|max:5000',
             'items.*.qty' => 'required|integer|min:1|max:1000000',
             'items.*.width' => 'required|numeric|min:0.01|max:1000000',
             'items.*.height' => 'required|numeric|min:0.01|max:1000000',

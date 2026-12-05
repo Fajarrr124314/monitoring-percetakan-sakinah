@@ -14,15 +14,27 @@ class ProductController extends Controller
     public function index(Request $request): View
     {
         $q = trim((string) $request->query('q', ''));
+        $cat = trim((string) $request->query('cat', ''));
         $priceTiers = PriceTier::orderBy('sort_order')->orderBy('id')->get();
+        $categories = Product::query()
+            ->whereNotNull('category')
+            ->where('category', '!=', '')
+            ->distinct()
+            ->orderBy('category')
+            ->pluck('category')
+            ->push('Lain-lain')
+            ->unique()
+            ->values();
+
         $products = Product::with('prices')
-            ->when($q !== '', fn ($qry) => $qry->where('name', 'like', "%{$q}%")->orWhere('code', 'like', "%{$q}%"))
+            ->when($q !== '', fn ($qry) => $qry->where(fn ($sub) => $sub->where('name', 'like', "%{$q}%")->orWhere('code', 'like', "%{$q}%")))
+            ->when($cat !== '', fn ($qry) => $qry->where('category', $cat))
             ->orderBy('category')
             ->orderBy('name')
             ->paginate(40)
             ->withQueryString();
 
-        return view('products.index', compact('products', 'q', 'priceTiers'));
+        return view('products.index', compact('products', 'q', 'cat', 'categories', 'priceTiers'));
     }
 
     public function store(Request $request): RedirectResponse

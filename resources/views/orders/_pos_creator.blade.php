@@ -390,13 +390,13 @@
                     </div>
 
                     <div>
-                        <label class="sakinah-label">Keterangan</label>
-                        <input type="text" id="mItemDesc" placeholder="Misal: Spanduk Toko Berkah / Brosur A5" class="sakinah-input">
+                        <label id="mItemDescLabel" class="sakinah-label">Keterangan / Nama Pesanan</label>
+                        <input type="text" id="mItemDesc" placeholder="Misal: KEMEJA / Spanduk Toko Berkah / Brosur A5" class="sakinah-input">
                     </div>
 
                     <div>
-                        <label class="sakinah-label">Finishing / Catatan Item</label>
-                        <input type="text" id="mItemNotes" placeholder="Mata ayam / Laminasi / Potong pas" class="sakinah-input">
+                        <label id="mItemNotesLabel" class="sakinah-label">Finishing / Rincian Detail (bisa copy-paste multi-baris)</label>
+                        <textarea id="mItemNotes" rows="3" placeholder="Mata ayam / Laminasi, atau paste daftar nama:&#10;1. Pipin S Aripin XL&#10;2. M Devi Anwar XL" class="sakinah-input text-xs leading-snug"></textarea>
                     </div>
                 </div>
 
@@ -919,6 +919,11 @@ function openPosModalForProduct(productId, cartIndex = null) {
     document.getElementById('mItemProductId').value = item.product_id;
     document.getElementById('mItemDesc').value = item.description || '';
     document.getElementById('mItemNotes').value = item.notes || '';
+    const isLainLain = /lain/i.test(String(p.category || ''));
+    const descLbl = document.getElementById('mItemDescLabel');
+    const notesLbl = document.getElementById('mItemNotesLabel');
+    if (descLbl) descLbl.textContent = isLainLain ? 'Nama Pesanan (contoh: KEMEJA / KAOS)' : 'Keterangan / Nama Pesanan';
+    if (notesLbl) notesLbl.textContent = isLainLain ? 'Rincian / Daftar Nama (tinggal copy-paste per baris)' : 'Finishing / Rincian Detail (bisa copy-paste multi-baris)';
     document.getElementById('mItemQty').value = item.qty || 1;
     document.getElementById('mItemWidth').value = item.width || 100;
     document.getElementById('mItemHeight').value = item.height || 100;
@@ -1364,12 +1369,11 @@ function renderCartSummaryStep2() {
                                class="sakinah-input py-1.5 text-[11px]">
                     </div>
                     <div class="col-span-2 sm:col-span-3">
-                        <label class="block text-[10px] font-semibold text-slate-400 mb-0.5">Finishing / Catatan</label>
-                        <input type="text"
-                               value="${posEscape(it.notes || '')}"
-                               oninput="updateCartItemField(${idx}, 'notes', this.value)"
-                               placeholder="Finishing / catatan..."
-                               class="sakinah-input py-1.5 text-[11px]">
+                        <label class="block text-[10px] font-semibold text-slate-400 mb-0.5">Finishing / Rincian (Copy-Paste)</label>
+                        <textarea rows="2"
+                                  oninput="updateCartItemField(${idx}, 'notes', this.value)"
+                                  placeholder="Finishing atau paste daftar nama 1, 2, 3..."
+                                  class="sakinah-input py-1 text-[11px] leading-tight">${posEscape(it.notes || '')}</textarea>
                     </div>
                     <div class="sm:col-span-2">
                         <label class="block text-[10px] font-semibold text-slate-400 mb-0.5">Qty</label>

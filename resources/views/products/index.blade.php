@@ -64,7 +64,12 @@
         </div>
         <div class="sm:col-span-2">
             <label class="sakinah-label">Kategori</label>
-            <input type="text" name="category" value="Banner & Outdoor" class="sakinah-input">
+            <input type="text" name="category" list="productCategoryList" value="{{ $cat !== '' ? $cat : 'Banner & Outdoor' }}" class="sakinah-input" placeholder="Pilih atau ketik kategori...">
+            <datalist id="productCategoryList">
+                @foreach ($categories as $catOpt)
+                    <option value="{{ $catOpt }}">
+                @endforeach
+            </datalist>
         </div>
         <div class="sm:col-span-1">
             <label class="sakinah-label">Hitung</label>
@@ -119,7 +124,22 @@
     <div class="sakinah-card overflow-hidden">
         <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[#EFE9E0] px-5 py-3">
             <div class="text-sm font-bold text-[#241414]">Daftar Bahan &amp; Layanan ({{ $products->total() }})</div>
+            <div class="flex flex-wrap items-center gap-1.5">
+                <a href="{{ route('products.index', $q !== '' ? ['q' => $q] : []) }}"
+                   class="rounded-full px-2.5 py-1 text-[11px] font-bold transition {{ $cat === '' ? 'bg-[#3B2322] text-white' : 'bg-[#F3EFE8] text-[#5C4B48] hover:bg-[#E6DFD5]' }}">
+                    Semua
+                </a>
+                @foreach ($categories as $catPill)
+                    <a href="{{ route('products.index', array_filter(['cat' => $catPill, 'q' => $q])) }}"
+                       class="rounded-full px-2.5 py-1 text-[11px] font-bold transition {{ $cat === $catPill ? 'bg-[#0E94D4] text-white' : 'bg-[#F3EFE8] text-[#5C4B48] hover:bg-[#E6DFD5]' }}">
+                        {{ $catPill }}
+                    </a>
+                @endforeach
+            </div>
             <form method="GET" class="flex w-full gap-2 sm:w-auto">
+                @if ($cat !== '')
+                    <input type="hidden" name="cat" value="{{ $cat }}">
+                @endif
                 <input type="text" name="q" value="{{ $q }}" placeholder="Cari kode / nama bahan..." class="sakinah-input flex-1 sm:w-56 sm:flex-initial">
                 <button type="submit" class="btn-paper shrink-0">Cari</button>
             </form>
@@ -175,7 +195,7 @@
                             </div>
                             <div class="sm:col-span-2">
                                 <label class="sakinah-label">Kategori</label>
-                                <input type="text" name="category" value="{{ $p->category }}" class="sakinah-input">
+                                <input type="text" name="category" list="productCategoryList" value="{{ $p->category }}" class="sakinah-input">
                             </div>
                             <div class="sm:col-span-1">
                                 <label class="sakinah-label">Hitung</label>

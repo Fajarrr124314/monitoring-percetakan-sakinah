@@ -1327,4 +1327,74 @@ class PercetakanAppTest extends TestCase
         $this->assertStringContainsString('Grand Total', $escpPages[1]);
         $this->assertStringContainsString('PPN', $escpPages[1]);
     }
+
+    public function test_lain_lain_category_and_multiline_item_notes_render_on_nota_and_escp(): void
+    {
+        $admin = User::where('role', 'admin')->firstOrFail();
+        $this->actingAs($admin);
+
+        // Kategori Lain-lain muncul & bisa disaring di Bahan & Layanan
+        $prod = Product::create([
+            'code' => '0100400004',
+            'name' => 'KAOS',
+            'category' => 'Lain-lain',
+            'pricing_unit' => 'pcs',
+            'unit_label' => 'PCS',
+            'price' => 65000,
+            'cost_price' => 40000,
+            'track_stock' => false,
+            'is_active' => true,
+        ]);
+
+        $this->get('/products?cat=Lain-lain')
+            ->assertOk()
+            ->assertSee('Lain-lain')
+            ->assertSee('KAOS');
+
+        $multilineNotes = implode("\n", [
+            '1. Pipin S Aripin XL',
+            '2. M Devi Anwar XL',
+            '3. Aguslani Muslih ZA XL',
+            '4. KJM XL',
+            '5. Burhan Latip XL',
+            '6. Cep Junjun Guntara XXXL',
+            '7. Indra Riana Rosid XL',
+            '8. Tedy Sopyan L',
+            '9. Darusalam XL',
+            '10. Yogi Iskandar L',
+            '11. Irfan Halim L',
+            '12. Tedy Trisna Putra XXL',
+        ]);
+
+        $cust = Customer::firstOrFail();
+        $res = $this->postJson('/orders', [
+            'customer_id' => (string) $cust->id,
+            'title' => 'KEMEJA',
+            'items' => [[
+                'product_id' => $prod->id,
+                'description' => 'KEMEJA',
+                'notes' => $multilineNotes,
+                'qty' => 12,
+                'width' => 100,
+                'height' => 100,
+                'dimension_unit' => 'cm',
+            ]],
+        ])->assertCreated();
+
+        $order = Order::with(['customer', 'items'])->findOrFail($res->json('order_id'));
+        $this->assertStringContainsString('12. Tedy Trisna Putra XXL', $order->items->first()->notes);
+
+        // NotaLayoutBuilder & EscpRawPrinter merender multi-baris daftar nama tanpa label "Pesanan :" di header
+        $pages = app(NotaLayoutBuilder::class)->build($order);
+        $texts = array_column($pages[0]['texts'], 'text');
+        $this->assertContains('KEMEJA', $texts);
+        $this->assertContains('1. Pipin S Aripin XL', $texts);
+        $this->assertContains('12. Tedy Trisna Putra XXL', $texts);
+
+        $escp = app(EscpRawPrinter::class)->formatNota($order);
+        $this->assertStringNotContainsString('Pesanan  :', $escp['preview']);
+        $this->assertStringContainsString('KEMEJA', $escp['preview']);
+        $this->assertStringContainsString('1. Pipin S Aripin XL', $escp['preview']);
+        $this->assertStringContainsString('12. Tedy Trisna Putra XXL', $escp['preview']);
+    }
 }

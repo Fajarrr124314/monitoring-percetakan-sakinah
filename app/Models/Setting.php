@@ -52,7 +52,7 @@ class Setting extends Model
         'signature_left' => 'Petugas',
         'signature_right' => 'Penerima',
         'dotmatrix_printer_name' => 'EPSON LX-310',
-        'dotmatrix_paper' => '9.5x11',
+        'dotmatrix_paper' => '9.5x5.5',
         'dotmatrix_quality' => 'nlq',
     ];
 
@@ -136,7 +136,7 @@ class Setting extends Model
         $cfg['signature_left'] = trim((string) ($cfg['signature_left'] ?? '')) ?: 'Petugas';
         $cfg['signature_right'] = trim((string) ($cfg['signature_right'] ?? '')) ?: 'Penerima';
         $cfg['dotmatrix_printer_name'] = trim((string) ($cfg['dotmatrix_printer_name'] ?? '')) ?: 'EPSON LX-310';
-        $cfg['dotmatrix_paper'] = ($cfg['dotmatrix_paper'] ?? '9.5x11') === '9.5x5.5' ? '9.5x5.5' : '9.5x11';
+        $cfg['dotmatrix_paper'] = ($cfg['dotmatrix_paper'] ?? '9.5x5.5') === '9.5x11' ? '9.5x11' : '9.5x5.5';
         $cfg['dotmatrix_quality'] = ($cfg['dotmatrix_quality'] ?? 'nlq') === 'draft' ? 'draft' : 'nlq';
 
         return $cfg;

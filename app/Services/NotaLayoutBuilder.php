@@ -245,8 +245,9 @@ class NotaLayoutBuilder
             }
 
             $slice = $items->slice($start, $count)->values();
+            $curY = $itemsTopY;
             foreach ($slice as $i => $it) {
-                $y = $itemsTopY + $row * $i;
+                $y = $curY;
                 $hasCode = trim((string) $it->product_code) !== '';
                 $t(37.83, $y, (string) ($start + $i + 1), 9.5, ['align' => 'right', 'group' => 'table']);
                 $t(44.0, $y, $hasCode ? $it->product_code : $it->product_name, $hasCode ? 8.8 : 9.5, ['maxWidth' => 118, 'group' => 'table']);
@@ -264,10 +265,25 @@ class NotaLayoutBuilder
                 if ($hasCode) {
                     $t(44.0, $y + $itemLine, $it->product_name, 9.5, ['maxWidth' => 118, 'group' => 'table']);
                 }
-                if (trim((string) $it->notes) !== '') {
-                    $t(168.0, $y + $itemLine, $it->notes, 8.8, ['maxWidth' => 134, 'group' => 'table']);
+
+                $rawNotes = trim((string) $it->notes);
+                $noteLines = [];
+                if ($rawNotes !== '') {
+                    foreach (preg_split('/\r?\n/', $rawNotes) ?: [] as $nl) {
+                        $nl = trim($nl);
+                        if ($nl !== '') {
+                            $noteLines[] = $nl;
+                        }
+                    }
                 }
+                foreach ($noteLines as $ni => $nl) {
+                    $t(168.0, $y + $itemLine * ($ni + 1), $nl, 8.8, ['maxWidth' => count($noteLines) > 1 ? 395 : 134, 'group' => 'table']);
+                }
+
+                $extraLines = max(0, count($noteLines) - 1);
+                $curY += $row + $extraLines * $itemLine;
             }
+            $tableEndY = $curY - $row;
 
             if (! $isLast) {
                 $t(567.5, 385, 'Bersambung ke halaman berikutnya...', 7, ['align' => 'right', 'group' => 'footer']);
@@ -283,7 +299,9 @@ class NotaLayoutBuilder
                     ['Sisa/Kekurangan', NotaFormatter::money2($due), true],
                 ];
 
-                $L = $tableBottomBaseY + $row * $count + ($compact ? 7.0 : 10.0);
+                $defaultL = $tableBottomBaseY + $row * $count + ($compact ? 7.0 : 10.0);
+                $dynamicL = $count > 0 ? ($tableEndY + $itemLine + ($compact ? 11.0 : 14.0)) : $defaultL;
+                $L = max($defaultL, $dynamicL);
                 $y0 = $L + ($compact ? 11.5 : 13.0);
                 $lineStep = $compact ? self::TOTAL_LINE_COMPACT : 11.0;
                 $totSize = $compact ? 8.2 : 9.0;

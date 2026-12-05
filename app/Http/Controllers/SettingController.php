@@ -142,7 +142,7 @@ class SettingController extends Controller
             'signature_left' => trim((string) ($data['nota_signature_left'] ?? '')) ?: 'Petugas',
             'signature_right' => trim((string) ($data['nota_signature_right'] ?? '')) ?: 'Penerima',
             'dotmatrix_printer_name' => trim((string) ($data['dotmatrix_printer_name'] ?? '')) ?: 'EPSON LX-310',
-            'dotmatrix_paper' => ($data['dotmatrix_paper'] ?? '9.5x11') === '9.5x5.5' ? '9.5x5.5' : '9.5x11',
+            'dotmatrix_paper' => ($data['dotmatrix_paper'] ?? '9.5x5.5') === '9.5x11' ? '9.5x11' : '9.5x5.5',
             'dotmatrix_quality' => ($data['dotmatrix_quality'] ?? 'nlq') === 'draft' ? 'draft' : 'nlq',
         ];
 
