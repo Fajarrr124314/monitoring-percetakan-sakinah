@@ -1,0 +1,37 @@
+{
+  "name": "percetakan-sakinah-desktop",
+  "version": "1.0.0",
+  "description": "Aplikasi Desktop Kasir & Cetak RAW Epson LX-310 — Percetakan Sakinah",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "build": "electron-builder --win portable"
+  },
+  "build": {
+    "appId": "com.percetakansakinah.desktop",
+    "productName": "Percetakan Sakinah",
+    "asar": false,
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "raw-print.ps1",
+      "package.json"
+    ],
+    "win": {
+      "signAndEditExecutable": false,
+      "target": [
+        {
+          "target": "portable",
+          "arch": ["x64"]
+        }
+      ]
+    }
+  },
+  "devDependencies": {
+    "electron": "^35.1.5",
+    "electron-builder": "^25.1.8"
+  }
+}

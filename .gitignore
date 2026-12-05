@@ -21,6 +21,8 @@
 /storage/*.key
 /storage/pail
 /vendor
+/desktop-app/node_modules
+/desktop-app/dist
 _ide_helper.php
 Homestead.json
 Homestead.yaml

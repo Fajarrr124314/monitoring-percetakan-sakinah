@@ -28,6 +28,21 @@ window.DotMatrixPrint = (function () {
         }
         try {
             const payload = await fetchPayload(rawUrl);
+
+            // Jalur 1: Aplikasi Desktop Percetakan Sakinah (langsung ke Windows Spooler RAW tanpa QZ Tray / popup)
+            if (window.SakinahDesktop && typeof window.SakinahDesktop.printRawEscp === 'function') {
+                const desktopRes = await window.SakinahDesktop.printRawEscp({
+                    printer: payload.printer || 'EPSON LX-310',
+                    base64: payload.base64,
+                });
+                if (!desktopRes || !desktopRes.ok) {
+                    throw new Error((desktopRes && desktopRes.message) ? desktopRes.message : 'Gagal cetak dari aplikasi desktop.');
+                }
+                showStatus('Berhasil dikirim ke printer: ' + (desktopRes.printer || payload.printer) + ' (' + payload.paper + ', ' + payload.quality.toUpperCase() + ')', 'ok');
+                return;
+            }
+
+            // Jalur 2: Browser Web biasa -> pakai QZ Tray
             ensureQzConfig();
 
             if (!window.qz.websocket.isActive()) {
