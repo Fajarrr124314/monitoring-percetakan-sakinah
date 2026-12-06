@@ -760,6 +760,7 @@ let posCart = [];
 let posEditingIndex = null;
 let posCurrentStep = 1;
 let posCurrentOrderTotal = 0;
+let posSubmitting = false;
 
 function posPmap() {
     const map = {};
@@ -866,9 +867,7 @@ function getPosProductPrice(p) {
 }
 
 function onPosPriceTierChange(newTierId) {
-    const selTop = document.getElementById('posPriceTierId');
     const selModal = document.getElementById('mPriceTierId');
-    if (selTop && selTop.value !== String(newTierId)) selTop.value = String(newTierId);
     if (selModal && selModal.value !== String(newTierId)) selModal.value = String(newTierId);
 
     const pmap = posPmap();
@@ -882,7 +881,7 @@ function onPosPriceTierChange(newTierId) {
 
     posCart.forEach(item => {
         const prod = pmap[String(item.product_id)];
-        if (prod) {
+        if (prod && !item.custom_price) {
             item.unit_price = getPosProductPrice(prod);
         }
     });
@@ -1035,15 +1034,19 @@ function calcItemMetrics(item) {
 }
 
 function readModalItemForm() {
+    const pid = document.getElementById('mItemProductId').value;
+    const unitPrice = Math.max(0, parseInt(document.getElementById('mItemPrice').value) || 0);
+    const prod = posPmap()[String(pid)];
     return {
-        product_id: document.getElementById('mItemProductId').value,
+        product_id: pid,
         description: (document.getElementById('mItemDesc').value || '').trim(),
         notes: (document.getElementById('mItemNotes').value || '').trim(),
         qty: Math.max(1, parseInt(document.getElementById('mItemQty').value) || 1),
         width: Math.max(0.01, parseFloat(document.getElementById('mItemWidth').value) || 1),
         height: Math.max(0.01, parseFloat(document.getElementById('mItemHeight').value) || 1),
         dimension_unit: document.getElementById('mItemUnit').value || 'cm',
-        unit_price: Math.max(0, parseInt(document.getElementById('mItemPrice').value) || 0),
+        unit_price: unitPrice,
+        custom_price: Boolean(POS_IS_ADMIN && prod && unitPrice !== getPosProductPrice(prod)),
         unit_hpp: Math.max(0, parseInt(document.getElementById('mItemHpp').value) || 0),
         design_fee: Math.max(0, parseInt(document.getElementById('mItemDesign').value) || 0),
         other_fee: Math.max(0, parseInt(document.getElementById('mItemOther').value) || 0),
@@ -1109,10 +1112,22 @@ function goToPosStep2() {
 }
 
 function goToPosStep3() {
+    hidePosModalErrors();
     if (posCurrentStep === 1) {
         commitCurrentModalItem();
     }
     if (posCart.length === 0) return;
+    if (posCurrentStep === 2) {
+        const custVal = document.getElementById('mCustomerId')?.value || '';
+        if (!custVal) {
+            showPosModalErrors(['Silakan pilih data pelanggan terlebih dahulu atau klik + Tambah Pelanggan Baru.']);
+            return;
+        }
+        if (custVal === 'new' && (document.getElementById('mNcName')?.value.trim() || '') === '') {
+            showPosModalErrors(['Nama pelanggan baru wajib diisi.']);
+            return;
+        }
+    }
     renderCartSummaryStep2();
     recalcModalTotals();
     switchPosStep(3);
@@ -1352,13 +1367,18 @@ function renderCartSummaryStep2() {
     listEl.innerHTML = posCart.map((it, idx) => {
         const m = calcItemMetrics(it);
         const isM2 = m.product.pricing_unit === 'm2';
+        const neededStock = isM2 ? (m.area * m.qty) : m.qty;
+        const lowStockWarn = m.product.track_stock && neededStock > Number(m.product.stock || 0)
+            ? `<span class="ml-1.5 rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold text-amber-800 dark:bg-amber-950/60 dark:text-amber-300">Stok sisa ${Number(m.product.stock || 0)}</span>`
+            : '';
         return `
             <div class="py-3 space-y-2 text-xs">
                 <div class="flex flex-wrap items-center justify-between gap-2">
                     <div class="min-w-0 flex-1">
                         <span class="font-extrabold text-slate-900 dark:text-[#F5EFE8]">${idx + 1}. ${posEscape(m.product.name)}</span>
                         <span data-cart-dim="${idx}" class="ml-1.5 rounded bg-sky-50 px-1.5 py-0.5 font-mono text-[10px] font-bold text-[#0E82C4] dark:bg-sky-950/50 dark:text-[#67E8F9]">${posEscape(m.dimText)}</span>
-                        <span class="ml-1 text-[10px] text-slate-400">${isM2 ? '· Harga otomatis per m² (' + posFormatRp(it.unit_price) + '/m²)' : '· Harga per ' + posEscape(m.product.unit_label || 'pcs') + ' (' + posFormatRp(it.unit_price) + ')'}</span>
+                        ${lowStockWarn}
+                        <span class="ml-1 text-[10px] text-slate-400">${isM2 ? '· Harga otomatis per m² (' + posFormatRp(it.unit_price) + '/m²)' : '· Harga per ' + posEscape(m.product.unit_label || 'pcs') + ' (' + posFormatRp(it.unit_price) + ')'}${it.custom_price ? ' [Manual]' : ''}</span>
                     </div>
                     <div class="flex shrink-0 items-center gap-1.5">
                         <span data-cart-sub="${idx}" class="font-mono text-sm font-extrabold text-[#B80C6E] tabular-nums dark:text-[#F472B6]">${posFormatRp(m.subtotal)}</span>
@@ -1783,6 +1803,12 @@ function resetStep2Fields() {
     document.getElementById('mOrderTitle').value = '';
     document.getElementById('mStatusNote').value = '';
     document.getElementById('mDueAt').value = '';
+    const orderDateInp = document.getElementById('mOrderDate');
+    if (orderDateInp) {
+        const now = new Date();
+        const pad = n => String(n).padStart(2, '0');
+        orderDateInp.value = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}T${pad(now.getHours())}:${pad(now.getMinutes())}`;
+    }
     document.getElementById('mDiscount').value = 0;
     document.getElementById('mOtherCost').value = 0;
     document.getElementById('mPayMethod').value = 'cash';
@@ -1802,6 +1828,7 @@ function resetStep2Fields() {
 }
 
 async function submitPosOrder() {
+    if (posSubmitting) return;
     hidePosModalErrors();
     if (posCart.length === 0) {
         showPosModalErrors(['Minimal harus ada 1 item pesanan.']);
@@ -1824,7 +1851,7 @@ async function submitPosOrder() {
     const payload = {
         customer_id: customerVal,
         customer_phone: document.getElementById('mCustomerPhone')?.value.trim() || '',
-        price_tier_id: document.getElementById('mPriceTierId')?.value || document.getElementById('posPriceTierId')?.value || null,
+        price_tier_id: document.getElementById('mPriceTierId')?.value || null,
         nc_name: document.getElementById('mNcName').value.trim(),
         nc_phone: document.getElementById('mNcPhone').value.trim(),
         nc_price_tier_id: document.getElementById('mNcPriceTierId')?.value || null,
@@ -1862,6 +1889,7 @@ async function submitPosOrder() {
 
     const btn = document.getElementById('posSubmitOrderBtn');
     const origText = btn.innerHTML;
+    posSubmitting = true;
     btn.disabled = true;
     btn.innerHTML = 'Menyimpan Order...';
 
@@ -1875,6 +1903,11 @@ async function submitPosOrder() {
             },
             body: JSON.stringify(payload),
         });
+
+        if (res.status === 419) {
+            showPosModalErrors(['Sesi login Anda habis (419). Silakan login ulang di tab baru, lalu klik Simpan Order lagi tanpa menutup halaman ini agar keranjang tidak hilang.']);
+            return;
+        }
 
         const data = await res.json().catch(() => ({}));
         if (!res.ok) {
@@ -1900,6 +1933,7 @@ async function submitPosOrder() {
     } catch (e) {
         showPosModalErrors(['Terjadi gangguan koneksi saat mengirim data order. Silakan coba lagi.']);
     } finally {
+        posSubmitting = false;
         btn.disabled = false;
         btn.innerHTML = origText;
     }

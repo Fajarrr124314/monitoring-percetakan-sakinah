@@ -16,6 +16,7 @@ class CashReportController extends Controller
         $end = (string) $request->query('end', $today);
 
         $payments = OrderPayment::with(['order.customer'])
+            ->whereHas('order', fn ($q) => $q->where('status', '!=', 'batal'))
             ->whereDate('paid_at', '>=', $start)
             ->whereDate('paid_at', '<=', $end)
             ->latest('paid_at')

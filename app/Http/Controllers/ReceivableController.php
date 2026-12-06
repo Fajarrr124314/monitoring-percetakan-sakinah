@@ -82,6 +82,7 @@ class ReceivableController extends Controller
         };
 
         $recentPayments = OrderPayment::with(['order.customer'])
+            ->whereHas('order', fn ($q) => $q->where('status', '!=', 'batal'))
             ->latest('paid_at')
             ->latest('id')
             ->limit(20)

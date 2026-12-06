@@ -65,6 +65,16 @@
                         <label class="sakinah-label">No. Telepon / WA</label>
                         <input type="text" name="nc_phone" value="{{ old('nc_phone') }}" placeholder="08..." class="sakinah-input">
                     </div>
+                    @if ($priceTiers->isNotEmpty())
+                        <div>
+                            <label class="sakinah-label">Kategori Harga Default</label>
+                            <select name="nc_price_tier_id" class="sakinah-input">
+                                @foreach ($priceTiers as $tier)
+                                    <option value="{{ $tier->id }}" @selected((string) old('nc_price_tier_id', $defaultTier?->id) === (string) $tier->id)>{{ $tier->name }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                    @endif
                     <div>
                         <label class="sakinah-label">Kota</label>
                         <input type="text" name="nc_city" value="{{ old('nc_city', 'Karawang') }}" class="sakinah-input">

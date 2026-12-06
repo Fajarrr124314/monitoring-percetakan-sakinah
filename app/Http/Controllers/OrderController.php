@@ -473,7 +473,16 @@ class OrderController extends Controller
     {
         $order->load(['customer', 'items']);
         $customers = Customer::orderBy('name')->get();
-        $products = Product::with('prices')->where('is_active', true)->orderBy('name')->get();
+        $usedProductIds = $order->items->pluck('product_id')->filter()->unique()->all();
+        $products = Product::with('prices')
+            ->where(function ($q) use ($usedProductIds): void {
+                $q->where('is_active', true);
+                if ($usedProductIds !== []) {
+                    $q->orWhereIn('id', $usedProductIds);
+                }
+            })
+            ->orderBy('name')
+            ->get();
         $priceTiers = PriceTier::orderBy('sort_order')->orderBy('id')->get();
         $settings = Setting::current();
 
@@ -801,7 +810,15 @@ class OrderController extends Controller
             'payment_ref' => 'nullable|string|max:120',
         ]);
 
-        $prevTotal = $order->paid;
+        $newSum = (int) $data['down_payment'] + (int) $data['cash_paid'] + (int) $data['noncash_paid'];
+        if ($newSum > (int) $order->total) {
+            return back()->with('error', 'Total pembayaran ('.NotaFormatter::rupiah($newSum).') melebihi total tagihan ('.NotaFormatter::rupiah((int) $order->total).').');
+        }
+
+        $prevDown = (int) $order->down_payment;
+        $prevCash = (int) $order->cash_paid;
+        $prevNoncash = (int) $order->noncash_paid;
+
         $order->update([
             'down_payment' => $data['down_payment'],
             'cash_paid' => $data['cash_paid'],
@@ -809,18 +826,17 @@ class OrderController extends Controller
             'payment_ref' => (string) ($data['payment_ref'] ?? ''),
         ]);
 
-        $newTotal = $order->fresh()->paid;
-        if ($newTotal > $prevTotal) {
-            OrderPayment::create([
-                'order_id' => $order->id,
-                'amount' => $newTotal - $prevTotal,
-                'method' => (int) $data['noncash_paid'] > 0 && (int) $data['cash_paid'] === 0 ? 'non_tunai' : 'tunai',
-                'reference' => (string) ($data['payment_ref'] ?? ''),
-                'note' => 'Update nominal pembayaran',
-                'actor_name' => $actor,
-                'paid_at' => now('Asia/Jakarta'),
-            ]);
-        }
+        $this->orders->syncPaymentDeltas(
+            $order,
+            [
+                'dp' => (int) $data['down_payment'] - $prevDown,
+                'tunai' => (int) $data['cash_paid'] - $prevCash,
+                'non_tunai' => (int) $data['noncash_paid'] - $prevNoncash,
+            ],
+            (string) ($data['payment_ref'] ?? ''),
+            "update manual {$order->order_no}",
+            $actor,
+        );
 
         $order->logs()->create([
             'from_status' => $order->status,

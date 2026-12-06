@@ -178,6 +178,12 @@ class OrderService
                 $prevCash = (int) $existing->cash_paid;
                 $prevNoncash = (int) $existing->noncash_paid;
 
+                if ($status === 'batal') {
+                    $attrs['down_payment'] = $prevDown;
+                    $attrs['cash_paid'] = $prevCash;
+                    $attrs['noncash_paid'] = $prevNoncash;
+                }
+
                 $existing->update($attrs);
                 $existing->items()->delete();
                 foreach ($preparedItems as $pi) {
@@ -188,45 +194,18 @@ class OrderService
                 $newCash = (int) $attrs['cash_paid'];
                 $newNoncash = (int) $attrs['noncash_paid'];
 
-                if ($newDown !== $prevDown || $newCash !== $prevCash || $newNoncash !== $prevNoncash) {
-                    if ($newDown < $prevDown || $newCash < $prevCash || $newNoncash < $prevNoncash) {
-                        $existing->payments()->delete();
-                        foreach ([
-                            'dp' => $newDown,
-                            'tunai' => $newCash,
-                            'non_tunai' => $newNoncash,
-                        ] as $method => $amt) {
-                            if ($amt > 0) {
-                                OrderPayment::create([
-                                    'order_id' => $existing->id,
-                                    'amount' => $amt,
-                                    'method' => $method,
-                                    'reference' => $attrs['payment_ref'],
-                                    'note' => "Rekonsiliasi edit order {$existing->order_no}",
-                                    'actor_name' => $attrs['creator_name'],
-                                    'paid_at' => $orderDate,
-                                ]);
-                            }
-                        }
-                    } else {
-                        foreach ([
+                if ($status !== 'batal' && ($newDown !== $prevDown || $newCash !== $prevCash || $newNoncash !== $prevNoncash)) {
+                    $this->syncPaymentDeltas(
+                        $existing,
+                        [
                             'dp' => $newDown - $prevDown,
                             'tunai' => $newCash - $prevCash,
                             'non_tunai' => $newNoncash - $prevNoncash,
-                        ] as $method => $delta) {
-                            if ($delta > 0) {
-                                OrderPayment::create([
-                                    'order_id' => $existing->id,
-                                    'amount' => $delta,
-                                    'method' => $method,
-                                    'reference' => $attrs['payment_ref'],
-                                    'note' => "Penyesuaian edit order {$existing->order_no}",
-                                    'actor_name' => $attrs['creator_name'],
-                                    'paid_at' => now('Asia/Jakarta'),
-                                ]);
-                            }
-                        }
-                    }
+                        ],
+                        $attrs['payment_ref'],
+                        "edit order {$existing->order_no}",
+                        $attrs['creator_name'],
+                    );
                 }
 
                 OrderLog::create([
@@ -287,6 +266,27 @@ class OrderService
 
             return $fresh;
         });
+    }
+
+    /** Catat selisih pembayaran per metode tanpa menghapus riwayat pembayaran sebelumnya. */
+    public function syncPaymentDeltas(Order $order, array $deltas, string $reference, string $context, string $actorName): void
+    {
+        $now = now('Asia/Jakarta');
+        foreach ($deltas as $method => $delta) {
+            $delta = (int) $delta;
+            if ($delta === 0) {
+                continue;
+            }
+            OrderPayment::create([
+                'order_id' => $order->id,
+                'amount' => $delta,
+                'method' => $method,
+                'reference' => $reference,
+                'note' => ($delta > 0 ? 'Penyesuaian ' : 'Koreksi turun ').$context,
+                'actor_name' => $actorName,
+                'paid_at' => $now,
+            ]);
+        }
     }
 
     public function updateStatus(Order $order, string $toStatus, ?string $note = null, string $actor = 'Admin'): Order

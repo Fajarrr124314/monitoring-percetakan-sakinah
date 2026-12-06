@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\OrderItem;
 use App\Models\PriceTier;
 use App\Models\Product;
 use App\Models\ProductPrice;
@@ -109,6 +110,10 @@ class ProductController extends Controller
 
     public function destroy(Product $product): RedirectResponse
     {
+        if (OrderItem::where('product_id', $product->id)->exists() || $product->stockMovements()->exists()) {
+            return back()->with('error', 'Bahan / layanan tidak dapat dihapus karena sudah dipakai pada transaksi atau mutasi stok. Nonaktifkan saja status Aktif-nya.');
+        }
+
         $product->delete();
 
         return back()->with('success', 'Bahan / layanan dihapus.');

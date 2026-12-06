@@ -82,6 +82,7 @@ class DashboardController extends Controller
             ->count();
 
         $todayCashIn = (int) OrderPayment::query()
+            ->whereHas('order', fn ($q) => $q->where('status', '!=', 'batal'))
             ->whereDate('paid_at', $now->toDateString())
             ->sum('amount');
 

@@ -1439,4 +1439,88 @@ class PercetakanAppTest extends TestCase
         $this->assertStringContainsString('1. Pipin S Aripin XL', $escp['preview']);
         $this->assertStringContainsString('12. Tedy Trisna Putra XXL', $escp['preview']);
     }
+
+    public function test_operational_guards_for_void_cash_overpayment_and_used_product_delete(): void
+    {
+        $cust = Customer::firstOrFail();
+        $prod = Product::where('is_active', true)->firstOrFail();
+
+        // 1. Produk yang sudah dipakai transaksi tidak boleh dihapus
+        $usedOrder = Order::whereHas('items', fn ($q) => $q->where('product_id', $prod->id))->first();
+        if (! $usedOrder) {
+            $this->postJson('/orders', [
+                'customer_id' => (string) $cust->id,
+                'title' => 'Test Guard',
+                'items' => [[
+                    'product_id' => $prod->id,
+                    'qty' => 1,
+                    'width' => 100,
+                    'height' => 100,
+                    'dimension_unit' => 'cm',
+                ]],
+            ])->assertCreated();
+        }
+        $this->delete("/products/{$prod->id}")->assertRedirect();
+        $this->assertDatabaseHas('products', ['id' => $prod->id]);
+
+        // 2. Order batal tidak masuk hitungan Kas Harian
+        $this->postJson('/orders', [
+            'customer_id' => (string) $cust->id,
+            'title' => 'Order Batal Cash Test',
+            'down_payment' => 10000,
+            'items' => [[
+                'product_id' => $prod->id,
+                'qty' => 1,
+                'width' => 100,
+                'height' => 100,
+                'dimension_unit' => 'cm',
+            ]],
+        ])->assertCreated();
+
+        $batalOrder = Order::where('title', 'Order Batal Cash Test')->latest('id')->firstOrFail();
+        $today = now('Asia/Jakarta')->toDateString();
+        $beforeCash = OrderPayment::whereHas('order', fn ($q) => $q->where('status', '!=', 'batal'))
+            ->whereDate('paid_at', $today)->sum('amount');
+
+        $this->post("/orders/{$batalOrder->id}/status", ['status' => 'batal'])->assertRedirect();
+        $afterCash = OrderPayment::whereHas('order', fn ($q) => $q->where('status', '!=', 'batal'))
+            ->whereDate('paid_at', $today)->sum('amount');
+        $this->assertSame((int) $beforeCash - 10000, (int) $afterCash);
+
+        // 3. Record payment manual menolak overpayment & mencatat delta saat nominal diturunkan
+        $this->postJson('/orders', [
+            'customer_id' => (string) $cust->id,
+            'title' => 'Order Payment Delta Test',
+            'items' => [[
+                'product_id' => $prod->id,
+                'qty' => 1,
+                'width' => 100,
+                'height' => 100,
+                'dimension_unit' => 'cm',
+            ]],
+        ])->assertCreated();
+        $activeOrder = Order::where('title', 'Order Payment Delta Test')->latest('id')->firstOrFail();
+        $over = (int) $activeOrder->total + 50000;
+        $this->post("/orders/{$activeOrder->id}/payment", [
+            'down_payment' => 0,
+            'cash_paid' => $over,
+            'noncash_paid' => 0,
+        ])->assertSessionHas('error');
+
+        $this->post("/orders/{$activeOrder->id}/payment", [
+            'down_payment' => 0,
+            'cash_paid' => (int) $activeOrder->total,
+            'noncash_paid' => 0,
+        ])->assertSessionHas('success');
+
+        $paymentsBeforeReduce = $activeOrder->payments()->count();
+        $this->post("/orders/{$activeOrder->id}/payment", [
+            'down_payment' => 0,
+            'cash_paid' => max(0, (int) $activeOrder->total - 1000),
+            'noncash_paid' => 0,
+        ])->assertSessionHas('success');
+
+        $this->assertGreaterThan($paymentsBeforeReduce, $activeOrder->payments()->count());
+        $this->assertSame(max(0, (int) $activeOrder->total - 1000), (int) $activeOrder->payments()->sum('amount'));
+    }
 }
