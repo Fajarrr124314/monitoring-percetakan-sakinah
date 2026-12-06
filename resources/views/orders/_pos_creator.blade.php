@@ -527,7 +527,7 @@
                         @if ($priceTiers->isNotEmpty())
                             <div>
                                 <label class="sakinah-label">Kategori Pelanggan</label>
-                                <select id="mNcPriceTierId" class="sakinah-input">
+                                <select id="mNcPriceTierId" onchange="onPosPriceTierChange(this.value)" class="sakinah-input">
                                     <option value="">Default</option>
                                     @foreach ($priceTiers as $tier)
                                         <option value="{{ $tier->id }}" @selected($defaultTier && $tier->id === $defaultTier->id)>{{ $tier->name }}</option>
