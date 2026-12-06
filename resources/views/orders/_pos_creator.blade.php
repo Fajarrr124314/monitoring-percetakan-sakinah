@@ -524,7 +524,7 @@
                                 <select id="mNcPriceTierId" class="sakinah-input">
                                     <option value="">Default</option>
                                     @foreach ($priceTiers as $tier)
-                                        <option value="{{ $tier->id }}">{{ $tier->name }}</option>
+                                        <option value="{{ $tier->id }}" @selected($defaultTier && $tier->id === $defaultTier->id)>{{ $tier->name }}</option>
                                     @endforeach
                                 </select>
                             </div>
@@ -747,6 +747,7 @@ const POS_FROM_HPP = @json($fromHpp ?? false);
 const POS_STORE_URL = @json(route('orders.store'));
 const POS_CSRF = @json(csrf_token());
 const POS_IS_ADMIN = @json($isAdmin);
+const POS_DEFAULT_TIER_ID = @json($defaultTier?->id ? (string) $defaultTier->id : '');
 
 let posActiveCategory = 'all';
 let posCart = [];
@@ -1476,8 +1477,16 @@ function toggleModalNewCustomer(syncPhone = false) {
         if (phoneInp && (syncPhone || phoneInp.value === '')) {
             phoneInp.value = cust?.phone || '';
         }
-        if (syncPhone && cust?.price_tier_id) {
-            onPosPriceTierChange(cust.price_tier_id);
+        if (syncPhone) {
+            const targetTier = cust?.price_tier_id ? String(cust.price_tier_id) : POS_DEFAULT_TIER_ID;
+            if (targetTier) {
+                onPosPriceTierChange(targetTier);
+            }
+        }
+    } else if (syncPhone) {
+        const ncTier = document.getElementById('mNcPriceTierId')?.value || POS_DEFAULT_TIER_ID;
+        if (ncTier) {
+            onPosPriceTierChange(ncTier);
         }
     }
 }

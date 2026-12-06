@@ -254,12 +254,14 @@ function toggleNewCustomer(syncPhone = false) {
         const opt = sel.options[sel.selectedIndex];
         phoneInp.value = opt?.dataset?.phone || '';
     }
-    if (!isNew && syncPhone) {
+    if (syncPhone) {
         const opt = sel.options[sel.selectedIndex];
-        const custTierId = opt?.dataset?.priceTierId || '';
+        const targetTierId = isNew
+            ? (document.querySelector('select[name="nc_price_tier_id"]')?.value || @json($defaultTier?->id ? (string) $defaultTier->id : ''))
+            : (opt?.dataset?.priceTierId || @json($defaultTier?->id ? (string) $defaultTier->id : ''));
         const tierSel = document.getElementById('priceTierSelect');
-        if (tierSel && custTierId && tierSel.value !== custTierId) {
-            tierSel.value = custTierId;
+        if (tierSel && targetTierId && tierSel.value !== String(targetTierId)) {
+            tierSel.value = String(targetTierId);
             onClassicPriceTierChange();
         }
     }
