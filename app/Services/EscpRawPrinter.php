@@ -58,10 +58,22 @@ class EscpRawPrinter
         $quality = $cfg['dotmatrix_quality'] ?? 'nlq';
         $printer = $cfg['dotmatrix_printer_name'] ?? 'EPSON LX-310';
 
-        // Kertas 9.5 x 11" (66 baris) muat hingga 16 item per lembar nyaman; 9.5 x 5.5" (33 baris) maks 5 item.
-        $itemsPerPage = $paper === '9.5x5.5' ? 5 : 16;
+        // Halaman 1 ada kop & info order: 9.5x5.5 muat 5 item, 9.5x11 muat 16 item.
+        // Halaman lanjutan tanpa kop: muat lebih banyak (10 item untuk 9.5x5.5, 24 item untuk 9.5x11).
+        $firstPageLimit = $paper === '9.5x5.5' ? 5 : 16;
+        $contPageLimit = $paper === '9.5x5.5' ? 10 : 24;
         $items = $order->items->values();
-        $chunks = $items->count() > 0 ? $items->chunk($itemsPerPage)->values() : collect([collect()]);
+        $chunks = collect();
+        if ($items->count() === 0) {
+            $chunks->push(collect());
+        } else {
+            $chunks->push($items->slice(0, $firstPageLimit)->values());
+            $offset = $firstPageLimit;
+            while ($offset < $items->count()) {
+                $chunks->push($items->slice($offset, $contPageLimit)->values());
+                $offset += $contPageLimit;
+            }
+        }
         $totalPages = $chunks->count();
 
         $due = (int) $order->total - (int) $order->down_payment - (int) $order->cash_paid - (int) $order->noncash_paid;
@@ -72,6 +84,7 @@ class EscpRawPrinter
         $previewPages = [];
 
         $logoPreview = null;
+        $rowOffset = 0;
         foreach ($chunks as $pi => $chunk) {
             $rawLines = [];
             $prvLines = [];
@@ -188,7 +201,6 @@ class EscpRawPrinter
             }
 
             // ---- BARIS ITEM ----
-            $rowOffset = $pi * $itemsPerPage;
             foreach ($chunk->values() as $idx => $it) {
                 $no = (string) ($rowOffset + $idx + 1);
                 $hasCode = trim((string) $it->product_code) !== '';
@@ -311,6 +323,7 @@ class EscpRawPrinter
                 }
             }
 
+            $rowOffset += $chunk->count();
             $rawPages[] = implode(self::CRLF, $rawLines).self::FF;
             $previewPages[] = implode("\n", $prvLines);
         }

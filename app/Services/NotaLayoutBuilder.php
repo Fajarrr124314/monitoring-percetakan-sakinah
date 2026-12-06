@@ -18,6 +18,8 @@ class NotaLayoutBuilder
 
     public const MAX_ITEMS_PER_PAGE = 5;
 
+    public const CONT_ITEMS_PER_PAGE = 12;
+
     public const NORMAL_LAST_PAGE_ITEMS = 2;
 
     private const GRAY = '#808080';
@@ -47,10 +49,12 @@ class NotaLayoutBuilder
         if ($count <= self::MAX_ITEMS_PER_PAGE) {
             return [$count];
         }
-        $pages = (int) ceil($count / self::MAX_ITEMS_PER_PAGE);
-        $sizes = [];
-        for ($i = 0; $i < $pages; $i++) {
-            $sizes[] = min(self::MAX_ITEMS_PER_PAGE, $count - $i * self::MAX_ITEMS_PER_PAGE);
+        $sizes = [self::MAX_ITEMS_PER_PAGE];
+        $remaining = $count - self::MAX_ITEMS_PER_PAGE;
+        while ($remaining > 0) {
+            $take = min(self::CONT_ITEMS_PER_PAGE, $remaining);
+            $sizes[] = $take;
+            $remaining -= $take;
         }
 
         return $sizes;
