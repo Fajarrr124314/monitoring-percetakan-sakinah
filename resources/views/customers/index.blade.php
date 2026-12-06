@@ -5,6 +5,9 @@
 @section('subheading', 'Daftar pelanggan, perusahaan & kontak untuk dicetak pada kolom "Kepada" di nota')
 
 @section('content')
+@php
+    $defaultTier = $priceTiers->firstWhere('is_default', true) ?? $priceTiers->first();
+@endphp
 <div class="space-y-5">
     <form method="POST" action="{{ route('customers.store') }}" class="sakinah-card p-5 grid grid-cols-1 gap-3 sm:grid-cols-6 sm:items-end">
         @csrf
@@ -19,9 +22,8 @@
         <div>
             <label class="sakinah-label">Kategori Harga</label>
             <select name="price_tier_id" class="sakinah-input">
-                <option value="">Otomatis (Default)</option>
                 @foreach ($priceTiers as $tier)
-                    <option value="{{ $tier->id }}">{{ $tier->name }}</option>
+                    <option value="{{ $tier->id }}" @selected($defaultTier && $tier->id === $defaultTier->id)>{{ $tier->name }}</option>
                 @endforeach
             </select>
         </div>
@@ -61,15 +63,13 @@
                         </div>
                         <div class="flex flex-wrap items-center gap-2">
                             @php
-                                $tierName = $c->priceTier?->name ?? 'Default';
+                                $tierName = $c->priceTier?->name ?? ($defaultTier?->name ?? 'End User');
                                 $tierLower = strtolower($tierName);
                                 $tierBadgeCls = str_contains($tierLower, 'reseller')
                                     ? 'bg-fuchsia-100 border-fuchsia-300 text-[#B80C6E] dark:bg-fuchsia-950/50 dark:border-fuchsia-800 dark:text-[#F472B6]'
                                     : (str_contains($tierLower, 'end')
                                         ? 'bg-sky-100 border-sky-300 text-[#0E82C4] dark:bg-sky-950/50 dark:border-sky-800 dark:text-[#67E8F9]'
-                                        : ($c->priceTier
-                                            ? 'bg-amber-100 border-amber-300 text-amber-800 dark:bg-amber-950/50 dark:border-amber-800 dark:text-amber-300'
-                                            : 'bg-slate-100 border-slate-300 text-slate-700 dark:bg-[#2A1F1E] dark:border-[#3A2C29] dark:text-[#D5C7C0]'));
+                                        : 'bg-amber-100 border-amber-300 text-amber-800 dark:bg-amber-950/50 dark:border-amber-800 dark:text-amber-300');
                             @endphp
                             <span class="inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-extrabold {{ $tierBadgeCls }}">
                                 <span class="h-1.5 w-1.5 rounded-full bg-current"></span>
@@ -118,9 +118,8 @@
                             <div>
                                 <label class="sakinah-label">Kategori Harga</label>
                                 <select name="price_tier_id" class="sakinah-input">
-                                    <option value="">Default</option>
                                     @foreach ($priceTiers as $tier)
-                                        <option value="{{ $tier->id }}" @selected((int) $c->price_tier_id === $tier->id)>{{ $tier->name }}</option>
+                                        <option value="{{ $tier->id }}" @selected(($c->price_tier_id ? (int) $c->price_tier_id : $defaultTier?->id) === $tier->id)>{{ $tier->name }}</option>
                                     @endforeach
                                 </select>
                             </div>
