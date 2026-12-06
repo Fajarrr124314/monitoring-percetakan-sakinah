@@ -32,7 +32,7 @@ class NotaLayoutBuilder
 
     private const LINE_COMPACT = 9.2;
 
-    private const TOTAL_LINE_COMPACT = 8.4;
+    private const TOTAL_LINE_COMPACT = 10.5;
 
     private const BOLD_WIDTHS = [
         'A' => 722, 'B' => 722, 'C' => 722, 'D' => 722, 'E' => 667, 'F' => 611, 'G' => 778, 'H' => 722,
