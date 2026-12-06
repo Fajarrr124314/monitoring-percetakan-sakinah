@@ -11,6 +11,7 @@
     "appId": "com.percetakansakinah.desktop",
     "productName": "Percetakan Sakinah",
     "asar": false,
+    "afterPack": "./afterPack.js",
     "directories": {
       "output": "dist"
     },
@@ -18,10 +19,13 @@
       "main.js",
       "preload.js",
       "raw-print.ps1",
+      "icon.ico",
+      "icon.png",
       "package.json"
     ],
     "win": {
       "signAndEditExecutable": false,
+      "icon": "icon.ico",
       "target": [
         {
           "target": "nsis",
@@ -32,6 +36,8 @@
     "nsis": {
       "oneClick": true,
       "perMachine": false,
+      "installerIcon": "icon.ico",
+      "uninstallerIcon": "icon.ico",
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
       "shortcutName": "Percetakan Sakinah",

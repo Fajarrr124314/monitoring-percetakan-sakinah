@@ -15,6 +15,7 @@ function createAppWindow(targetUrl = DEFAULT_URL) {
         minWidth: 1024,
         minHeight: 680,
         title: 'Percetakan Sakinah — Kasir & Monitoring',
+        icon: path.join(__dirname, 'icon.ico'),
         autoHideMenuBar: false,
         webPreferences: {
             preload: path.join(__dirname, 'preload.js'),
@@ -37,6 +38,7 @@ function createAppWindow(targetUrl = DEFAULT_URL) {
                         width: 1120,
                         height: 820,
                         title: 'Pratinjau Cetak — Percetakan Sakinah',
+                        icon: path.join(__dirname, 'icon.ico'),
                         webPreferences: {
                             preload: path.join(__dirname, 'preload.js'),
                             contextIsolation: true,
