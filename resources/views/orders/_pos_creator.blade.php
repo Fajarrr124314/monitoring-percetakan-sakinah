@@ -481,8 +481,14 @@
                 {{-- Informasi Pelanggan & Order --}}
                 <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
                     <div>
-                        <label class="sakinah-label">Pelanggan *</label>
+                        <div class="mb-1 flex items-center justify-between gap-2">
+                            <label for="mCustomerId" class="sakinah-label mb-0">Pelanggan *</label>
+                            <button type="button" onclick="activateNewCustomerQuick()" class="inline-flex items-center gap-1 rounded-md bg-[#0E94D4] px-2 py-0.5 text-[11px] font-bold text-white shadow-2xs hover:bg-[#0B7AB0] transition">
+                                + Tambah Pelanggan Baru
+                            </button>
+                        </div>
                         <select id="mCustomerId" onchange="toggleModalNewCustomer(true)" class="sakinah-input">
+                            <option value="" selected>-- Pilih Data Pelanggan --</option>
                             @foreach ($customers as $c)
                                 <option value="{{ $c->id }}">
                                     {{ $c->name }}{{ $c->phone ? " ({$c->phone})" : '' }}
@@ -1461,6 +1467,14 @@ function updateCartIndicators() {
     }
 }
 
+function activateNewCustomerQuick() {
+    const sel = document.getElementById('mCustomerId');
+    if (!sel) return;
+    sel.value = 'new';
+    toggleModalNewCustomer(true);
+    setTimeout(() => document.getElementById('mNcName')?.focus(), 30);
+}
+
 function toggleModalNewCustomer(syncPhone = false) {
     const sel = document.getElementById('mCustomerId');
     const box = document.getElementById('mNewCustomerBox');
@@ -1760,7 +1774,7 @@ function refreshCustomerDropdown(freshCustomers) {
     POS_CUSTOMERS = freshCustomers;
     const sel = document.getElementById('mCustomerId');
     if (!sel) return;
-    sel.innerHTML = freshCustomers.map(c =>
+    sel.innerHTML = '<option value="">-- Pilih Data Pelanggan --</option>' + freshCustomers.map(c =>
         `<option value="${c.id}">${posEscape(c.name)}${c.phone ? ` (${posEscape(c.phone)})` : ''}</option>`
     ).join('') + '<option value="new">+ Tambah Pelanggan Baru...</option>';
 }
@@ -1778,8 +1792,8 @@ function resetStep2Fields() {
     document.getElementById('mNcPhone').value = '';
     document.getElementById('mNcAddress').value = '';
     const sel = document.getElementById('mCustomerId');
-    if (sel && sel.options.length > 0 && sel.value === 'new') {
-        sel.selectedIndex = 0;
+    if (sel) {
+        sel.value = '';
     }
     const phoneInp = document.getElementById('mCustomerPhone');
     if (phoneInp) phoneInp.value = '';
@@ -1795,6 +1809,10 @@ async function submitPosOrder() {
     }
 
     const customerVal = document.getElementById('mCustomerId').value;
+    if (!customerVal) {
+        showPosModalErrors(['Silakan pilih data pelanggan terlebih dahulu atau klik + Tambah Pelanggan Baru.']);
+        return;
+    }
     if (customerVal === 'new' && document.getElementById('mNcName').value.trim() === '') {
         showPosModalErrors(['Nama pelanggan baru wajib diisi.']);
         return;
