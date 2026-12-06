@@ -113,6 +113,48 @@ class PercetakanAppTest extends TestCase
         $this->assertStringStartsWith('%PDF', $pdfP->getContent());
     }
 
+    public function test_portrait_a4_pdf_fits_12_items_on_single_page_and_logo_bounds_do_not_overlap_kop(): void
+    {
+        $this->assertEquals([5, 7], NotaLayoutBuilder::paginate(12));
+        $this->assertEquals(
+            [12],
+            NotaLayoutBuilder::paginate(12, NotaLayoutBuilder::PORTRAIT_FIRST_PAGE_ITEMS, NotaLayoutBuilder::PORTRAIT_CONT_PAGE_ITEMS)
+        );
+
+        $order = Order::first();
+        $baseItem = $order->items()->first();
+        for ($i = $order->items()->count(); $i < 12; $i++) {
+            $order->items()->create([
+                'product_id' => $baseItem->product_id,
+                'product_code' => $baseItem->product_code,
+                'product_name' => $baseItem->product_name,
+                'pricing_unit' => $baseItem->pricing_unit,
+                'width_m' => $baseItem->width_m,
+                'height_m' => $baseItem->height_m,
+                'area_sqm' => $baseItem->area_sqm,
+                'qty' => 1,
+                'unit_price' => $baseItem->unit_price,
+                'line_total' => $baseItem->line_total,
+                'notes' => 'Item ke-'.($i + 1),
+            ]);
+        }
+        $order->load('items');
+
+        $builder = app(NotaLayoutBuilder::class);
+        $settings = Setting::current();
+
+        $landscapePages = $builder->build($order, $settings, null, 'landscape');
+        $this->assertCount(2, $landscapePages);
+
+        $portraitPages = $builder->build($order, $settings, null, 'portrait');
+        $this->assertCount(1, $portraitPages);
+        $this->assertLessThanOrEqual(82.0, $portraitPages[0]['logo']['x'] + $portraitPages[0]['logo']['w']);
+
+        $pdfP = $this->get("/orders/{$order->id}/pdf?orientation=portrait");
+        $pdfP->assertOk();
+        $this->assertStringStartsWith('%PDF', $pdfP->getContent());
+    }
+
     public function test_export_excel_generates_valid_xlsx_with_screenshot_columns(): void
     {
         $res = $this->get('/orders/export');

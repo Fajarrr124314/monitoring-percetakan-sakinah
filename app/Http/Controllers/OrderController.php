@@ -950,7 +950,7 @@ class OrderController extends Controller
     {
         $orientation = $request->query('orientation', 'landscape') === 'portrait' ? 'portrait' : 'landscape';
         $settings = Setting::current();
-        $pages = $this->notaBuilder->build($order, $settings, now('Asia/Jakarta'));
+        $pages = $this->notaBuilder->build($order, $settings, now('Asia/Jakarta'), $orientation);
         $logoDataUri = $settings->logoDataUri();
 
         $pdf = Pdf::loadView('orders.pdf', [

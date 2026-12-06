@@ -45,9 +45,10 @@
                 position: absolute;
                 left: {{ $p['logo']['x'] * $scale + $offsetX }}pt;
                 top: {{ $p['logo']['y'] * $scale + $offsetY }}pt;
-                width: {{ $p['logo']['w'] * $scale }}pt;
-                height: {{ $p['logo']['h'] * $scale }}pt;
-                object-fit: contain;
+                max-width: {{ $p['logo']['w'] * $scale }}pt;
+                max-height: {{ $p['logo']['h'] * $scale }}pt;
+                width: auto;
+                height: auto;
             ">
         @endif
 

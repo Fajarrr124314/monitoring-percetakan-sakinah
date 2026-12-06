@@ -20,6 +20,10 @@ class NotaLayoutBuilder
 
     public const CONT_ITEMS_PER_PAGE = 12;
 
+    public const PORTRAIT_FIRST_PAGE_ITEMS = 22;
+
+    public const PORTRAIT_CONT_PAGE_ITEMS = 34;
+
     public const NORMAL_LAST_PAGE_ITEMS = 2;
 
     private const GRAY = '#808080';
@@ -44,15 +48,18 @@ class NotaLayoutBuilder
     ];
 
     /** @return int[] */
-    public static function paginate(int $count): array
-    {
-        if ($count <= self::MAX_ITEMS_PER_PAGE) {
+    public static function paginate(
+        int $count,
+        int $firstMax = self::MAX_ITEMS_PER_PAGE,
+        int $contMax = self::CONT_ITEMS_PER_PAGE,
+    ): array {
+        if ($count <= $firstMax) {
             return [$count];
         }
-        $sizes = [self::MAX_ITEMS_PER_PAGE];
-        $remaining = $count - self::MAX_ITEMS_PER_PAGE;
+        $sizes = [$firstMax];
+        $remaining = $count - $firstMax;
         while ($remaining > 0) {
-            $take = min(self::CONT_ITEMS_PER_PAGE, $remaining);
+            $take = min($contMax, $remaining);
             $sizes[] = $take;
             $remaining -= $take;
         }
@@ -105,8 +112,12 @@ class NotaLayoutBuilder
     /**
      * @return array<int, array{texts: array, lines: array, logo: array{x:float,y:float,w:float,h:float}, watermark: ?string}>
      */
-    public function build(Order $order, ?Setting $settings = null, ?Carbon $printedAt = null): array
-    {
+    public function build(
+        Order $order,
+        ?Setting $settings = null,
+        ?Carbon $printedAt = null,
+        string $orientation = 'landscape',
+    ): array {
         $order->loadMissing(['customer', 'items']);
         $s = $settings ?? Setting::current();
         $cfg = $s->notaConfig();
@@ -122,7 +133,10 @@ class NotaLayoutBuilder
         $hiddenElements = is_array($cfg['hidden_elements'] ?? null) ? $cfg['hidden_elements'] : [];
         $printed = $printedAt ?? now('Asia/Jakarta');
         $items = $order->items->values();
-        $sizes = self::paginate($items->count());
+        $isPortrait = $orientation === 'portrait';
+        $sizes = $isPortrait
+            ? self::paginate($items->count(), self::PORTRAIT_FIRST_PAGE_ITEMS, self::PORTRAIT_CONT_PAGE_ITEMS)
+            : self::paginate($items->count());
 
         $due = (int) $order->total - (int) $order->down_payment - (int) $order->cash_paid - (int) $order->noncash_paid;
         $watermark = $order->status === 'batal' ? 'BATAL' : null;
@@ -290,7 +304,7 @@ class NotaLayoutBuilder
             $tableEndY = $curY - $row;
 
             if (! $isLast) {
-                $t(567.5, 385, 'Bersambung ke halaman berikutnya...', 7, ['align' => 'right', 'group' => 'footer']);
+                $t(567.5, $isPortrait ? 945 : 385, 'Bersambung ke halaman berikutnya...', 7, ['align' => 'right', 'group' => 'footer']);
             } else {
                 // Rincian Total & Pembayaran rata ke bawah satu kolom (6 baris: Total Transaksi, Diskon, PPN, Grand Total, Uang Muka, Sisa/Kekurangan)
                 $paidTotal = (int) $order->down_payment + (int) $order->cash_paid + (int) $order->noncash_paid;
@@ -358,7 +372,7 @@ class NotaLayoutBuilder
             $pages[] = [
                 'texts' => $texts,
                 'lines' => $lines,
-                'logo' => ['x' => 22.0 + $dx + $logoDx + $logoGx, 'y' => 21.0 + $dy + $logoDy + $logoGy, 'w' => 96.0, 'h' => 48.0],
+                'logo' => ['x' => 22.0 + $dx + $logoDx + $logoGx, 'y' => 21.0 + $dy + $logoDy + $logoGy, 'w' => 54.0, 'h' => 48.0],
                 'show_logo' => $isFirst && $cfg['show_header_kop'] && $cfg['show_logo'] && ! in_array('logo', $hiddenElements, true),
                 'watermark' => $watermark,
             ];
