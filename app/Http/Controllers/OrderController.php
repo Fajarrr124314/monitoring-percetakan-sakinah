@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\ActivityLog;
 use App\Models\Customer;
 use App\Models\HppCalculation;
 use App\Models\Order;
@@ -538,8 +539,10 @@ class OrderController extends Controller
     public function destroy(Order $order): RedirectResponse
     {
         $no = $order->order_no;
+        $custName = $order->customer?->name ?? '-';
         app(StockService::class)->revertOrderStock($order, auth()->user()?->name ?? 'Admin');
         $order->delete();
+        ActivityLog::record('order', 'delete', "Menghapus order {$no} ({$custName})", null, $no);
 
         return redirect()
             ->route('orders.index')
@@ -558,7 +561,7 @@ class OrderController extends Controller
             $order,
             $data['status'],
             $data['note'] ?? null,
-            $data['actor_name'] ?? 'Admin'
+            $data['actor_name'] ?? $request->user()?->name ?? 'Admin'
         );
 
         return back()->with('success', "Status {$order->order_no} diubah ke ".(Order::STATUSES[$data['status']] ?? $data['status']).'.');
@@ -643,6 +646,14 @@ class OrderController extends Controller
 
             $freshDue = $freshOrder->due;
             $message = 'Pembayaran '.NotaFormatter::rupiah($amount)." untuk {$freshOrder->order_no} berhasil dicatat.";
+            ActivityLog::record(
+                'payment',
+                'payment',
+                'Mencatat pembayaran '.(OrderPayment::METHODS[$data['method']] ?? $data['method']).' '.NotaFormatter::rupiah($amount)." untuk {$freshOrder->order_no} (Sisa: ".NotaFormatter::rupiah($freshDue).')',
+                $freshOrder,
+                $freshOrder->order_no,
+                $actor,
+            );
 
             if ($request->expectsJson()) {
                 return response()->json([
@@ -844,6 +855,14 @@ class OrderController extends Controller
             'note' => 'Update pembayaran (Sisa: '.NotaFormatter::rupiah($order->fresh()->due).')',
             'actor_name' => $actor,
         ]);
+        ActivityLog::record(
+            'payment',
+            'update',
+            "Update manual pembayaran {$order->order_no} (Total bayar: ".NotaFormatter::rupiah($newSum).', Sisa: '.NotaFormatter::rupiah($order->fresh()->due).')',
+            $order,
+            $order->order_no,
+            $actor,
+        );
 
         return back()->with('success', 'Data pembayaran berhasil diperbarui.');
     }

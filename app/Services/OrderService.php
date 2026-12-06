@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\ActivityLog;
 use App\Models\Customer;
 use App\Models\Order;
 use App\Models\OrderLog;
@@ -218,6 +219,14 @@ class OrderService
 
                 $fresh = $existing->fresh(['customer', 'items']);
                 $this->stocks->syncOrderStock($fresh, $attrs['creator_name']);
+                ActivityLog::record(
+                    'order',
+                    'update',
+                    "Mengubah order {$fresh->order_no} (".($fresh->customer?->name ?? '-').', '.count($preparedItems).' item, Total: '.NotaFormatter::rupiah((int) $fresh->total).')',
+                    $fresh,
+                    $fresh->order_no,
+                    $attrs['creator_name'],
+                );
 
                 return $fresh;
             }
@@ -263,6 +272,14 @@ class OrderService
 
             $fresh = $order->fresh(['customer', 'items']);
             $this->stocks->syncOrderStock($fresh, $attrs['creator_name']);
+            ActivityLog::record(
+                'order',
+                'create',
+                "Membuat order {$fresh->order_no} (".($fresh->customer?->name ?? '-').', '.count($preparedItems).' item, Total: '.NotaFormatter::rupiah((int) $fresh->total).')',
+                $fresh,
+                $fresh->order_no,
+                $attrs['creator_name'],
+            );
 
             return $fresh;
         });
@@ -316,6 +333,17 @@ class OrderService
         if ($from === 'batal' || $toStatus === 'batal') {
             $this->stocks->syncOrderStock($fresh, trim($actor) ?: 'Admin');
         }
+
+        $fromLabel = Order::STATUSES[$from] ?? $from;
+        $toLabel = Order::STATUSES[$toStatus] ?? $toStatus;
+        ActivityLog::record(
+            'status',
+            'status',
+            "Mengubah status {$order->order_no}: {$fromLabel} -> {$toLabel}",
+            $order,
+            $order->order_no,
+            trim($actor) ?: 'Admin',
+        );
 
         return $fresh;
     }

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\ActivityLog;
 use App\Models\Customer;
 use App\Models\PriceTier;
 use App\Models\Setting;
@@ -144,7 +145,8 @@ class CustomerController extends Controller
             'notes' => 'nullable|string|max:500',
         ]);
 
-        Customer::create($data);
+        $customer = Customer::create($data);
+        ActivityLog::record('customer', 'create', "Menambahkan pelanggan {$customer->name}", $customer, $customer->name);
 
         return back()->with('success', 'Pelanggan berhasil ditambahkan.');
     }
@@ -162,6 +164,7 @@ class CustomerController extends Controller
         ]);
 
         $customer->update($data);
+        ActivityLog::record('customer', 'update', "Memperbarui pelanggan {$customer->name}", $customer, $customer->name);
 
         return back()->with('success', 'Data pelanggan diperbarui.');
     }
@@ -171,7 +174,9 @@ class CustomerController extends Controller
         if ($customer->orders()->exists()) {
             return back()->with('error', 'Pelanggan masih memiliki order sehingga tidak bisa dihapus.');
         }
+        $name = $customer->name;
         $customer->delete();
+        ActivityLog::record('customer', 'delete', "Menghapus pelanggan {$name}", null, $name);
 
         return back()->with('success', 'Pelanggan dihapus.');
     }

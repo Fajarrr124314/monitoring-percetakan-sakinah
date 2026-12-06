@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\ActivityLogController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\CashReportController;
 use App\Http\Controllers\CustomerController;
@@ -88,6 +89,7 @@ Route::middleware(['auth', 'active'])->group(function () {
         Route::delete('/settings/logo', [SettingController::class, 'resetLogo'])->name('settings.logo.reset');
 
         Route::resource('users', UserController::class)->only(['index', 'store', 'update', 'destroy']);
+        Route::get('/activity-logs', [ActivityLogController::class, 'index'])->name('activity-logs.index');
         Route::post('/users/{user}/toggle-active', [UserController::class, 'toggleActive'])->name('users.toggle-active');
     });
 });

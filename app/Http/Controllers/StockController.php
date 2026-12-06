@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\ActivityLog;
 use App\Models\Product;
 use App\Models\StockMovement;
 use App\Services\StockService;
@@ -92,6 +93,7 @@ class StockController extends Controller
             (string) ($data['note'] ?? ''),
             $actor
         );
+        ActivityLog::record('stock', 'adjust', "Menyesuaikan stok {$product->name} ({$data['type']} {$data['quantity']})", $product, $product->code, $actor);
 
         return back()->with('success', "Stok {$product->name} berhasil diperbarui.");
     }

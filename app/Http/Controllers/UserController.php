@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\ActivityLog;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -39,7 +40,7 @@ class UserController extends Controller
             $allowedMenus = array_values(array_unique($data['allowed_menus'] ?? []));
         }
 
-        User::create([
+        $created = User::create([
             'name' => trim($data['name']),
             'username' => strtolower(trim($data['username'])),
             'role' => $data['role'],
@@ -48,6 +49,7 @@ class UserController extends Controller
             'email' => strtolower(trim($data['username'])).'@percetakan-sakinah.test',
             'password' => $data['password'],
         ]);
+        ActivityLog::record('user', 'create', "Menambahkan akun {$created->username} ({$created->role})", $created, $created->username);
 
         return back()->with('success', "Akun {$data['username']} berhasil ditambahkan.");
     }
@@ -87,6 +89,7 @@ class UserController extends Controller
         }
 
         $user->update($attrs);
+        ActivityLog::record('user', 'update', "Memperbarui akun {$user->username} ({$user->role})", $user, $user->username);
 
         return back()->with('success', "Akun {$user->username} berhasil diperbarui.");
     }
@@ -101,6 +104,7 @@ class UserController extends Controller
         $user->update(['is_active' => $next]);
 
         $statusLabel = $next ? 'diaktifkan kembali' : 'dinonaktifkan';
+        ActivityLog::record('user', 'update', "Akun {$user->username} {$statusLabel}", $user, $user->username);
 
         return back()->with('success', "Akun {$user->username} berhasil {$statusLabel}.");
     }
@@ -113,6 +117,7 @@ class UserController extends Controller
 
         $username = $user->username;
         $user->delete();
+        ActivityLog::record('user', 'delete', "Menghapus akun {$username}", null, $username);
 
         return back()->with('success', "Akun {$username} dihapus.");
     }

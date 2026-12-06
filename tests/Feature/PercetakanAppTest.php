@@ -1523,4 +1523,41 @@ class PercetakanAppTest extends TestCase
         $this->assertGreaterThan($paymentsBeforeReduce, $activeOrder->payments()->count());
         $this->assertSame(max(0, (int) $activeOrder->total - 1000), (int) $activeOrder->payments()->sum('amount'));
     }
+
+    public function test_activity_logs_records_actions_and_is_admin_only(): void
+    {
+        $cust = Customer::firstOrFail();
+        $prod = Product::where('is_active', true)->firstOrFail();
+
+        $this->postJson('/orders', [
+            'customer_id' => (string) $cust->id,
+            'title' => 'Order Activity Log Test',
+            'items' => [[
+                'product_id' => $prod->id,
+                'qty' => 1,
+                'width' => 100,
+                'height' => 100,
+                'dimension_unit' => 'cm',
+            ]],
+        ])->assertCreated();
+
+        $order = Order::where('title', 'Order Activity Log Test')->latest('id')->firstOrFail();
+        $this->assertDatabaseHas('activity_logs', [
+            'module' => 'order',
+            'action' => 'create',
+            'subject_label' => $order->order_no,
+        ]);
+
+        // Admin bisa membuka halaman Log Aktivitas
+        $this->get('/activity-logs')
+            ->assertOk()
+            ->assertSee($order->order_no)
+            ->assertSee('Log Aktivitas');
+
+        // Kasir (non-admin) ditolak (403)
+        $kasir = User::where('role', 'kasir')->firstOrFail();
+        $this->actingAs($kasir)
+            ->get('/activity-logs')
+            ->assertForbidden();
+    }
 }

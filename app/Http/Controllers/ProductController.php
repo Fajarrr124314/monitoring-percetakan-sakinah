@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\ActivityLog;
 use App\Models\OrderItem;
 use App\Models\PriceTier;
 use App\Models\Product;
@@ -69,6 +70,7 @@ class ProductController extends Controller
         ]);
 
         $this->syncTierPrices($product, (int) $data['price'], $data['prices'] ?? []);
+        ActivityLog::record('product', 'create', "Menambahkan bahan/layanan {$product->name} ({$product->code})", $product, $product->code);
 
         return back()->with('success', 'Bahan / layanan berhasil ditambahkan.');
     }
@@ -104,6 +106,7 @@ class ProductController extends Controller
         ]);
 
         $this->syncTierPrices($product, (int) $data['price'], $data['prices'] ?? []);
+        ActivityLog::record('product', 'update', "Memperbarui bahan/layanan {$product->name} ({$product->code})", $product, $product->code);
 
         return back()->with('success', 'Bahan / layanan diperbarui.');
     }
@@ -114,7 +117,10 @@ class ProductController extends Controller
             return back()->with('error', 'Bahan / layanan tidak dapat dihapus karena sudah dipakai pada transaksi atau mutasi stok. Nonaktifkan saja status Aktif-nya.');
         }
 
+        $code = $product->code;
+        $name = $product->name;
         $product->delete();
+        ActivityLog::record('product', 'delete', "Menghapus bahan/layanan {$name} ({$code})", null, $code);
 
         return back()->with('success', 'Bahan / layanan dihapus.');
     }
