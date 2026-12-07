@@ -101,6 +101,11 @@
                                             </label>
                                         @endforeach
                                     </div>
+                                    <div class="mt-2.5 flex justify-end">
+                                        <button type="submit" class="rounded-lg bg-[#0E94D4] px-3.5 py-1.5 text-xs font-bold text-white shadow-2xs hover:bg-[#0B7AB0] transition cursor-pointer">
+                                            Simpan Perubahan Fitur
+                                        </button>
+                                    </div>
                                 </div>
                             @endif
                         </form>
