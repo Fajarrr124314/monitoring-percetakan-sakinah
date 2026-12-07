@@ -39,6 +39,17 @@ class ProductController extends Controller
             ->unique()
             ->values();
 
+        $pricingUnits = Product::query()
+            ->whereNotNull('pricing_unit')
+            ->where('pricing_unit', '!=', '')
+            ->distinct()
+            ->pluck('pricing_unit')
+            ->merge(['m2', 'pcs', 'box', 'rim', 'lusin', 'set'])
+            ->map(fn ($u) => strtolower(trim((string) $u)))
+            ->filter()
+            ->unique()
+            ->values();
+
         $products = Product::with('prices')
             ->when($q !== '', fn ($qry) => $qry->where(fn ($sub) => $sub->where('name', 'like', "%{$q}%")->orWhere('code', 'like', "%{$q}%")))
             ->when($cat !== '', fn ($qry) => $qry->where('category', $cat))
@@ -47,7 +58,7 @@ class ProductController extends Controller
             ->paginate(40)
             ->withQueryString();
 
-        return view('products.index', compact('products', 'q', 'cat', 'categories', 'unitLabels', 'priceTiers'));
+        return view('products.index', compact('products', 'q', 'cat', 'categories', 'unitLabels', 'pricingUnits', 'priceTiers'));
     }
 
     public function store(Request $request): RedirectResponse
@@ -56,7 +67,7 @@ class ProductController extends Controller
             'code' => 'required|string|max:60|unique:products,code',
             'name' => 'required|string|max:180',
             'category' => 'required|string|max:100',
-            'pricing_unit' => 'required|in:m2,pcs',
+            'pricing_unit' => 'required|string|max:10',
             'unit_label' => 'required|string|max:20',
             'price' => 'required|integer|min:0',
             'cost_price' => 'required|integer|min:0',
@@ -70,7 +81,7 @@ class ProductController extends Controller
             'code' => $data['code'],
             'name' => $data['name'],
             'category' => $data['category'],
-            'pricing_unit' => $data['pricing_unit'],
+            'pricing_unit' => str_replace('m²', 'm2', strtolower(trim($data['pricing_unit']))),
             'unit_label' => strtoupper(trim($data['unit_label'])),
             'price' => $data['price'],
             'cost_price' => $data['cost_price'],
@@ -92,7 +103,7 @@ class ProductController extends Controller
             'code' => 'required|string|max:60|unique:products,code,'.$product->id,
             'name' => 'required|string|max:180',
             'category' => 'required|string|max:100',
-            'pricing_unit' => 'required|in:m2,pcs',
+            'pricing_unit' => 'required|string|max:10',
             'unit_label' => 'required|string|max:20',
             'price' => 'required|integer|min:0',
             'cost_price' => 'required|integer|min:0',
@@ -106,7 +117,7 @@ class ProductController extends Controller
             'code' => $data['code'],
             'name' => $data['name'],
             'category' => $data['category'],
-            'pricing_unit' => $data['pricing_unit'],
+            'pricing_unit' => str_replace('m²', 'm2', strtolower(trim($data['pricing_unit']))),
             'unit_label' => strtoupper(trim($data['unit_label'])),
             'price' => $data['price'],
             'cost_price' => $data['cost_price'],

@@ -73,10 +73,12 @@
         </div>
         <div class="sm:col-span-1">
             <label class="sakinah-label">Hitung</label>
-            <select name="pricing_unit" class="sakinah-input">
-                <option value="m2">m&sup2;</option>
-                <option value="pcs">pcs</option>
-            </select>
+            <input type="text" name="pricing_unit" list="productPricingUnitList" value="m2" required onfocus="this.select()" oninput="syncUnitLabelFromPricing(this)" class="sakinah-input lowercase">
+            <datalist id="productPricingUnitList">
+                @foreach ($pricingUnits ?? ['m2', 'pcs', 'box', 'rim', 'lusin', 'set'] as $puOpt)
+                    <option value="{{ $puOpt }}">
+                @endforeach
+            </datalist>
         </div>
         <div class="sm:col-span-1">
             <label class="sakinah-label">Satuan</label>
@@ -204,10 +206,7 @@
                             </div>
                             <div class="sm:col-span-1">
                                 <label class="sakinah-label">Hitung</label>
-                                <select name="pricing_unit" class="sakinah-input">
-                                    <option value="m2" @selected($p->pricing_unit === 'm2')>m&sup2;</option>
-                                    <option value="pcs" @selected($p->pricing_unit === 'pcs')>pcs</option>
-                                </select>
+                                <input type="text" name="pricing_unit" list="productPricingUnitList" value="{{ $p->pricing_unit }}" required onfocus="this.select()" oninput="syncUnitLabelFromPricing(this)" class="sakinah-input lowercase">
                             </div>
                             <div class="sm:col-span-1">
                                 <label class="sakinah-label">Satuan</label>
@@ -274,3 +273,17 @@
     </div>
 </div>
 @endsection
+
+@push('scripts')
+<script>
+function syncUnitLabelFromPricing(el) {
+    const form = el?.closest('form');
+    const unitInp = form?.querySelector('input[name="unit_label"]');
+    if (!unitInp) return;
+    const val = (el.value || '').trim();
+    if (val !== '') {
+        unitInp.value = val.toUpperCase();
+    }
+}
+</script>
+@endpush
