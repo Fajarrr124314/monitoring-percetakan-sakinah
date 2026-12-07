@@ -592,6 +592,33 @@
                     form.requestSubmit ? form.requestSubmit() : form.submit();
                 }
             });
+
+            // Auto-submit pencarian (input[name="q"] di form GET) dengan debounce & pemulihan fokus kursor
+            const AUTO_SEARCH_KEY = 'sakinah_autosearch_focus';
+            if (sessionStorage.getItem(AUTO_SEARCH_KEY) === window.location.pathname) {
+                sessionStorage.removeItem(AUTO_SEARCH_KEY);
+                const qInput = document.querySelector('form input[name="q"]');
+                const qForm = qInput?.closest('form');
+                if (qInput && qForm && (qForm.method || 'GET').toUpperCase() === 'GET') {
+                    qInput.focus({ preventScroll: true });
+                    const len = qInput.value.length;
+                    try { qInput.setSelectionRange(len, len); } catch (_) {}
+                }
+            }
+
+            let autoSearchTimer = null;
+            document.addEventListener('input', (e) => {
+                const inp = e.target;
+                if (!(inp instanceof HTMLInputElement) || inp.name !== 'q' || e.isComposing || inp.dataset.noAutoSearch) return;
+                const form = inp.closest('form');
+                if (!form || (form.method || 'GET').toUpperCase() !== 'GET') return;
+
+                clearTimeout(autoSearchTimer);
+                autoSearchTimer = setTimeout(() => {
+                    sessionStorage.setItem(AUTO_SEARCH_KEY, window.location.pathname);
+                    form.requestSubmit ? form.requestSubmit() : form.submit();
+                }, 420);
+            });
         })();
     </script>
     @include('partials.theme-script')
@@ -599,6 +626,38 @@
         if (window.SakinahDesktop && window.SakinahDesktop.isDesktop) {
             document.getElementById('sidebarDownloadDesktopBtn')?.classList.add('hidden');
         }
+
+        // Auto-submit semua input pencarian GET (name="q") dengan debounce + kembalikan fokus setelah reload
+        (() => {
+            const FOCUS_KEY = 'sakinah_autosearch_path';
+            const getSearchInput = () => document.querySelector('form[method="GET" i] input[name="q"], form:not([method]) input[name="q"]');
+
+            if (sessionStorage.getItem(FOCUS_KEY) === window.location.pathname) {
+                sessionStorage.removeItem(FOCUS_KEY);
+                const inp = getSearchInput();
+                if (inp) {
+                    inp.focus({ preventScroll: true });
+                    const len = inp.value.length;
+                    try { inp.setSelectionRange(len, len); } catch (_) {}
+                }
+            }
+
+            let timer = null;
+            document.addEventListener('input', (e) => {
+                const target = e.target;
+                if (!(target instanceof HTMLInputElement) || target.name !== 'q' || e.isComposing) return;
+                const form = target.form;
+                if (!form) return;
+                const method = (form.getAttribute('method') || 'GET').toUpperCase();
+                if (method !== 'GET') return;
+
+                clearTimeout(timer);
+                timer = setTimeout(() => {
+                    sessionStorage.setItem(FOCUS_KEY, window.location.pathname);
+                    form.requestSubmit ? form.requestSubmit() : form.submit();
+                }, 420);
+            });
+        })();
     </script>
     @stack('scripts')
 </body>
