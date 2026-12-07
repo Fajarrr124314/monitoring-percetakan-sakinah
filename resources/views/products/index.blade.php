@@ -71,14 +71,21 @@
                 @endforeach
             </datalist>
         </div>
-        <div class="sm:col-span-1">
+        <div class="sm:col-span-1 relative" data-pu-combo>
             <label class="sakinah-label">Hitung</label>
-            <input type="text" name="pricing_unit" list="productPricingUnitList" value="m2" required onfocus="this.select()" oninput="syncUnitLabelFromPricing(this)" class="sakinah-input lowercase">
-            <datalist id="productPricingUnitList">
+            <input type="text" name="pricing_unit" value="m2" required autocomplete="off"
+                   onfocus="openPuDropdown(this)" onclick="openPuDropdown(this)"
+                   oninput="syncUnitLabelFromPricing(this); openPuDropdown(this, true)"
+                   class="sakinah-input lowercase pr-6">
+            <span class="pointer-events-none absolute right-2 bottom-2.5 text-[10px] text-[#6E5C59]">&#9662;</span>
+            <div data-pu-menu class="hidden absolute left-0 top-full z-40 mt-1 max-h-48 w-28 overflow-y-auto rounded-lg border border-[#DDD5CA] bg-white py-1 shadow-lg dark:border-[#3A2C29] dark:bg-[#231918]">
                 @foreach ($pricingUnits ?? ['m2', 'pcs', 'box', 'rim', 'lusin', 'set'] as $puOpt)
-                    <option value="{{ $puOpt }}">
+                    <button type="button" onclick="pickPuOption(this, @js($puOpt))"
+                            class="block w-full px-3 py-1.5 text-left text-xs font-semibold text-[#241414] hover:bg-sky-50 hover:text-[#0E94D4] dark:text-[#F5EFE8] dark:hover:bg-sky-950/50">
+                        {{ $puOpt }}
+                    </button>
                 @endforeach
-            </datalist>
+            </div>
         </div>
         <div class="sm:col-span-1">
             <label class="sakinah-label">Satuan</label>
@@ -204,9 +211,21 @@
                                 <label class="sakinah-label">Kategori</label>
                                 <input type="text" name="category" list="productCategoryList" value="{{ $p->category }}" class="sakinah-input">
                             </div>
-                            <div class="sm:col-span-1">
+                            <div class="sm:col-span-1 relative" data-pu-combo>
                                 <label class="sakinah-label">Hitung</label>
-                                <input type="text" name="pricing_unit" list="productPricingUnitList" value="{{ $p->pricing_unit }}" required onfocus="this.select()" oninput="syncUnitLabelFromPricing(this)" class="sakinah-input lowercase">
+                                <input type="text" name="pricing_unit" value="{{ $p->pricing_unit }}" required autocomplete="off"
+                                       onfocus="openPuDropdown(this)" onclick="openPuDropdown(this)"
+                                       oninput="syncUnitLabelFromPricing(this); openPuDropdown(this, true)"
+                                       class="sakinah-input lowercase pr-6">
+                                <span class="pointer-events-none absolute right-2 bottom-2.5 text-[10px] text-[#6E5C59]">&#9662;</span>
+                                <div data-pu-menu class="hidden absolute left-0 top-full z-40 mt-1 max-h-48 w-28 overflow-y-auto rounded-lg border border-[#DDD5CA] bg-white py-1 shadow-lg dark:border-[#3A2C29] dark:bg-[#231918]">
+                                    @foreach ($pricingUnits ?? ['m2', 'pcs', 'box', 'rim', 'lusin', 'set'] as $puOpt)
+                                        <button type="button" onclick="pickPuOption(this, @js($puOpt))"
+                                                class="block w-full px-3 py-1.5 text-left text-xs font-semibold text-[#241414] hover:bg-sky-50 hover:text-[#0E94D4] dark:text-[#F5EFE8] dark:hover:bg-sky-950/50">
+                                            {{ $puOpt }}
+                                        </button>
+                                    @endforeach
+                                </div>
                             </div>
                             <div class="sm:col-span-1">
                                 <label class="sakinah-label">Satuan</label>
@@ -285,5 +304,45 @@ function syncUnitLabelFromPricing(el) {
         unitInp.value = val.toUpperCase();
     }
 }
+
+function closeAllPuDropdowns(exceptMenu = null) {
+    document.querySelectorAll('[data-pu-menu]').forEach(menu => {
+        if (menu !== exceptMenu) {
+            menu.classList.add('hidden');
+        }
+    });
+}
+
+function openPuDropdown(input, filterByText = false) {
+    const wrap = input?.closest('[data-pu-combo]');
+    const menu = wrap?.querySelector('[data-pu-menu]');
+    if (!menu) return;
+    closeAllPuDropdowns(menu);
+    const q = filterByText ? (input.value || '').trim().toLowerCase() : '';
+    let visibleCount = 0;
+    menu.querySelectorAll('button').forEach(btn => {
+        const show = q === '' || btn.textContent.trim().toLowerCase().includes(q);
+        btn.classList.toggle('hidden', !show);
+        if (show) visibleCount++;
+    });
+    menu.classList.toggle('hidden', visibleCount === 0);
+}
+
+function pickPuOption(btn, val) {
+    const wrap = btn?.closest('[data-pu-combo]');
+    const input = wrap?.querySelector('input[name="pricing_unit"]');
+    const menu = wrap?.querySelector('[data-pu-menu]');
+    if (input) {
+        input.value = val;
+        syncUnitLabelFromPricing(input);
+    }
+    if (menu) menu.classList.add('hidden');
+}
+
+document.addEventListener('click', (e) => {
+    if (!e.target.closest('[data-pu-combo]')) {
+        closeAllPuDropdowns();
+    }
+});
 </script>
 @endpush
