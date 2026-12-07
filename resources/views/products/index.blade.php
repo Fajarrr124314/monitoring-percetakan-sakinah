@@ -80,7 +80,12 @@
         </div>
         <div class="sm:col-span-1">
             <label class="sakinah-label">Satuan</label>
-            <input type="text" name="unit_label" value="PCS" class="sakinah-input">
+            <input type="text" name="unit_label" list="productUnitList" value="PCS" onfocus="this.select()" placeholder="PCS / BOX..." class="sakinah-input uppercase">
+            <datalist id="productUnitList">
+                @foreach ($unitLabels ?? ['PCS', 'BOX', 'RIM', 'LUSIN', 'SET'] as $unitOpt)
+                    <option value="{{ $unitOpt }}">
+                @endforeach
+            </datalist>
         </div>
         <div class="sm:col-span-1">
             <label class="sakinah-label">HPP (Rp)</label>
@@ -206,7 +211,7 @@
                             </div>
                             <div class="sm:col-span-1">
                                 <label class="sakinah-label">Satuan</label>
-                                <input type="text" name="unit_label" value="{{ $p->unit_label }}" class="sakinah-input">
+                                <input type="text" name="unit_label" list="productUnitList" value="{{ $p->unit_label }}" onfocus="this.select()" class="sakinah-input uppercase">
                             </div>
                             <div class="sm:col-span-1">
                                 <label class="sakinah-label">HPP</label>

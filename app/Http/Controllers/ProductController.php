@@ -28,6 +28,17 @@ class ProductController extends Controller
             ->unique()
             ->values();
 
+        $unitLabels = Product::query()
+            ->whereNotNull('unit_label')
+            ->where('unit_label', '!=', '')
+            ->distinct()
+            ->pluck('unit_label')
+            ->merge(['PCS', 'BOX', 'RIM', 'LUSIN', 'SET'])
+            ->map(fn ($u) => strtoupper(trim((string) $u)))
+            ->filter()
+            ->unique()
+            ->values();
+
         $products = Product::with('prices')
             ->when($q !== '', fn ($qry) => $qry->where(fn ($sub) => $sub->where('name', 'like', "%{$q}%")->orWhere('code', 'like', "%{$q}%")))
             ->when($cat !== '', fn ($qry) => $qry->where('category', $cat))
@@ -36,7 +47,7 @@ class ProductController extends Controller
             ->paginate(40)
             ->withQueryString();
 
-        return view('products.index', compact('products', 'q', 'cat', 'categories', 'priceTiers'));
+        return view('products.index', compact('products', 'q', 'cat', 'categories', 'unitLabels', 'priceTiers'));
     }
 
     public function store(Request $request): RedirectResponse
@@ -60,7 +71,7 @@ class ProductController extends Controller
             'name' => $data['name'],
             'category' => $data['category'],
             'pricing_unit' => $data['pricing_unit'],
-            'unit_label' => $data['unit_label'],
+            'unit_label' => strtoupper(trim($data['unit_label'])),
             'price' => $data['price'],
             'cost_price' => $data['cost_price'],
             'stock' => (float) ($data['stock'] ?? 0),
@@ -96,7 +107,7 @@ class ProductController extends Controller
             'name' => $data['name'],
             'category' => $data['category'],
             'pricing_unit' => $data['pricing_unit'],
-            'unit_label' => $data['unit_label'],
+            'unit_label' => strtoupper(trim($data['unit_label'])),
             'price' => $data['price'],
             'cost_price' => $data['cost_price'],
             'stock' => array_key_exists('stock', $data) && $data['stock'] !== null ? (float) $data['stock'] : $product->stock,
