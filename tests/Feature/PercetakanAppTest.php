@@ -794,11 +794,11 @@ class PercetakanAppTest extends TestCase
         $this->post("/orders/{$order->id}/payment", ['payment_status' => 'belum'])->assertForbidden();
         $this->post("/orders/{$order->id}/payment", ['down_payment' => 1])->assertForbidden();
 
-        // Kasir mencoba manipulasi harga & diskon saat buat order -> server memaksa harga katalog resmi & diskon 0
+        // Kasir mencoba manipulasi harga item saat buat order -> server memaksa harga katalog resmi, sementara diskon diizinkan
         $res = $this->post('/orders', [
             'customer_id' => (string) $cust->id,
             'title' => 'Test Harga Resmi Kasir',
-            'discount' => 999999,
+            'discount' => 5000,
             'cash_paid' => 50000,
             'items' => [
                 [
@@ -819,7 +819,7 @@ class PercetakanAppTest extends TestCase
 
         $createdOrder = Order::where('title', 'Test Harga Resmi Kasir')->latest('id')->firstOrFail();
         $expectedSubtotal = (int) round(2 * $flexy->price);
-        $this->assertSame(0, $createdOrder->discount);
+        $this->assertSame(5000, $createdOrder->discount);
         $this->assertSame($expectedSubtotal, $createdOrder->subtotal);
         $this->assertSame($flexy->price, $createdOrder->items()->firstOrFail()->unit_price);
         $this->assertSame($flexy->cost_price, $createdOrder->items()->firstOrFail()->unit_hpp);

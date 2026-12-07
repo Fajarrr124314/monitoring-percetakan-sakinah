@@ -416,7 +416,6 @@ class OrderController extends Controller
         $validated = $this->validateOrder($request);
         if (! $request->user()?->isAdmin()) {
             $validated['enforce_catalog_prices'] = true;
-            $validated['discount'] = 0;
         }
         $order = $this->orders->saveOrder($validated);
 

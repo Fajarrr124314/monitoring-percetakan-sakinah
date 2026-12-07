@@ -131,7 +131,7 @@ class OrderService
                 ];
             }
 
-            $discount = $enforceCatalog ? 0 : max(0, (int) ($data['discount'] ?? 0));
+            $discount = min($subtotal, max(0, (int) ($data['discount'] ?? 0)));
             $taxPct = max(0.0, min(100.0, (float) ($data['tax_percent'] ?? 0)));
             $otherCost = max(0, (int) ($data['other_cost'] ?? 0));
             $dpp = max(0, $subtotal - $discount);

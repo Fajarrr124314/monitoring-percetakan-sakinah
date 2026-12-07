@@ -592,8 +592,8 @@
                             </div>
                             <div class="grid grid-cols-3 gap-2">
                                 <div>
-                                    <label class="sakinah-label">Diskon (Rp) @if (! $isAdmin) <span class="text-[10px] font-normal text-[#6E5C59]">(Terkunci)</span> @endif</label>
-                                    <input type="number" min="0" id="mDiscount" value="0" oninput="recalcModalTotals()" @if (! $isAdmin) readonly @endif class="sakinah-input font-mono @if (! $isAdmin) bg-slate-100/80 text-slate-500 cursor-not-allowed dark:bg-[#2F2321]/60 @endif">
+                                    <label class="sakinah-label">Diskon (Rp)</label>
+                                    <input type="number" min="0" id="mDiscount" value="0" oninput="recalcModalTotals()" class="sakinah-input font-mono">
                                 </div>
                                 <div>
                                     <label class="sakinah-label">PPN (%)</label>
