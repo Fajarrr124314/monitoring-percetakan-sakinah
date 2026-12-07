@@ -62,14 +62,21 @@
             <label class="sakinah-label">Nama Bahan / Layanan *</label>
             <input type="text" name="name" required placeholder="FLEXY KOREA 340GR" class="sakinah-input">
         </div>
-        <div class="sm:col-span-2">
+        <div class="sm:col-span-2 relative" data-pu-combo>
             <label class="sakinah-label">Kategori</label>
-            <input type="text" name="category" list="productCategoryList" value="{{ $cat !== '' ? $cat : 'Banner & Outdoor' }}" class="sakinah-input" placeholder="Pilih atau ketik kategori...">
-            <datalist id="productCategoryList">
+            <input type="text" name="category" value="{{ $cat !== '' ? $cat : 'Banner & Outdoor' }}" autocomplete="off"
+                   onfocus="openPuDropdown(this)" onclick="openPuDropdown(this)"
+                   oninput="openPuDropdown(this, true)"
+                   class="sakinah-input pr-6" placeholder="Pilih atau ketik kategori...">
+            <span class="pointer-events-none absolute right-2.5 bottom-2.5 text-[10px] text-[#6E5C59]">&#9662;</span>
+            <div data-pu-menu class="hidden absolute left-0 top-full z-40 mt-1 max-h-56 w-full min-w-[11rem] overflow-y-auto rounded-lg border border-[#DDD5CA] bg-white py-1 shadow-lg dark:border-[#3A2C29] dark:bg-[#231918]">
                 @foreach ($categories as $catOpt)
-                    <option value="{{ $catOpt }}">
+                    <button type="button" onclick="pickPuOption(this, @js($catOpt), false)"
+                            class="block w-full px-3 py-1.5 text-left text-xs font-semibold text-[#241414] hover:bg-sky-50 hover:text-[#0E94D4] dark:text-[#F5EFE8] dark:hover:bg-sky-950/50">
+                        {{ $catOpt }}
+                    </button>
                 @endforeach
-            </datalist>
+            </div>
         </div>
         <div class="sm:col-span-1 relative" data-pu-combo>
             <label class="sakinah-label">Hitung</label>
@@ -214,9 +221,21 @@
                                 <label class="sakinah-label">Nama Bahan</label>
                                 <input type="text" name="name" value="{{ $p->name }}" required class="sakinah-input">
                             </div>
-                            <div class="sm:col-span-2">
+                            <div class="sm:col-span-2 relative" data-pu-combo>
                                 <label class="sakinah-label">Kategori</label>
-                                <input type="text" name="category" list="productCategoryList" value="{{ $p->category }}" class="sakinah-input">
+                                <input type="text" name="category" value="{{ $p->category }}" autocomplete="off"
+                                       onfocus="openPuDropdown(this)" onclick="openPuDropdown(this)"
+                                       oninput="openPuDropdown(this, true)"
+                                       class="sakinah-input pr-6">
+                                <span class="pointer-events-none absolute right-2.5 bottom-2.5 text-[10px] text-[#6E5C59]">&#9662;</span>
+                                <div data-pu-menu class="hidden absolute left-0 top-full z-40 mt-1 max-h-56 w-full min-w-[11rem] overflow-y-auto rounded-lg border border-[#DDD5CA] bg-white py-1 shadow-lg dark:border-[#3A2C29] dark:bg-[#231918]">
+                                    @foreach ($categories as $catOpt)
+                                        <button type="button" onclick="pickPuOption(this, @js($catOpt), false)"
+                                                class="block w-full px-3 py-1.5 text-left text-xs font-semibold text-[#241414] hover:bg-sky-50 hover:text-[#0E94D4] dark:text-[#F5EFE8] dark:hover:bg-sky-950/50">
+                                            {{ $catOpt }}
+                                        </button>
+                                    @endforeach
+                                </div>
                             </div>
                             <div class="sm:col-span-1 relative" data-pu-combo>
                                 <label class="sakinah-label">Hitung</label>
