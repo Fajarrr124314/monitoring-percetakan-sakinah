@@ -44,14 +44,14 @@
     <div class="sj-offset-wrap relative" style="transform: translate({{ $sjOx }}pt, {{ $sjOy }}pt);">
         {{-- Kop Surat Jalan --}}
         @if ($sjCfg['show_header_kop'])
-            <div class="pb-1.5 border-b-[3px] border-double border-[#000000]">
+            <div style="padding-bottom: 5px; border-bottom: 3px double #000000;">
                 <div class="flex items-start gap-3">
                     @if (!empty($logoDataUri) && $sjCfg['show_logo'])
                         <img src="{{ $logoDataUri }}"
                              alt="Logo"
                              data-nota-key="sj_logo"
-                             class="nota-logo-node h-12 max-w-[54pt] w-auto shrink-0 object-contain"
-                             style="{{ $sjStyle('sj_logo', $sjLogoOx, $sjLogoOy) }}">
+                             class="nota-logo-node shrink-0 object-contain"
+                             style="height: 46pt; max-width: 54pt; width: auto; {{ $sjStyle('sj_logo', $sjLogoOx, $sjLogoOy) }}">
                     @endif
                     <div class="min-w-0 flex-1 text-xs leading-snug space-y-0.5">
                         <div class="nota-text-node w-fit text-base font-bold tracking-wide" data-nota-role="header" data-nota-key="sj_biz_name" style="{{ $sjStyle('sj_biz_name', $sjHdrOx, $sjHdrOy) }}">{{ $sjText('sj_biz_name', $settings->business_name) }}</div>
@@ -62,45 +62,51 @@
                     </div>
                 </div>
                 <div class="mt-1 flex items-baseline justify-between gap-4">
-                    <div class="nota-text-node w-fit text-sm font-extrabold text-[#7F1D1D]" data-nota-role="header" data-nota-key="sj_title" style="{{ $sjStyle('sj_title', $sjHdrOx, $sjHdrOy) }}">{{ $sjText('sj_title', 'Surat Jalan') }}</div>
+                    <div class="nota-text-node w-fit text-sm font-extrabold" data-nota-role="header" data-nota-key="sj_title" style="color: #7F1D1D; {{ $sjStyle('sj_title', $sjHdrOx, $sjHdrOy) }}">{{ $sjText('sj_title', 'Surat Jalan') }}</div>
                     <div class="nota-text-node w-fit text-[11px]" data-nota-role="header" data-nota-key="sj_date" style="{{ $sjStyle('sj_date', $sjHdrOx, $sjHdrOy) }}">{{ $sjText('sj_date', 'Tgl. Cetak : ' . now('Asia/Jakarta')->format('d/m/Y')) }}</div>
                 </div>
             </div>
         @endif
 
-        {{-- Info Transaksi & Pelanggan --}}
-        <div class="mt-3 grid grid-cols-1 gap-x-8 gap-y-1 text-xs sm:grid-cols-2">
-            <div class="space-y-1">
-                <div class="grid grid-cols-[100px_10px_1fr] items-baseline">
-                    <span class="font-bold">No. Transaksi</span>
-                    <span class="font-bold">:</span>
-                    <span class="nota-text-node w-fit font-bold text-[#7F1D1D]" data-nota-key="sj_ref_val" style="{{ $sjStyle('sj_ref_val') }}">{{ $sjText('sj_ref_val', $noTransaksi) }}</span>
-                </div>
-                <div class="grid grid-cols-[100px_10px_1fr] items-baseline">
-                    <span class="font-bold">Tanggal</span>
-                    <span class="font-bold">:</span>
-                    <span class="nota-text-node w-fit font-bold text-[#7F1D1D]" data-nota-key="sj_trx_date" style="{{ $sjStyle('sj_trx_date') }}">{{ $sjText('sj_trx_date', $tglTransaksi) }}</span>
-                </div>
-            </div>
-            <div class="space-y-1">
-                <div class="grid grid-cols-[88px_10px_1fr] items-baseline">
-                    <span class="font-bold">Karyawan</span>
-                    <span class="font-bold">:</span>
-                    <span class="nota-text-node w-fit" data-nota-key="sj_staff" style="{{ $sjStyle('sj_staff') }}">{{ $sjText('sj_staff', $karyawanName) }}</span>
-                </div>
-                <div class="grid grid-cols-[88px_10px_1fr] items-baseline">
-                    <span class="font-bold">Pelanggan</span>
-                    <span class="font-bold">:</span>
-                    <span class="nota-text-node w-fit font-bold text-[#7F1D1D]" data-nota-key="sj_to_name" style="{{ $sjStyle('sj_to_name') }}">{{ $sjText('sj_to_name', $customer?->name ?? '-') }}</span>
-                </div>
-            </div>
-        </div>
+        {{-- Info Transaksi & Pelanggan (sejajar horizontal) --}}
+        <table class="w-full text-xs" style="margin-top: 10px; border-collapse: collapse;">
+            <tr>
+                <td style="width: 52%; vertical-align: top; padding: 0;">
+                    <table style="border-collapse: collapse;">
+                        <tr>
+                            <td style="font-weight: 700; padding: 1px 8px 1px 0; white-space: nowrap;">No. Transaksi</td>
+                            <td style="font-weight: 700; padding: 1px 6px 1px 0;">:</td>
+                            <td class="nota-text-node font-bold" data-nota-key="sj_ref_val" style="color: #7F1D1D; padding: 1px 0; {{ $sjStyle('sj_ref_val') }}">{{ $sjText('sj_ref_val', $noTransaksi) }}</td>
+                        </tr>
+                        <tr>
+                            <td style="font-weight: 700; padding: 1px 8px 1px 0; white-space: nowrap;">Tanggal</td>
+                            <td style="font-weight: 700; padding: 1px 6px 1px 0;">:</td>
+                            <td class="nota-text-node font-bold" data-nota-key="sj_trx_date" style="color: #7F1D1D; padding: 1px 0; {{ $sjStyle('sj_trx_date') }}">{{ $sjText('sj_trx_date', $tglTransaksi) }}</td>
+                        </tr>
+                    </table>
+                </td>
+                <td style="width: 48%; vertical-align: top; padding: 0;">
+                    <table style="border-collapse: collapse;">
+                        <tr>
+                            <td style="font-weight: 700; padding: 1px 8px 1px 0; white-space: nowrap;">Karyawan</td>
+                            <td style="font-weight: 700; padding: 1px 6px 1px 0;">:</td>
+                            <td class="nota-text-node" data-nota-key="sj_staff" style="padding: 1px 0; {{ $sjStyle('sj_staff') }}">{{ $sjText('sj_staff', $karyawanName) }}</td>
+                        </tr>
+                        <tr>
+                            <td style="font-weight: 700; padding: 1px 8px 1px 0; white-space: nowrap;">Pelanggan</td>
+                            <td style="font-weight: 700; padding: 1px 6px 1px 0;">:</td>
+                            <td class="nota-text-node font-bold" data-nota-key="sj_to_name" style="color: #7F1D1D; padding: 1px 0; {{ $sjStyle('sj_to_name') }}">{{ $sjText('sj_to_name', $customer?->name ?? '-') }}</td>
+                        </tr>
+                    </table>
+                </td>
+            </tr>
+        </table>
 
         {{-- Tabel Barang --}}
         <div class="mt-3 overflow-x-auto">
             <table class="w-full border-collapse text-xs">
                 <thead>
-                    <tr class="border-y border-[#000000] text-left font-bold">
+                    <tr style="border-top: 1px solid #000000; border-bottom: 1px solid #000000;" class="text-left font-bold">
                         <th class="py-1.5 pr-2 text-right w-8"><span class="nota-text-node inline-block w-fit" data-nota-key="sj_th_no" style="{{ $sjStyle('sj_th_no') }}">{{ $sjText('sj_th_no', 'No.') }}</span></th>
                         <th class="px-2 py-1.5 w-28"><span class="nota-text-node inline-block w-fit" data-nota-key="sj_th_code" style="{{ $sjStyle('sj_th_code') }}">{{ $sjText('sj_th_code', 'Kode') }}</span></th>
                         <th class="px-2 py-1.5"><span class="nota-text-node inline-block w-fit" data-nota-key="sj_th_item" style="{{ $sjStyle('sj_th_item') }}">{{ $sjText('sj_th_item', 'Item') }}</span></th>
@@ -129,7 +135,7 @@
                                 <td class="pl-2 py-1 text-right font-mono align-top whitespace-nowrap">
                                     <span class="nota-text-node inline-flex items-baseline justify-end gap-2" data-nota-key="sj_td_qty_{{ $rk }}" style="{{ $sjStyle('sj_td_qty_'.$rk) }}">
                                         <span>{{ $sjText('sj_td_qty_'.$rk, number_format((float) $it->qty, 2, '.', '')) }}</span>
-                                        <span class="inline-block w-10 text-left">{{ strtoupper((string) $it->unit_label) }}</span>
+                                        <span style="display: inline-block; width: 38px; text-align: left;">{{ strtoupper((string) $it->unit_label) }}</span>
                                     </span>
                                 </td>
                             </tr>
@@ -141,22 +147,24 @@
                     @endforelse
                 </tbody>
             </table>
-            <div class="border-t border-[#000000]"></div>
+            <div style="border-top: 1px solid #000000;"></div>
         </div>
 
-        {{-- Ringkasan Jumlah Item & Jenis --}}
-        <div class="mt-1.5 flex justify-end text-xs">
-            <div class="w-72 border-t border-[#000000] pt-1 space-y-0.5 pr-12">
-                <div class="grid grid-cols-[1fr_14px_auto] items-baseline font-bold">
-                    <span>Jml. Item</span>
-                    <span>:</span>
-                    <span class="font-mono text-right">{{ number_format($totalQty, 2, '.', '') }}</span>
-                </div>
-                <div class="grid grid-cols-[1fr_14px_auto] items-baseline font-bold">
-                    <span>Jml. Jenis</span>
-                    <span>:</span>
-                    <span class="font-mono text-right">{{ number_format($totalJenis, 2, '.', '') }}</span>
-                </div>
+        {{-- Ringkasan Jumlah Item & Jenis (sejajar horizontal di kanan) --}}
+        <div style="margin-top: 4px; display: flex; justify-content: flex-end;">
+            <div style="width: 260px; border-top: 1px solid #000000; padding-top: 4px; padding-right: 46px;">
+                <table class="w-full text-xs" style="border-collapse: collapse;">
+                    <tr>
+                        <td style="font-weight: 700; padding: 1px 0;">Jml. Item</td>
+                        <td style="font-weight: 700; width: 16px; text-align: center;">:</td>
+                        <td class="font-mono" style="font-weight: 700; text-align: right;">{{ number_format($totalQty, 2, '.', '') }}</td>
+                    </tr>
+                    <tr>
+                        <td style="font-weight: 700; padding: 1px 0;">Jml. Jenis</td>
+                        <td style="font-weight: 700; width: 16px; text-align: center;">:</td>
+                        <td class="font-mono" style="font-weight: 700; text-align: right;">{{ number_format($totalJenis, 2, '.', '') }}</td>
+                    </tr>
+                </table>
             </div>
         </div>
 
