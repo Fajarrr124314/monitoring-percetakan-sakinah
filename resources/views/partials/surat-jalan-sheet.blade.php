@@ -105,7 +105,7 @@
                         <th class="px-2 py-1.5 w-28"><span class="nota-text-node inline-block w-fit" data-nota-key="sj_th_code" style="{{ $sjStyle('sj_th_code') }}">{{ $sjText('sj_th_code', 'Kode') }}</span></th>
                         <th class="px-2 py-1.5"><span class="nota-text-node inline-block w-fit" data-nota-key="sj_th_item" style="{{ $sjStyle('sj_th_item') }}">{{ $sjText('sj_th_item', 'Item') }}</span></th>
                         <th class="px-2 py-1.5"><span class="nota-text-node inline-block w-fit" data-nota-key="sj_th_desc" style="{{ $sjStyle('sj_th_desc') }}">{{ $sjText('sj_th_desc', 'Nama Pesanan') }}</span></th>
-                        <th class="pl-2 py-1.5 text-right w-28"><span class="nota-text-node inline-block w-fit" data-nota-key="sj_th_qty" style="{{ $sjStyle('sj_th_qty') }}">{{ $sjText('sj_th_qty', 'Jumlah') }}</span></th>
+                        <th class="pl-2 py-1.5 text-center w-28"><span class="nota-text-node inline-block w-fit" data-nota-key="sj_th_qty" style="{{ $sjStyle('sj_th_qty') }}">{{ $sjText('sj_th_qty', 'Jumlah') }}</span></th>
                     </tr>
                 </thead>
                 <tbody>
@@ -127,7 +127,10 @@
                                     @endif
                                 </td>
                                 <td class="pl-2 py-1 text-right font-mono align-top whitespace-nowrap">
-                                    <span class="nota-text-node inline-block w-fit" data-nota-key="sj_td_qty_{{ $rk }}" style="{{ $sjStyle('sj_td_qty_'.$rk) }}">{{ $sjText('sj_td_qty_'.$rk, number_format((float) $it->qty, 2, '.', '') . '  ' . strtoupper((string) $it->unit_label)) }}</span>
+                                    <span class="nota-text-node inline-flex items-baseline justify-end gap-2" data-nota-key="sj_td_qty_{{ $rk }}" style="{{ $sjStyle('sj_td_qty_'.$rk) }}">
+                                        <span>{{ $sjText('sj_td_qty_'.$rk, number_format((float) $it->qty, 2, '.', '')) }}</span>
+                                        <span class="inline-block w-10 text-left">{{ strtoupper((string) $it->unit_label) }}</span>
+                                    </span>
                                 </td>
                             </tr>
                         @endforeach
@@ -142,8 +145,8 @@
         </div>
 
         {{-- Ringkasan Jumlah Item & Jenis --}}
-        <div class="mt-2 flex justify-end text-xs">
-            <div class="w-64 border-t border-[#000000] pt-1.5 space-y-0.5">
+        <div class="mt-1.5 flex justify-end text-xs">
+            <div class="w-72 border-t border-[#000000] pt-1 space-y-0.5 pr-12">
                 <div class="grid grid-cols-[1fr_14px_auto] items-baseline font-bold">
                     <span>Jml. Item</span>
                     <span>:</span>

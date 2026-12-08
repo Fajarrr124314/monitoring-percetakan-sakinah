@@ -465,9 +465,9 @@ class EscpRawPrinter
         }
 
         $emit(str_repeat('-', self::COLS));
-        $emit(str_repeat(' ', 48).str_repeat('-', 32));
-        $emit(str_repeat(' ', 48).$this->lr('Jml. Item  :', number_format($totalQty, 2, '.', ''), 32));
-        $emit(str_repeat(' ', 48).$this->lr('Jml. Jenis :', number_format($totalJenis, 2, '.', ''), 32));
+        $emit(str_repeat(' ', 44).str_repeat('-', 36));
+        $emit(str_repeat(' ', 44).$this->lr('Jml. Item  :', number_format($totalQty, 2, '.', ''), 30));
+        $emit(str_repeat(' ', 44).$this->lr('Jml. Jenis :', number_format($totalJenis, 2, '.', ''), 30));
         if ($cfg['show_signatures']) {
             $emit('');
             $sigL = $this->padCenter('Petugas', 24);
