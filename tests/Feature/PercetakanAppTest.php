@@ -1649,6 +1649,14 @@ class PercetakanAppTest extends TestCase
             'source' => 'gaji',
         ]);
 
+        $this->get('/finance?tab=gaji')
+            ->assertOk()
+            ->assertSee('Rudi Operator');
+
+        $this->get('/finance?tab=riwayat')
+            ->assertOk()
+            ->assertSee('Rudi Operator');
+
         $this->get('/employees')
             ->assertOk()
             ->assertSee('Rudi Operator');

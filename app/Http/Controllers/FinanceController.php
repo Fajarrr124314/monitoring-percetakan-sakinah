@@ -4,6 +4,8 @@ namespace App\Http\Controllers;
 
 use App\Models\ActivityLog;
 use App\Models\CashTransaction;
+use App\Models\Employee;
+use App\Models\EmployeeAdvance;
 use App\Models\Order;
 use App\Models\OrderPayment;
 use App\Models\Payroll;
@@ -124,13 +126,34 @@ class FinanceController extends Controller
             ->unique()
             ->values();
 
+        $tab = (string) $request->query('tab', 'kas');
+        if (! in_array($tab, ['kas', 'gaji', 'riwayat'], true)) {
+            $tab = 'kas';
+        }
+
+        $employees = Employee::query()
+            ->with(['advances' => fn ($q) => $q->latest('advance_date')->latest('id')])
+            ->withSum('advances as advances_total', 'amount')
+            ->withSum('payrolls as deducted_total', 'advance_deduction')
+            ->orderByDesc('is_active')
+            ->orderBy('name')
+            ->get();
+
+        $advances = EmployeeAdvance::with('employee')->latest('advance_date')->latest('id')->limit(40)->get();
+        $payrolls = Payroll::with('employee')->latest('paid_at')->latest('id')->limit(40)->get();
+
         return view('finance.index', [
+            'tab' => $tab,
             'period' => $p,
             'filters' => compact('type', 'category'),
             'transactions' => $transactions,
             'outByCategory' => $outByCategory,
             'outCategoryOptions' => $outCategoryOptions,
             'inCategoryOptions' => $inCategoryOptions,
+            'employees' => $employees,
+            'advances' => $advances,
+            'payrolls' => $payrolls,
+            'payTypes' => Employee::PAY_TYPES,
             'summary' => [
                 'order_cash_in' => $orderCashIn,
                 'other_in' => $otherIn,
@@ -143,6 +166,7 @@ class FinanceController extends Controller
                 'gross_profit' => $grossProfit,
                 'operational_expense' => $operationalExpense,
                 'salary_expense' => $salaryExpense,
+                'salary_paid_cash' => (int) ($outByCategory['gaji'] ?? 0),
                 'material_purchase' => (int) ($outByCategory['pembelian_bahan'] ?? 0),
                 'advance_out' => (int) ($outByCategory['kasbon'] ?? 0),
                 'net_profit' => $netProfit,
