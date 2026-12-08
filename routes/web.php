@@ -5,6 +5,8 @@ use App\Http\Controllers\AuthController;
 use App\Http\Controllers\CashReportController;
 use App\Http\Controllers\CustomerController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\EmployeeController;
+use App\Http\Controllers\FinanceController;
 use App\Http\Controllers\HppController;
 use App\Http\Controllers\MonitorController;
 use App\Http\Controllers\OrderController;
@@ -90,6 +92,20 @@ Route::middleware(['auth', 'active'])->group(function () {
 
         Route::resource('users', UserController::class)->only(['index', 'store', 'update', 'destroy']);
         Route::get('/activity-logs', [ActivityLogController::class, 'index'])->name('activity-logs.index');
+
+        // Keuangan Owner: Pemasukan/Pengeluaran, Karyawan, Kasbon & Gaji
+        Route::get('/finance', [FinanceController::class, 'index'])->name('finance.index');
+        Route::post('/finance', [FinanceController::class, 'store'])->name('finance.store');
+        Route::delete('/finance/{transaction}', [FinanceController::class, 'destroy'])->name('finance.destroy');
+
+        Route::get('/employees', [EmployeeController::class, 'index'])->name('employees.index');
+        Route::post('/employees', [EmployeeController::class, 'store'])->name('employees.store');
+        Route::put('/employees/{employee}', [EmployeeController::class, 'update'])->name('employees.update');
+        Route::delete('/employees/{employee}', [EmployeeController::class, 'destroy'])->name('employees.destroy');
+        Route::post('/employees/advances', [EmployeeController::class, 'storeAdvance'])->name('employees.advances.store');
+        Route::delete('/employees/advances/{advance}', [EmployeeController::class, 'destroyAdvance'])->name('employees.advances.destroy');
+        Route::post('/employees/payrolls', [EmployeeController::class, 'storePayroll'])->name('employees.payrolls.store');
+        Route::delete('/employees/payrolls/{payroll}', [EmployeeController::class, 'destroyPayroll'])->name('employees.payrolls.destroy');
         Route::post('/users/{user}/toggle-active', [UserController::class, 'toggleActive'])->name('users.toggle-active');
     });
 });

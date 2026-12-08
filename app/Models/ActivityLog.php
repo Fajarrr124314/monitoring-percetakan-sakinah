@@ -38,6 +38,8 @@ class ActivityLog extends Model
         'stock' => 'Stok',
         'user' => 'Akun Pengguna',
         'setting' => 'Pengaturan',
+        'finance' => 'Keuangan',
+        'employee' => 'Karyawan, Gaji & Kasbon',
         'auth' => 'Login / Sesi',
     ];
 

@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Customer;
+use App\Models\Employee;
 use App\Models\HppCalculation;
 use App\Models\Order;
 use App\Models\OrderPayment;
@@ -1569,5 +1570,92 @@ class PercetakanAppTest extends TestCase
         $this->actingAs($kasir)
             ->get('/activity-logs')
             ->assertForbidden();
+    }
+
+    public function test_owner_only_finance_cashflow_advances_and_payroll_deduction(): void
+    {
+        $today = now('Asia/Jakarta')->toDateString();
+
+        // 1. Catat pengeluaran manual (biaya produksi) & pemasukan lain
+        $this->post('/finance', [
+            'type' => 'out',
+            'category' => 'biaya_produksi',
+            'amount' => 150000,
+            'trx_date' => $today,
+            'description' => 'Lem & mata ayam',
+        ])->assertRedirect();
+
+        $this->post('/finance', [
+            'type' => 'in',
+            'category' => 'modal',
+            'amount' => 500000,
+            'trx_date' => $today,
+            'description' => 'Tambah modal kas',
+        ])->assertRedirect();
+
+        $this->get('/finance')
+            ->assertOk()
+            ->assertSee('Lem &amp; mata ayam', false)
+            ->assertSee('Tambah modal kas');
+
+        // 2. Tambah karyawan harian, catat kasbon, lalu bayar gaji potong kasbon
+        $this->post('/employees', [
+            'name' => 'Rudi Operator',
+            'position' => 'Operator',
+            'pay_type' => 'harian',
+            'base_rate' => 100000,
+            'allowance_rate' => 20000,
+        ])->assertRedirect();
+
+        $emp = Employee::where('name', 'Rudi Operator')->firstOrFail();
+
+        $this->post('/employees/advances', [
+            'employee_id' => $emp->id,
+            'amount' => 200000,
+            'advance_date' => $today,
+            'note' => 'Kasbon tengah bulan',
+        ])->assertRedirect();
+
+        $this->assertSame(200000, $emp->outstandingAdvance());
+        $this->assertDatabaseHas('cash_transactions', [
+            'category' => 'kasbon',
+            'amount' => 200000,
+            'source' => 'kasbon',
+        ]);
+
+        // Bayar 10 hari kerja: (100rb + 20rb) * 10 = 1.200.000, potong kasbon 200.000 -> bersih 1.000.000
+        $this->post('/employees/payrolls', [
+            'employee_id' => $emp->id,
+            'period_start' => $today,
+            'period_end' => $today,
+            'units' => 10,
+            'bonus_amount' => 0,
+            'other_deduction' => 0,
+            'advance_deduction' => 200000,
+            'paid_at' => $today,
+            'note' => 'Gaji 10 hari',
+        ])->assertRedirect();
+
+        $this->assertSame(0, $emp->outstandingAdvance());
+        $this->assertDatabaseHas('payrolls', [
+            'employee_id' => $emp->id,
+            'gross_amount' => 1200000,
+            'advance_deduction' => 200000,
+            'net_amount' => 1000000,
+        ]);
+        $this->assertDatabaseHas('cash_transactions', [
+            'category' => 'gaji',
+            'amount' => 1000000,
+            'source' => 'gaji',
+        ]);
+
+        $this->get('/employees')
+            ->assertOk()
+            ->assertSee('Rudi Operator');
+
+        // 3. Kasir & Desain dilarang akses /finance dan /employees (403)
+        $kasir = User::where('role', 'kasir')->firstOrFail();
+        $this->actingAs($kasir)->get('/finance')->assertForbidden();
+        $this->actingAs($kasir)->get('/employees')->assertForbidden();
     }
 }
