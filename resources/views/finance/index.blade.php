@@ -208,6 +208,44 @@
 
     {{-- ================= TAB 2: KARYAWAN, GAJI & KASBON ================= --}}
     @elseif ($tab === 'gaji')
+        @php
+            $activeEmployees = $employees->where('is_active', true);
+            $monthlyEstTotal = $activeEmployees->sum(fn ($e) => ((int) $e->base_rate + (int) $e->allowance_rate) * match ($e->pay_type) {
+                'mingguan' => 4,
+                'harian' => 26,
+                default => 1,
+            });
+            $hasNonMonthly = $activeEmployees->contains(fn ($e) => $e->pay_type !== 'bulanan');
+            $kasbonHolderCount = $employees->filter(fn ($e) => max(0, (int) ($e->advances_total ?? 0) - (int) ($e->deducted_total ?? 0)) > 0)->count();
+            $estNetMonthly = max(0, $monthlyEstTotal - $totalOutstandingKasbon);
+        @endphp
+
+        {{-- 4 Kartu Ringkasan Total Gaji Sebulan & Kasbon --}}
+        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <div class="sakinah-card p-4 border-t-3 border-t-[#0E94D4]">
+                <div class="text-[11px] font-bold uppercase text-[#6E5C59]">Total Gaji / Bulan</div>
+                <div class="mt-1 font-mono text-xl font-extrabold text-[#241414] tabular-nums">{{ NotaFormatter::rupiah($monthlyEstTotal) }}</div>
+                <div class="mt-1 text-[11px] text-[#6E5C59]">
+                    {{ $activeEmployees->count() }} karyawan aktif{{ $hasNonMonthly ? ' · mingguan ×4, harian ×26' : '' }}
+                </div>
+            </div>
+            <div class="sakinah-card p-4 border-t-3 border-t-rose-500">
+                <div class="text-[11px] font-bold uppercase text-[#6E5C59]">Sisa Kasbon Berjalan</div>
+                <div class="mt-1 font-mono text-xl font-extrabold text-rose-700 tabular-nums">{{ NotaFormatter::rupiah($totalOutstandingKasbon) }}</div>
+                <div class="mt-1 text-[11px] text-[#6E5C59]">{{ $kasbonHolderCount }} karyawan punya kasbon</div>
+            </div>
+            <div class="sakinah-card p-4 border-t-3 border-t-emerald-500">
+                <div class="text-[11px] font-bold uppercase text-[#6E5C59]">Est. Gaji Bersih Dibayarkan</div>
+                <div class="mt-1 font-mono text-xl font-extrabold text-emerald-700 tabular-nums">{{ NotaFormatter::rupiah($estNetMonthly) }}</div>
+                <div class="mt-1 text-[11px] text-[#6E5C59]">Total gaji &minus; sisa kasbon saat ini</div>
+            </div>
+            <div class="sakinah-card p-4 border-t-3 border-t-[#B80C6E]">
+                <div class="text-[11px] font-bold uppercase text-[#6E5C59]">Sudah Dibayar Bulan Ini</div>
+                <div class="mt-1 font-mono text-xl font-extrabold text-[#241414] tabular-nums">{{ NotaFormatter::rupiah($summary['salary_paid_cash']) }}</div>
+                <div class="mt-1 text-[11px] text-[#6E5C59]">Gaji kotor: <strong class="font-mono">{{ NotaFormatter::rupiah($summary['salary_expense']) }}</strong></div>
+            </div>
+        </div>
+
         {{-- Form Tambah Karyawan (Tersembunyi sampai klik "+ Tambah Karyawan") --}}
         <form id="addEmployeeBox" method="POST" action="{{ route('employees.store') }}" class="{{ $employees->isEmpty() ? '' : 'hidden' }} sakinah-card p-4 grid grid-cols-1 gap-3 sm:grid-cols-4 sm:items-end border-[#0E94D4]/40">
             @csrf

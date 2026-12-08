@@ -1654,6 +1654,10 @@ class PercetakanAppTest extends TestCase
 
         $this->get('/finance?tab=gaji')
             ->assertOk()
+            ->assertSee('Total Gaji / Bulan')
+            ->assertSee('Sisa Kasbon Berjalan')
+            ->assertSee('Est. Gaji Bersih Dibayarkan')
+            ->assertSee('Sudah Dibayar Bulan Ini')
             ->assertSee('Rudi Operator');
 
         $this->get('/finance?tab=riwayat')
