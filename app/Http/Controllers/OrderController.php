@@ -100,7 +100,12 @@ class OrderController extends Controller
 
     public function index(Request $request): View
     {
-        $viewMode = $request->query('view', 'table') === 'nota' ? 'nota' : 'table';
+        $viewParam = (string) $request->query('view', 'table');
+        $viewMode = match ($viewParam) {
+            'nota' => 'nota',
+            'surat_jalan', 'surat-jalan' => 'surat_jalan',
+            default => 'table',
+        };
         $groupBy = (string) $request->query('group_by', 'none');
         if (! in_array($groupBy, ['none', 'customer', 'status', 'date'], true)) {
             $groupBy = 'none';
@@ -157,6 +162,7 @@ class OrderController extends Controller
         }
 
         $notaPages = [];
+        $sjOrders = collect();
         $settings = Setting::current();
         if ($viewMode === 'nota') {
             $printedAt = now('Asia/Jakarta');
@@ -167,6 +173,8 @@ class OrderController extends Controller
                     }
                 }
             }
+        } elseif ($viewMode === 'surat_jalan') {
+            $sjOrders = $allMatching->where('status', '!=', 'batal')->values();
         }
 
         $customers = Customer::orderBy('name')->get(['id', 'name', 'phone']);
@@ -177,6 +185,8 @@ class OrderController extends Controller
             'customers' => $customers,
             'viewMode' => $viewMode,
             'notaPages' => $notaPages,
+            'sjOrders' => $sjOrders,
+            'settings' => $settings,
             'logoDataUri' => $settings->logoDataUri(),
             'filters' => [
                 'q' => (string) $request->query('q', ''),

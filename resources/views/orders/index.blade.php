@@ -30,7 +30,7 @@
             </a>
         </div>
 
-        <div class="flex w-full flex-wrap items-center gap-1.5 rounded-xl bg-[#F3EFE8] p-1 text-xs sm:w-auto">
+        <div class="no-print flex w-full flex-wrap items-center gap-1.5 rounded-xl bg-[#F3EFE8] p-1 text-xs sm:w-auto">
             <a href="{{ route('orders.index', array_merge(request()->query(), ['view' => 'table'])) }}"
                class="rounded-lg px-3 py-1.5 font-bold transition {{ $viewMode === 'table' ? 'bg-white text-[#3B2322] shadow-2xs' : 'text-[#6E5C59]' }}">
                 Tabel Pesanan
@@ -39,9 +39,17 @@
                class="rounded-lg px-3 py-1.5 font-bold transition {{ $viewMode === 'nota' ? 'bg-white text-[#3B2322] shadow-2xs' : 'text-[#6E5C59]' }}">
                 Tampilan Nota ({{ $summary['count'] }})
             </a>
+            <a href="{{ route('orders.index', array_merge(request()->query(), ['view' => 'surat_jalan'])) }}"
+               class="rounded-lg px-3 py-1.5 font-bold transition {{ $viewMode === 'surat_jalan' ? 'bg-white text-[#3B2322] shadow-2xs' : 'text-[#6E5C59]' }}">
+                Surat Jalan ({{ $summary['count'] }})
+            </a>
             @if ($viewMode === 'nota' && count($notaPages) > 0)
                 <button type="button" onclick="window.print()" class="btn-magenta ml-1 py-1.5 px-3 text-xs">
                     Cetak Semua Nota ({{ count($notaPages) }})
+                </button>
+            @elseif ($viewMode === 'surat_jalan' && $sjOrders->isNotEmpty())
+                <button type="button" onclick="window.print()" class="btn-cyan ml-1 py-1.5 px-3 text-xs">
+                    Cetak Semua SJ ({{ $sjOrders->count() }})
                 </button>
             @endif
         </div>
@@ -150,9 +158,14 @@
                 @endif
             </div>
             @if ($viewMode === 'table' && $summary['count'] > 0)
-                <a href="{{ route('orders.index', array_merge(request()->query(), ['view' => 'nota'])) }}" class="btn-magenta py-1 px-3 text-[11px]">
-                    Buka Semua Nota Hasil Sortir ({{ $summary['count'] }}) &rarr;
-                </a>
+                <div class="flex flex-wrap items-center gap-2">
+                    <a href="{{ route('orders.index', array_merge(request()->query(), ['view' => 'nota'])) }}" class="btn-magenta py-1 px-3 text-[11px]">
+                        Buka Semua Nota ({{ $summary['count'] }}) &rarr;
+                    </a>
+                    <a href="{{ route('orders.index', array_merge(request()->query(), ['view' => 'surat_jalan'])) }}" class="btn-cyan py-1 px-3 text-[11px]">
+                        Buka Semua SJ ({{ $summary['count'] }}) &rarr;
+                    </a>
+                </div>
             @endif
         </div>
     @endif
@@ -219,6 +232,26 @@
                         {{ $orders->links() }}
                     </div>
                 @endif
+            </div>
+        @endif
+    @elseif ($viewMode === 'surat_jalan')
+        {{-- TAMPILAN SURAT JALAN GABUNGAN (SESUAI FILTER & SORTIR) --}}
+        @if ($sjOrders->isEmpty())
+            <div class="sakinah-card p-10 text-center text-sm text-[#6E5C59]">Tidak ada Surat Jalan aktif pada filter ini.</div>
+        @else
+            <div class="space-y-6 print:space-y-0">
+                @foreach ($sjOrders as $sjOrder)
+                    <div class="print:break-after-page last:print:break-after-auto">
+                        @include('partials.surat-jalan-sheet', [
+                            'orders' => collect([$sjOrder]),
+                            'customer' => $sjOrder->customer,
+                            'settings' => $settings,
+                            'sjNumber' => 'SJ-' . $sjOrder->order_no,
+                            'contactPhone' => (string) ($sjOrder->contact_phone ?? ''),
+                            'logoDataUri' => $logoDataUri,
+                        ])
+                    </div>
+                @endforeach
             </div>
         @endif
     @else
