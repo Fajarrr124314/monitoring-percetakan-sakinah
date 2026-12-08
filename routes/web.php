@@ -101,6 +101,7 @@ Route::middleware(['auth', 'active'])->group(function () {
         Route::get('/employees', [EmployeeController::class, 'index'])->name('employees.index');
         Route::post('/employees', [EmployeeController::class, 'store'])->name('employees.store');
         Route::put('/employees/{employee}', [EmployeeController::class, 'update'])->name('employees.update');
+        Route::post('/employees/{employee}/toggle-active', [EmployeeController::class, 'toggleActive'])->name('employees.toggle-active');
         Route::delete('/employees/{employee}', [EmployeeController::class, 'destroy'])->name('employees.destroy');
         Route::post('/employees/advances', [EmployeeController::class, 'storeAdvance'])->name('employees.advances.store');
         Route::delete('/employees/advances/{advance}', [EmployeeController::class, 'destroyAdvance'])->name('employees.advances.destroy');

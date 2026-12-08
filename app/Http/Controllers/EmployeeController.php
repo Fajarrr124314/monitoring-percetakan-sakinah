@@ -58,6 +58,16 @@ class EmployeeController extends Controller
         return back()->with('success', "Data {$employee->name} diperbarui.");
     }
 
+    public function toggleActive(Employee $employee): RedirectResponse
+    {
+        $next = ! $employee->is_active;
+        $employee->update(['is_active' => $next]);
+        $label = $next ? 'diaktifkan kembali' : 'dinonaktifkan';
+        ActivityLog::record('employee', 'update', "Karyawan {$employee->name} {$label}", $employee, $employee->name);
+
+        return back()->with('success', "Karyawan {$employee->name} berhasil {$label}.");
+    }
+
     public function destroy(Employee $employee): RedirectResponse
     {
         if ($employee->advances()->exists() || $employee->payrolls()->exists()) {

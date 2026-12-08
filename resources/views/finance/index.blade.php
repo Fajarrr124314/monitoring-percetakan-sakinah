@@ -308,6 +308,13 @@
                                         class="btn-paper py-1.5 px-3 text-xs">
                                     Rincian / Edit
                                 </button>
+                                <form method="POST" action="{{ route('employees.toggle-active', $emp) }}" class="inline">
+                                    @csrf
+                                    <button type="submit"
+                                            class="rounded-lg border px-3 py-1.5 text-xs font-bold cursor-pointer {{ $emp->is_active ? 'border-amber-300 bg-amber-50 text-amber-800 hover:bg-amber-100' : 'border-emerald-300 bg-emerald-50 text-emerald-800 hover:bg-emerald-100' }}">
+                                        {{ $emp->is_active ? 'Nonaktifkan' : 'Aktifkan' }}
+                                    </button>
+                                </form>
                             </div>
                         </div>
 
