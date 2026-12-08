@@ -1121,12 +1121,16 @@ class PercetakanAppTest extends TestCase
 
         $this->get("/orders/{$order->id}/surat-jalan")
             ->assertOk()
-            ->assertSee('SURAT JALAN')
+            ->assertSee('Surat Jalan')
+            ->assertSee('No. Transaksi')
+            ->assertSee('Nama Pesanan')
+            ->assertSee('Jml. Item')
+            ->assertSee('Jml. Jenis')
             ->assertSee($order->order_no);
 
         $this->get("/customers/{$cust->id}/surat-jalan")
             ->assertOk()
-            ->assertSee('SURAT JALAN')
+            ->assertSee('Surat Jalan')
             ->assertSee($cust->name);
 
         // 3. Arsip Laporan mendukung search, sort, dan print nota (view=nota)

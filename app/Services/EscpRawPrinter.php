@@ -378,13 +378,13 @@ class EscpRawPrinter
             $logoPreview = $logoData['preview_data_uri'];
             $padCols = $logoData['cols'] + 2;
             $kopWidth = max(40, self::COLS - $padCols);
-            $addrLine = trim((string) $s->address) !== '' ? $this->cut($this->ascii($s->address), max(20, $kopWidth - 20)) : '';
-            $contactWrapped = $contact !== '' ? $this->wrapText($contact, max(20, $kopWidth - 22)) : [];
+            $addrLine = trim((string) $s->address) !== '' ? $this->cut($this->ascii($s->address), $kopWidth) : '';
+            $contactWrapped = $contact !== '' ? $this->wrapText('Tlp/Email : '.$this->ascii($contact), $kopWidth) : [];
 
             $kopByBand = [
-                0 => [$this->lr($this->ascii($s->business_name), 'SURAT JALAN', $kopWidth), true],
-                2 => [$this->lr($addrLine, 'No : '.$this->ascii($sjNumber), $kopWidth), false],
-                4 => [$this->lr($contactWrapped[0] ?? '', 'Tgl: '.$printed->format('d/m/Y H:i'), $kopWidth), false],
+                0 => [$this->cut($this->ascii($s->business_name), $kopWidth), true],
+                2 => [$addrLine, false],
+                4 => [$contactWrapped[0] ?? '', false],
             ];
             $rows = max(count($logoData['bands']), 5);
             $rawKop = [];
@@ -407,53 +407,56 @@ class EscpRawPrinter
                 $emit(str_repeat(' ', $padCols).$contactWrapped[$ci]);
             }
         } else {
-            $emit($this->lr($this->ascii($s->business_name), 'SURAT JALAN'), self::BOLD_ON.$this->lr($this->ascii($s->business_name), 'SURAT JALAN').self::BOLD_OFF);
+            $emit($this->ascii($s->business_name), self::BOLD_ON.$this->ascii($s->business_name).self::BOLD_OFF);
             if (trim((string) $s->address) !== '') {
-                $emit($this->lr($this->cut($this->ascii($s->address), 54), 'No : '.$this->ascii($sjNumber)));
-            } else {
-                $emit($this->lr('', 'No : '.$this->ascii($sjNumber)));
+                $emit($this->cut($this->ascii($s->address), self::COLS));
             }
-            $emit($this->lr($contact !== '' ? $this->cut('Tlp/Email : '.$this->ascii($contact), 58) : '', 'Tgl: '.$printed->format('d/m/Y H:i')));
+            if ($contact !== '') {
+                $emit($this->cut('Tlp/Email : '.$this->ascii($contact), self::COLS));
+            }
         }
+        $sjHdrLine = $this->lr('SURAT JALAN', 'Tgl. Cetak : '.$printed->format('d/m/Y'));
+        $emit($sjHdrLine, self::BOLD_ON.'SURAT JALAN'.self::BOLD_OFF.substr($sjHdrLine, strlen('SURAT JALAN')));
         $emit(str_repeat('=', self::COLS));
 
-        $emit($this->col2('Kepada Yth : '.$this->ascii($customer?->name ?? '-'), 'Ref Order : '.$this->ascii($orders->pluck('order_no')->implode(', ')), 42));
-        $phone = $contactPhone !== '' ? $contactPhone : (string) ($customer?->phone ?? '');
-        $addr = implode(', ', array_filter([$customer?->address, $customer?->city, $customer?->province]));
-        if ($phone !== '' || $addr !== '') {
-            $emit($this->col2($phone !== '' ? 'Telp/WA    : '.$this->ascii($phone) : '', $addr !== '' ? 'Alamat: '.$this->ascii($addr) : '', 42));
-        }
+        $firstOrd = $orders->first();
+        $noTrx = $orders->pluck('order_no')->filter()->implode(', ') ?: $sjNumber;
+        $tglTrx = $firstOrd ? NotaFormatter::dateSlash($firstOrd->order_date) : $printed->format('d/m/Y');
+        $karyawan = trim((string) ($firstOrd?->creator_name ?? ''));
+        $emit($this->col2('No. Transaksi : '.$this->ascii($noTrx), 'Karyawan  : '.$this->ascii($karyawan), 44));
+        $emit($this->col2('Tanggal       : '.$tglTrx, 'Pelanggan : '.$this->ascii($customer?->name ?? '-'), 44));
         $emit(str_repeat('-', self::COLS));
 
-        // 2 + 1 + 12 + 1 + 18 + 1 + 22 + 1 + 11 + 1 + 10 = 80
-        $hdr = $this->sjRow('No', 'No. Order', 'Nama Barang', 'Keterangan / Finishing', 'Dimensi', 'Jumlah');
+        // 2 + 1 + 12 + 1 + 20 + 1 + 29 + 1 + 13 = 80
+        $hdr = $this->sjRow('No', 'Kode', 'Item', 'Nama Pesanan', 'Jumlah');
         $emit($hdr, self::BOLD_ON.$hdr.self::BOLD_OFF);
         $emit(str_repeat('-', self::COLS));
 
         $no = 1;
+        $totalQty = 0.0;
+        $totalJenis = 0;
         foreach ($orders as $ord) {
             foreach ($ord->items as $it) {
-                $nama = $this->wrapText($this->ascii($it->product_name), 18);
+                $kode = $this->cut($this->ascii($it->product_code), 12);
+                $nama = $this->wrapText($this->ascii($it->product_name), 20);
                 $desc = trim((string) $it->description) !== '' ? (string) $it->description : ($ord->title ?: '-');
-                $ket = $this->wrapText($this->ascii($desc), 22);
+                $ket = $this->wrapText($this->ascii($desc), 29);
                 if (trim((string) $it->notes) !== '') {
-                    foreach ($this->wrapText('Catatan: '.$this->ascii($it->notes), 22) as $nl) {
+                    foreach ($this->wrapText($this->ascii($it->notes), 29) as $nl) {
                         $ket[] = $nl;
                     }
                 }
-                $dim = $it->pricing_unit === 'm2'
-                    ? NotaFormatter::meters($it->width_cm).'x'.NotaFormatter::meters($it->height_cm).'m'
-                    : '-';
-                $jml = $it->qty.' '.$this->ascii($it->unit_label);
+                $jml = number_format((float) $it->qty, 2, '.', '').' '.$this->cut(strtoupper($this->ascii($it->unit_label)), 5);
+                $totalQty += (float) $it->qty;
+                $totalJenis++;
 
                 $lineCount = max(count($nama), count($ket));
                 for ($li = 0; $li < $lineCount; $li++) {
                     $emit($this->sjRow(
                         $li === 0 ? (string) $no : '',
-                        $li === 0 ? $this->ascii($ord->order_no) : '',
+                        $li === 0 ? $kode : '',
                         $nama[$li] ?? '',
                         $ket[$li] ?? '',
-                        $li === 0 ? $dim : '',
                         $li === 0 ? $jml : ''
                     ));
                 }
@@ -462,15 +465,17 @@ class EscpRawPrinter
         }
 
         $emit(str_repeat('-', self::COLS));
-        $emit('Harap diperiksa jumlah & kondisi barang saat diterima.');
+        $emit(str_repeat(' ', 48).str_repeat('-', 32));
+        $emit(str_repeat(' ', 48).$this->lr('Jml. Item  :', number_format($totalQty, 2, '.', ''), 32));
+        $emit(str_repeat(' ', 48).$this->lr('Jml. Jenis :', number_format($totalJenis, 2, '.', ''), 32));
         if ($cfg['show_signatures']) {
             $emit('');
-            $sigL = $this->padCenter('Pengirim / Hormat Kami', 24);
-            $sigR = $this->padCenter('Diterima Oleh', 24);
-            $emit('   '.$sigL.str_repeat(' ', 22).$sigR);
+            $sigL = $this->padCenter('Petugas', 24);
+            $sigR = $this->padCenter('Penerima', 24);
+            $emit('   '.$sigL.str_repeat(' ', 14).$sigR);
             $emit('');
             $emit('');
-            $emit('   '.$this->padCenter('( '.$this->cut($this->ascii($senderName), 20).' )', 24).str_repeat(' ', 22).$this->padCenter('( '.$this->cut($this->ascii($customer?->name ?? 'Penerima'), 20).' )', 24));
+            $emit('   '.$this->padCenter('(                 )', 24).str_repeat(' ', 14).$this->padCenter($this->cut($this->ascii($customer?->name ?? 'Penerima'), 24), 24));
         }
 
         $raw = $this->buildInitSequence($paper, $quality).implode(self::CRLF, $rawLines).self::FF;
@@ -546,15 +551,14 @@ class EscpRawPrinter
             .$this->padLeft($sub, 10);
     }
 
-    /** Total lebar baris = 2 + 1 + 12 + 1 + 18 + 1 + 22 + 1 + 11 + 1 + 10 = 80 kolom (10 CPI Pica). */
-    private function sjRow(string $no, string $ordNo, string $nama, string $ket, string $dim, string $jml): string
+    /** Total lebar baris = 2 + 1 + 12 + 1 + 20 + 1 + 29 + 1 + 13 = 80 kolom (10 CPI Pica). */
+    private function sjRow(string $no, string $kode, string $item, string $pesanan, string $jml): string
     {
-        return $this->padRight($no, 2).' '
-            .$this->padRight($ordNo, 12).' '
-            .$this->padRight($nama, 18).' '
-            .$this->padRight($ket, 22).' '
-            .$this->padRight($dim, 11).' '
-            .$this->padLeft($jml, 10);
+        return $this->padLeft($no, 2).' '
+            .$this->padRight($kode, 12).' '
+            .$this->padRight($item, 20).' '
+            .$this->padRight($pesanan, 29).' '
+            .$this->padLeft($jml, 13);
     }
 
     private function lr(string $left, string $right, int $width = self::COLS): string
