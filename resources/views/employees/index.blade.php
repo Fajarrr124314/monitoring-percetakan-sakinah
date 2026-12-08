@@ -46,9 +46,9 @@
 
     {{-- Form Kasbon & Bayar Gaji (Berdampingan) --}}
     @if ($employees->isNotEmpty())
-        <div class="grid grid-cols-1 gap-5 lg:grid-cols-12">
+        <div class="grid grid-cols-1 gap-5 lg:grid-cols-2">
             {{-- Catat Kasbon --}}
-            <form method="POST" action="{{ route('employees.advances.store') }}" class="sakinah-card p-5 space-y-3 lg:col-span-5">
+            <form method="POST" action="{{ route('employees.advances.store') }}" class="sakinah-card p-5 space-y-3">
                 @csrf
                 <div>
                     <h3 class="text-sm font-bold text-[#241414]">Catat Kasbon Karyawan</h3>
@@ -81,7 +81,7 @@
             </form>
 
             {{-- Hitung & Bayar Gaji --}}
-            <form method="POST" action="{{ route('employees.payrolls.store') }}" class="sakinah-card p-5 space-y-3 lg:col-span-7">
+            <form method="POST" action="{{ route('employees.payrolls.store') }}" class="sakinah-card p-5 space-y-3">
                 @csrf
                 <div>
                     <h3 class="text-sm font-bold text-[#241414]">Hitung &amp; Bayar Gaji Karyawan</h3>

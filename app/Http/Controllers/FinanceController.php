@@ -98,11 +98,39 @@ class FinanceController extends Controller
             ->paginate(40)
             ->withQueryString();
 
+        $customOutCats = CashTransaction::query()
+            ->where('type', 'out')
+            ->where('source', 'manual')
+            ->distinct()
+            ->pluck('category')
+            ->map(fn ($c) => CashTransaction::categoryLabel((string) $c));
+        $outCategoryOptions = collect(array_values(CashTransaction::OUT_CATEGORIES))
+            ->merge($customOutCats)
+            ->map(fn ($v) => trim((string) $v))
+            ->filter()
+            ->unique()
+            ->values();
+
+        $customInCats = CashTransaction::query()
+            ->where('type', 'in')
+            ->where('source', 'manual')
+            ->distinct()
+            ->pluck('category')
+            ->map(fn ($c) => CashTransaction::categoryLabel((string) $c));
+        $inCategoryOptions = collect(array_values(CashTransaction::IN_CATEGORIES))
+            ->merge($customInCats)
+            ->map(fn ($v) => trim((string) $v))
+            ->filter()
+            ->unique()
+            ->values();
+
         return view('finance.index', [
             'period' => $p,
             'filters' => compact('type', 'category'),
             'transactions' => $transactions,
             'outByCategory' => $outByCategory,
+            'outCategoryOptions' => $outCategoryOptions,
+            'inCategoryOptions' => $inCategoryOptions,
             'summary' => [
                 'order_cash_in' => $orderCashIn,
                 'other_in' => $otherIn,
@@ -124,11 +152,9 @@ class FinanceController extends Controller
 
     public function store(Request $request): RedirectResponse
     {
-        $allowed = array_merge(array_keys(CashTransaction::OUT_CATEGORIES), array_keys(CashTransaction::IN_CATEGORIES));
-
         $data = $request->validate([
             'type' => 'required|in:in,out',
-            'category' => 'required|string|in:'.implode(',', $allowed),
+            'category' => 'required|string|max:40',
             'amount' => 'required|integer|min:1|max:10000000000',
             'trx_date' => 'required|date',
             'description' => 'nullable|string|max:255',
@@ -136,15 +162,15 @@ class FinanceController extends Controller
             'amount.min' => 'Nominal wajib lebih dari 0.',
         ]);
 
-        $isOutCat = array_key_exists($data['category'], CashTransaction::OUT_CATEGORIES);
-        if (($data['type'] === 'out') !== $isOutCat) {
-            return back()->withInput()->withErrors(['category' => 'Kategori tidak sesuai dengan jenis transaksi.']);
-        }
+        $rawCat = trim((string) $data['category']);
+        $presetMap = $data['type'] === 'out' ? CashTransaction::OUT_CATEGORIES : CashTransaction::IN_CATEGORIES;
+        $matchedKey = array_search($rawCat, $presetMap, true);
+        $categoryValue = is_string($matchedKey) ? $matchedKey : $rawCat;
 
         $actor = $request->user()?->name ?? 'Owner';
         $tx = CashTransaction::create([
             'type' => $data['type'],
-            'category' => $data['category'],
+            'category' => $categoryValue,
             'amount' => (int) $data['amount'],
             'trx_date' => $data['trx_date'],
             'description' => trim((string) ($data['description'] ?? '')),

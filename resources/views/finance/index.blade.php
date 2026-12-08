@@ -86,16 +86,29 @@
                 <option value="in" @selected(old('type') === 'in')>Pemasukan Lain (+)</option>
             </select>
         </div>
-        <div class="sm:col-span-3">
+        <div class="sm:col-span-3 relative" data-fin-combo>
             <label class="sakinah-label">Kategori *</label>
-            <select name="category" id="finCatSelect" class="sakinah-input">
-                @foreach (CashTransaction::OUT_CATEGORIES as $k => $lbl)
-                    <option value="{{ $k }}" data-type="out" @selected(old('category') === $k)>{{ $lbl }}</option>
+            <input type="text" name="category" id="finCatInput" required autocomplete="off"
+                   value="{{ old('category', $outCategoryOptions->first() ?? 'Pembelian Bahan / Tinta / Kertas') }}"
+                   onfocus="openFinCatDropdown(false)" onclick="openFinCatDropdown(false)"
+                   oninput="openFinCatDropdown(true)"
+                   placeholder="Pilih atau ketik kategori..."
+                   class="sakinah-input pr-6">
+            <span class="pointer-events-none absolute right-2.5 bottom-2.5 text-[10px] text-[#6E5C59]">&#9662;</span>
+            <div id="finCatMenu" class="hidden absolute left-0 top-full z-40 mt-1 max-h-56 w-full overflow-y-auto rounded-lg border border-[#DDD5CA] bg-white py-1 shadow-lg">
+                @foreach ($outCategoryOptions as $opt)
+                    <button type="button" data-cat-type="out" onclick="pickFinCat(@js($opt))"
+                            class="block w-full px-3 py-1.5 text-left text-xs font-semibold text-[#241414] hover:bg-sky-50 hover:text-[#0E94D4]">
+                        {{ $opt }}
+                    </button>
                 @endforeach
-                @foreach (CashTransaction::IN_CATEGORIES as $k => $lbl)
-                    <option value="{{ $k }}" data-type="in" @selected(old('category') === $k)>{{ $lbl }}</option>
+                @foreach ($inCategoryOptions as $opt)
+                    <button type="button" data-cat-type="in" onclick="pickFinCat(@js($opt))"
+                            class="block w-full px-3 py-1.5 text-left text-xs font-semibold text-[#241414] hover:bg-sky-50 hover:text-[#0E94D4]">
+                        {{ $opt }}
+                    </button>
                 @endforeach
-            </select>
+            </div>
         </div>
         <div class="sm:col-span-2">
             <label class="sakinah-label">Nominal (Rp) *</label>
@@ -199,20 +212,45 @@
 <script>
 function syncFinanceCategories() {
     const typeSel = document.getElementById('finTypeSelect');
-    const catSel = document.getElementById('finCatSelect');
-    if (!typeSel || !catSel) return;
+    const inp = document.getElementById('finCatInput');
+    const menu = document.getElementById('finCatMenu');
+    if (!typeSel || !inp || !menu) return;
     const targetType = typeSel.value;
-    let firstVisible = null;
-    Array.from(catSel.options).forEach(opt => {
-        const match = opt.dataset.type === targetType;
-        opt.hidden = !match;
-        opt.disabled = !match;
-        if (match && !firstVisible) firstVisible = opt;
-    });
-    if (catSel.selectedOptions[0]?.disabled && firstVisible) {
-        catSel.value = firstVisible.value;
+    const matching = Array.from(menu.querySelectorAll('button')).filter(b => b.dataset.catType === targetType);
+    const currentInList = matching.some(b => b.textContent.trim() === inp.value.trim());
+    if (!currentInList && matching.length > 0) {
+        inp.value = matching[0].textContent.trim();
     }
+    menu.classList.add('hidden');
 }
-document.addEventListener('DOMContentLoaded', syncFinanceCategories);
+
+function openFinCatDropdown(filterByText = false) {
+    const typeSel = document.getElementById('finTypeSelect');
+    const inp = document.getElementById('finCatInput');
+    const menu = document.getElementById('finCatMenu');
+    if (!typeSel || !inp || !menu) return;
+    const targetType = typeSel.value;
+    const q = filterByText ? inp.value.trim().toLowerCase() : '';
+    let visible = 0;
+    menu.querySelectorAll('button').forEach(btn => {
+        const show = btn.dataset.catType === targetType && (q === '' || btn.textContent.trim().toLowerCase().includes(q));
+        btn.classList.toggle('hidden', !show);
+        if (show) visible++;
+    });
+    menu.classList.toggle('hidden', visible === 0);
+}
+
+function pickFinCat(val) {
+    const inp = document.getElementById('finCatInput');
+    const menu = document.getElementById('finCatMenu');
+    if (inp) inp.value = val;
+    if (menu) menu.classList.add('hidden');
+}
+
+document.addEventListener('click', (e) => {
+    if (!e.target.closest('[data-fin-combo]')) {
+        document.getElementById('finCatMenu')?.classList.add('hidden');
+    }
+});
 </script>
 @endpush
