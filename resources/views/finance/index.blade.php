@@ -209,7 +209,7 @@
     {{-- ================= TAB 2: KARYAWAN, GAJI & KASBON ================= --}}
     @elseif ($tab === 'gaji')
         {{-- Form Tambah Karyawan (Tersembunyi sampai klik "+ Tambah Karyawan") --}}
-        <form id="addEmployeeBox" method="POST" action="{{ route('employees.store') }}" class="{{ $employees->isEmpty() ? '' : 'hidden' }} sakinah-card p-4 grid grid-cols-1 gap-3 sm:grid-cols-6 sm:items-end border-[#0E94D4]/40">
+        <form id="addEmployeeBox" method="POST" action="{{ route('employees.store') }}" class="{{ $employees->isEmpty() ? '' : 'hidden' }} sakinah-card p-4 grid grid-cols-1 gap-3 sm:grid-cols-4 sm:items-end border-[#0E94D4]/40">
             @csrf
             <div>
                 <label class="sakinah-label">Nama Karyawan *</label>
@@ -220,6 +220,10 @@
                 <input type="text" name="position" placeholder="Kasir / Desain / Operator" class="sakinah-input">
             </div>
             <div>
+                <label class="sakinah-label">No. HP / WhatsApp</label>
+                <input type="text" name="phone" placeholder="08..." class="sakinah-input font-mono">
+            </div>
+            <div>
                 <label class="sakinah-label">Sistem Gaji *</label>
                 <select name="pay_type" class="sakinah-input font-semibold">
                     @foreach ($payTypes as $k => $lbl)
@@ -228,14 +232,14 @@
                 </select>
             </div>
             <div>
-                <label class="sakinah-label">Gaji Pokok / Upah *</label>
+                <label class="sakinah-label">Gaji Pokok / Upah (Rp) *</label>
                 <input type="number" name="base_rate" min="0" required value="0" class="sakinah-input font-mono">
             </div>
             <div>
-                <label class="sakinah-label">Tunjangan / Makan</label>
+                <label class="sakinah-label">Tunjangan / Makan (Rp)</label>
                 <input type="number" name="allowance_rate" min="0" value="0" class="sakinah-input font-mono">
             </div>
-            <div>
+            <div class="sm:col-span-2">
                 <button type="submit" class="btn-espresso w-full">Simpan Karyawan</button>
             </div>
         </form>
@@ -263,6 +267,9 @@
                                     <span class="text-sm font-extrabold text-[#241414]">{{ $emp->name }}</span>
                                     @if ($emp->position)
                                         <span class="text-xs text-[#6E5C59]">· {{ $emp->position }}</span>
+                                    @endif
+                                    @if ($emp->phone)
+                                        <span class="font-mono text-[11px] text-[#6E5C59]">· {{ $emp->phone }}</span>
                                     @endif
                                     <span class="rounded-full border border-sky-200 bg-sky-50 px-2 py-0.5 text-[10px] font-bold text-[#0E82C4]">{{ $emp->payTypeLabel() }}</span>
                                     @if (! $emp->is_active)
@@ -325,7 +332,7 @@
                                 @endif
                             </div>
 
-                            <form method="POST" action="{{ route('employees.update', $emp) }}" class="grid grid-cols-1 gap-2.5 border-t border-[#E6DFD5] pt-3 sm:grid-cols-6 sm:items-end">
+                            <form method="POST" action="{{ route('employees.update', $emp) }}" class="grid grid-cols-1 gap-2.5 border-t border-[#E6DFD5] pt-3 sm:grid-cols-4 sm:items-end">
                                 @csrf
                                 @method('PUT')
                                 <div>
@@ -335,6 +342,10 @@
                                 <div>
                                     <label class="sakinah-label">Jabatan</label>
                                     <input type="text" name="position" value="{{ $emp->position }}" class="sakinah-input">
+                                </div>
+                                <div>
+                                    <label class="sakinah-label">No. HP / WhatsApp</label>
+                                    <input type="text" name="phone" value="{{ $emp->phone }}" placeholder="08..." class="sakinah-input font-mono">
                                 </div>
                                 <div>
                                     <label class="sakinah-label">Sistem Gaji</label>
@@ -352,12 +363,12 @@
                                     <label class="sakinah-label">Tunjangan</label>
                                     <input type="number" min="0" name="allowance_rate" value="{{ $emp->allowance_rate }}" class="sakinah-input font-mono">
                                 </div>
-                                <div class="flex items-center justify-between gap-2">
+                                <div class="sm:col-span-2 flex items-center justify-between gap-2">
                                     <label class="inline-flex items-center gap-1 text-[11px] font-semibold">
                                         <input type="checkbox" name="is_active" value="1" @checked($emp->is_active)>
                                         <span>Aktif</span>
                                     </label>
-                                    <button type="submit" class="btn-espresso py-1.5 px-3 text-xs">Simpan</button>
+                                    <button type="submit" class="btn-espresso py-1.5 px-4 text-xs">Simpan</button>
                                 </div>
                             </form>
                             <form method="POST" action="{{ route('employees.destroy', $emp) }}" class="text-right"
@@ -393,24 +404,71 @@
                     </thead>
                     <tbody class="divide-y divide-[#EFEAE2]">
                         @forelse ($payrolls as $pr)
+                            @php
+                                $empUnitLbl = Employee::PAY_UNIT_LABELS[$pr->pay_type] ?? '';
+                                $waLines = [
+                                    '*SLIP GAJI — ' . ($businessName ?? 'Percetakan Sakinah') . '*',
+                                    'Nama: ' . ($pr->employee?->name ?? '-'),
+                                    'Periode: ' . ($pr->period_start?->format('d/m/Y') ?? '-') . ' s/d ' . ($pr->period_end?->format('d/m/Y') ?? '-'),
+                                    'Gaji Pokok (' . $pr->units . ' ' . $empUnitLbl . '): ' . NotaFormatter::rupiah($pr->base_amount),
+                                ];
+                                if ($pr->allowance_amount > 0) {
+                                    $waLines[] = 'Tunjangan: ' . NotaFormatter::rupiah($pr->allowance_amount);
+                                }
+                                if ($pr->bonus_amount > 0) {
+                                    $waLines[] = 'Lembur/Bonus: ' . NotaFormatter::rupiah($pr->bonus_amount);
+                                }
+                                $waLines[] = 'Gaji Kotor: ' . NotaFormatter::rupiah($pr->gross_amount);
+                                if ($pr->advance_deduction > 0) {
+                                    $waLines[] = 'Potongan Kasbon: -' . NotaFormatter::rupiah($pr->advance_deduction);
+                                }
+                                if ($pr->other_deduction > 0) {
+                                    $waLines[] = 'Potongan Lain: -' . NotaFormatter::rupiah($pr->other_deduction);
+                                }
+                                $waLines[] = '*Diterima Bersih: ' . NotaFormatter::rupiah($pr->net_amount) . '*';
+                                if ($pr->note) {
+                                    $waLines[] = 'Catatan: ' . $pr->note;
+                                }
+                                $empWaUrl = NotaFormatter::whatsappUrl($pr->employee?->phone, implode("\n", $waLines));
+                            @endphp
                             <tr>
                                 <td class="px-4 py-2.5 font-mono whitespace-nowrap">{{ $pr->paid_at?->format('d/m/Y') }}</td>
                                 <td class="px-4 py-2.5 font-bold">{{ $pr->employee?->name ?? '-' }}</td>
                                 <td class="px-4 py-2.5 text-[#6E5C59] whitespace-nowrap">
                                     {{ $pr->period_start?->format('d/m/Y') }} &ndash; {{ $pr->period_end?->format('d/m/Y') }}
-                                    ({{ $pr->units }} {{ Employee::PAY_UNIT_LABELS[$pr->pay_type] ?? '' }})
+                                    ({{ $pr->units }} {{ $empUnitLbl }})
                                 </td>
                                 <td class="px-4 py-2.5 text-right font-mono whitespace-nowrap">{{ NotaFormatter::rupiah($pr->gross_amount) }}</td>
                                 <td class="px-4 py-2.5 text-right font-mono text-rose-700 whitespace-nowrap">{{ $pr->advance_deduction > 0 ? '-'.NotaFormatter::rupiah($pr->advance_deduction) : '-' }}</td>
                                 <td class="px-4 py-2.5 text-right font-mono font-bold text-emerald-700 whitespace-nowrap">{{ NotaFormatter::rupiah($pr->net_amount) }}</td>
                                 <td class="px-4 py-2.5 text-right whitespace-nowrap">
-                                    <form method="POST" action="{{ route('employees.payrolls.destroy', $pr) }}" class="inline"
-                                          data-confirm="Hapus slip gaji ini? Potongan kasbon akan dikembalikan ke sisa kasbon karyawan."
-                                          data-confirm-title="Hapus Slip Gaji?" data-confirm-button="Ya, Hapus">
-                                        @csrf
-                                        @method('DELETE')
-                                        <button type="submit" class="font-semibold text-rose-600 hover:underline cursor-pointer">Hapus</button>
-                                    </form>
+                                    <div class="inline-flex items-center gap-1.5">
+                                        <a href="{{ route('employees.payrolls.pdf', $pr) }}" target="_blank"
+                                           class="rounded-lg border border-[#DDD5CA] bg-white px-2.5 py-1 text-[11px] font-bold text-[#3B2322] hover:bg-[#FAF7F2]">
+                                            PDF
+                                        </a>
+                                        @if ($empWaUrl)
+                                            <a href="{{ $empWaUrl }}" target="_blank" rel="noopener noreferrer"
+                                               title="Kirim rincian Slip Gaji ke WhatsApp {{ $pr->employee?->name }}"
+                                               class="inline-flex items-center gap-1 rounded-full bg-[#25D366] px-2.5 py-1 text-[11px] font-bold text-white shadow-2xs hover:bg-[#1EBE5D] transition">
+                                                @include('partials.whatsapp-icon', ['class' => 'h-3 w-3 shrink-0'])
+                                                <span>WA</span>
+                                            </a>
+                                        @else
+                                            <a href="{{ route('finance.index', ['tab' => 'gaji']) }}"
+                                               title="Isi No. HP karyawan di tab Gaji & Kasbon agar tombol WA aktif"
+                                               class="rounded-full border border-slate-200 bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-500">
+                                                Isi No. HP
+                                            </a>
+                                        @endif
+                                        <form method="POST" action="{{ route('employees.payrolls.destroy', $pr) }}" class="inline"
+                                              data-confirm="Hapus slip gaji ini? Potongan kasbon akan dikembalikan ke sisa kasbon karyawan."
+                                              data-confirm-title="Hapus Slip Gaji?" data-confirm-button="Ya, Hapus">
+                                            @csrf
+                                            @method('DELETE')
+                                            <button type="submit" class="ml-1 font-semibold text-rose-600 hover:underline cursor-pointer">Hapus</button>
+                                        </form>
+                                    </div>
                                 </td>
                             </tr>
                         @empty

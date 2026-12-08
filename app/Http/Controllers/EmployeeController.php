@@ -7,10 +7,14 @@ use App\Models\CashTransaction;
 use App\Models\Employee;
 use App\Models\EmployeeAdvance;
 use App\Models\Payroll;
+use App\Models\Setting;
 use App\Services\NotaFormatter;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Illuminate\View\View;
 
 class EmployeeController extends Controller
@@ -204,6 +208,27 @@ class EmployeeController extends Controller
         );
 
         return back()->with('success', "Gaji {$employee->name} dibayar ".NotaFormatter::rupiah($payroll->net_amount).'.');
+    }
+
+    public function payrollPdf(Payroll $payroll): Response
+    {
+        $payroll->load('employee');
+        $settings = Setting::current();
+        $employee = $payroll->employee;
+        $remainingAdvance = $employee ? $employee->outstandingAdvance() : 0;
+
+        $pdf = Pdf::loadView('employees.payroll-pdf', [
+            'payroll' => $payroll,
+            'employee' => $employee,
+            'settings' => $settings,
+            'logoDataUri' => $settings->logoDataUri(),
+            'remainingAdvance' => $remainingAdvance,
+        ])->setPaper('a5', 'landscape');
+
+        $slugName = Str::slug($employee?->name ?? 'karyawan');
+        $dateStr = $payroll->paid_at?->format('Ymd') ?? now('Asia/Jakarta')->format('Ymd');
+
+        return $pdf->stream("Slip-Gaji-{$slugName}-{$dateStr}.pdf");
     }
 
     public function destroyPayroll(Payroll $payroll): RedirectResponse

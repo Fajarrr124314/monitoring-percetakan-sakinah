@@ -7,6 +7,7 @@ use App\Models\Employee;
 use App\Models\HppCalculation;
 use App\Models\Order;
 use App\Models\OrderPayment;
+use App\Models\Payroll;
 use App\Models\PriceTier;
 use App\Models\Product;
 use App\Models\Setting;
@@ -1602,6 +1603,7 @@ class PercetakanAppTest extends TestCase
         $this->post('/employees', [
             'name' => 'Rudi Operator',
             'position' => 'Operator',
+            'phone' => '081234567890',
             'pay_type' => 'harian',
             'base_rate' => 100000,
             'allowance_rate' => 20000,
@@ -1655,15 +1657,22 @@ class PercetakanAppTest extends TestCase
 
         $this->get('/finance?tab=riwayat')
             ->assertOk()
-            ->assertSee('Rudi Operator');
+            ->assertSee('Rudi Operator')
+            ->assertSee('https://wa.me/6281234567890');
+
+        $payroll = Payroll::where('employee_id', $emp->id)->latest('id')->firstOrFail();
+        $pdfRes = $this->get("/employees/payrolls/{$payroll->id}/pdf");
+        $pdfRes->assertOk();
+        $this->assertStringStartsWith('%PDF', $pdfRes->getContent());
 
         $this->get('/employees')
             ->assertOk()
             ->assertSee('Rudi Operator');
 
-        // 3. Kasir & Desain dilarang akses /finance dan /employees (403)
+        // 3. Kasir & Desain dilarang akses /finance, /employees, dan PDF slip gaji (403)
         $kasir = User::where('role', 'kasir')->firstOrFail();
         $this->actingAs($kasir)->get('/finance')->assertForbidden();
         $this->actingAs($kasir)->get('/employees')->assertForbidden();
+        $this->actingAs($kasir)->get("/employees/payrolls/{$payroll->id}/pdf")->assertForbidden();
     }
 }

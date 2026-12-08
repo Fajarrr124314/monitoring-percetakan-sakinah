@@ -105,6 +105,7 @@ Route::middleware(['auth', 'active'])->group(function () {
         Route::post('/employees/advances', [EmployeeController::class, 'storeAdvance'])->name('employees.advances.store');
         Route::delete('/employees/advances/{advance}', [EmployeeController::class, 'destroyAdvance'])->name('employees.advances.destroy');
         Route::post('/employees/payrolls', [EmployeeController::class, 'storePayroll'])->name('employees.payrolls.store');
+        Route::get('/employees/payrolls/{payroll}/pdf', [EmployeeController::class, 'payrollPdf'])->name('employees.payrolls.pdf');
         Route::delete('/employees/payrolls/{payroll}', [EmployeeController::class, 'destroyPayroll'])->name('employees.payrolls.destroy');
         Route::post('/users/{user}/toggle-active', [UserController::class, 'toggleActive'])->name('users.toggle-active');
     });
