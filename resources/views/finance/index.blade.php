@@ -436,6 +436,13 @@
                                 if ($pr->note) {
                                     $waLines[] = 'Catatan: ' . $pr->note;
                                 }
+                                $signedPdfUrl = \Illuminate\Support\Facades\URL::temporarySignedRoute(
+                                    'payrolls.signed-pdf',
+                                    now('Asia/Jakarta')->addDays(30),
+                                    ['payroll' => $pr->id]
+                                );
+                                $waLines[] = '';
+                                $waLines[] = 'Unduh Slip Gaji PDF: ' . $signedPdfUrl;
                                 $empWaUrl = NotaFormatter::whatsappUrl($pr->employee?->phone, implode("\n", $waLines));
                             @endphp
                             <tr>

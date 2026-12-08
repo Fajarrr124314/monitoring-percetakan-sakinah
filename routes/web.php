@@ -18,6 +18,10 @@ use App\Http\Controllers\StockController;
 use App\Http\Controllers\UserController;
 use Illuminate\Support\Facades\Route;
 
+Route::get('/slip-gaji/{payroll}', [EmployeeController::class, 'payrollPdf'])
+    ->middleware('signed')
+    ->name('payrolls.signed-pdf');
+
 Route::middleware('guest')->group(function () {
     Route::get('/login', [AuthController::class, 'showLogin'])->name('login');
     Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:30,1')->name('login.attempt');

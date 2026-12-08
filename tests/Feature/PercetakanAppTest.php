@@ -20,6 +20,7 @@ use App\Services\NotaLayoutBuilder;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\URL;
 use Tests\TestCase;
 
 class PercetakanAppTest extends TestCase
@@ -1664,6 +1665,22 @@ class PercetakanAppTest extends TestCase
         $pdfRes = $this->get("/employees/payrolls/{$payroll->id}/pdf");
         $pdfRes->assertOk();
         $this->assertStringStartsWith('%PDF', $pdfRes->getContent());
+
+        // Signed URL bisa dibuka tanpa login (dari HP karyawan via WA), sedangkan link tanpa signature ditolak (403)
+        $signedUrl = URL::temporarySignedRoute(
+            'payrolls.signed-pdf',
+            now('Asia/Jakarta')->addDays(30),
+            ['payroll' => $payroll->id]
+        );
+        auth()->logout();
+        $this->get("/slip-gaji/{$payroll->id}")->assertForbidden();
+        $signedPdf = $this->get($signedUrl);
+        $signedPdf->assertOk();
+        $this->assertStringStartsWith('%PDF', $signedPdf->getContent());
+
+        // Login ulang sebagai admin untuk cek halaman /employees
+        $admin = User::where('role', 'admin')->firstOrFail();
+        $this->actingAs($admin);
 
         $this->get('/employees')
             ->assertOk()
