@@ -16,6 +16,20 @@
         } catch (_) {}
     </script>
     @vite(['resources/css/app.css', 'resources/js/app.js'])
+    <style>
+        @media (max-width: 1023px) {
+            .backdrop-blur-xs, .backdrop-blur-md, [class*="backdrop-blur"] {
+                -webkit-backdrop-filter: none !important;
+                backdrop-filter: none !important;
+            }
+            header.sticky, #mobileBottomNav {
+                background-color: #ffffff !important;
+            }
+            html.dark header.sticky, html.dark #mobileBottomNav {
+                background-color: #1A1211 !important;
+            }
+        }
+    </style>
 </head>
 <body class="min-h-screen bg-white antialiased">
     @include('partials.top-loader')
@@ -29,7 +43,7 @@
             ? 'h-4 w-4 shrink-0 text-white'
             : 'h-4 w-4 shrink-0 text-white/85 group-hover:text-white transition';
         $isOrdersListActive = $is('orders.index') || $is('orders.show') || $is('orders.edit');
-        $isMoreSectionActive = $is('hpp.*') || $is('customers.*') || $is('products.*') || $is('stocks.*') || $is('receivables.*') || $is('cashbook.*') || $is('reports.*') || $is('settings.*') || $is('users.*');
+        $isMoreSectionActive = $is('hpp.*') || $is('customers.*') || $is('products.*') || $is('stocks.*') || $is('receivables.*') || $is('cashbook.*') || $is('reports.*') || $is('finance.*') || $is('employees.*') || $is('activity-logs.*') || $is('settings.*') || $is('users.*');
         $isAdmin = auth()->user()?->isAdmin() ?? false;
         $canMenu = fn (string $key) => auth()->user()?->hasMenuAccess($key) ?? false;
     @endphp
@@ -630,38 +644,6 @@
         if (window.SakinahDesktop && window.SakinahDesktop.isDesktop) {
             document.getElementById('sidebarDownloadDesktopBtn')?.classList.add('hidden');
         }
-
-        // Auto-submit semua input pencarian GET (name="q") dengan debounce + kembalikan fokus setelah reload
-        (() => {
-            const FOCUS_KEY = 'sakinah_autosearch_path';
-            const getSearchInput = () => document.querySelector('form[method="GET" i] input[name="q"], form:not([method]) input[name="q"]');
-
-            if (sessionStorage.getItem(FOCUS_KEY) === window.location.pathname) {
-                sessionStorage.removeItem(FOCUS_KEY);
-                const inp = getSearchInput();
-                if (inp) {
-                    inp.focus({ preventScroll: true });
-                    const len = inp.value.length;
-                    try { inp.setSelectionRange(len, len); } catch (_) {}
-                }
-            }
-
-            let timer = null;
-            document.addEventListener('input', (e) => {
-                const target = e.target;
-                if (!(target instanceof HTMLInputElement) || target.name !== 'q' || e.isComposing) return;
-                const form = target.form;
-                if (!form) return;
-                const method = (form.getAttribute('method') || 'GET').toUpperCase();
-                if (method !== 'GET') return;
-
-                clearTimeout(timer);
-                timer = setTimeout(() => {
-                    sessionStorage.setItem(FOCUS_KEY, window.location.pathname);
-                    form.requestSubmit ? form.requestSubmit() : form.submit();
-                }, 420);
-            });
-        })();
     </script>
     @stack('scripts')
 </body>

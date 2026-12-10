@@ -196,8 +196,8 @@
 </div>
 
 @push('scripts')
-<script src="{{ asset('js/qz-tray.js') }}"></script>
-<script src="{{ asset('js/dotmatrix-qz.js') }}?v={{ filemtime(public_path('js/dotmatrix-qz.js')) }}"></script>
+<script defer src="{{ asset('js/qz-tray.js') }}"></script>
+<script defer src="{{ asset('js/dotmatrix-qz.js') }}?v={{ filemtime(public_path('js/dotmatrix-qz.js')) }}"></script>
 <script>
 function calcShowChange() {
     const paid = parseInt(document.getElementById('showCashPaid')?.value) || 0;

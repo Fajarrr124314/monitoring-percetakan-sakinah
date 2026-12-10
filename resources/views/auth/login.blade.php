@@ -13,6 +13,14 @@
         } catch (_) {}
     </script>
     @vite(['resources/css/app.css', 'resources/js/app.js'])
+    <style>
+        @media (max-width: 1023px) {
+            [class*="backdrop-blur"] {
+                -webkit-backdrop-filter: none !important;
+                backdrop-filter: none !important;
+            }
+        }
+    </style>
 </head>
 <body class="relative min-h-screen bg-white antialiased flex flex-col justify-center px-4 py-8 overflow-x-hidden">
     @include('partials.top-loader')

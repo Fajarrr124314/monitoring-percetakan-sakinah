@@ -58,8 +58,8 @@
 </div>
 
 @push('scripts')
-<script src="{{ asset('js/qz-tray.js') }}"></script>
-<script src="{{ asset('js/dotmatrix-qz.js') }}?v={{ filemtime(public_path('js/dotmatrix-qz.js')) }}"></script>
+<script defer src="{{ asset('js/qz-tray.js') }}"></script>
+<script defer src="{{ asset('js/dotmatrix-qz.js') }}?v={{ filemtime(public_path('js/dotmatrix-qz.js')) }}"></script>
 <script>
 document.getElementById('rawDownloadPrnBtn')?.addEventListener('click', function () {
     const b64 = @json($payload['base64'] ?? '');
