@@ -55,6 +55,8 @@ class Setting extends Model
         'signature_left_path' => null,
         'signature_right_path' => null,
         'signature_scale' => 1.0,
+        'signature_offset_x_pt' => 0,
+        'signature_offset_y_pt' => 0,
         'dotmatrix_printer_name' => 'EPSON LX-310',
         'dotmatrix_paper' => '9.5x5.5',
         'dotmatrix_quality' => 'nlq',
@@ -136,7 +138,9 @@ class Setting extends Model
             $cfg[$boolKey] = (bool) $cfg[$boolKey];
         }
 
-        $cfg['signature_scale'] = max(0.5, min(1.8, (float) ($cfg['signature_scale'] ?? 1.0)));
+        $cfg['signature_scale'] = max(0.5, min(2.2, (float) ($cfg['signature_scale'] ?? 1.0)));
+        $cfg['signature_offset_x_pt'] = max(-120, min(120, (int) ($cfg['signature_offset_x_pt'] ?? 0)));
+        $cfg['signature_offset_y_pt'] = max(-120, min(120, (int) ($cfg['signature_offset_y_pt'] ?? 0)));
         $cfg['signature_left_path'] = is_string($cfg['signature_left_path'] ?? null) && $cfg['signature_left_path'] !== ''
             ? $cfg['signature_left_path']
             : null;

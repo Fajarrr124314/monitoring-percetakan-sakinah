@@ -1792,5 +1792,72 @@ class PercetakanAppTest extends TestCase
         $this->assertNull(Setting::current()->signaturePath('left'));
         $this->assertFileDoesNotExist(public_path($sigPath));
         @unlink($tmpFile);
+
+        // Upload format tidak didukung menampilkan pesan Indonesia (bukan validation.mimes)
+        $badUpload = UploadedFile::fake()->create('bukan-gambar.gif', 10, 'image/gif');
+        $this->from('/settings')
+            ->post('/settings/signature/left', ['signature' => $badUpload])
+            ->assertSessionHasErrors('signature');
+        $errMsg = session('errors')->first('signature');
+        $this->assertStringNotContainsString('validation.', $errMsg);
+
+        // Stick bar ukuran & geser TTD tidak mengubah koordinat teks/garis komposisi nota
+        if (function_exists('imagewebp')) {
+            $tmpWebp = tempnam(sys_get_temp_dir(), 'ttd_webp_').'.webp';
+            $wImg = imagecreatetruecolor(120, 50);
+            imagefill($wImg, 0, 0, imagecolorallocate($wImg, 255, 255, 255));
+            imageline($wImg, 10, 35, 110, 15, imagecolorallocate($wImg, 0, 0, 0));
+            imagewebp($wImg, $tmpWebp);
+            imagedestroy($wImg);
+
+            $webpUpload = new UploadedFile($tmpWebp, 'ttd.webp', 'image/webp', null, true);
+            $this->from('/settings')->post('/settings/signature/left', ['signature' => $webpUpload])->assertRedirect(route('settings.index'));
+            $webpSaved = Setting::current()->signaturePath('left');
+            $this->assertNotNull($webpSaved);
+            $this->assertStringEndsWith('.png', $webpSaved);
+            @unlink($tmpWebp);
+        }
+
+        $builder = app(NotaLayoutBuilder::class);
+        $before = $builder->build($order, Setting::current(), now('Asia/Jakarta'), true);
+
+        $cur = Setting::current();
+        $this->from('/settings')->post('/settings', [
+            'business_name' => $cur->business_name,
+            'address' => $cur->address,
+            'phone' => $cur->phone,
+            'email' => $cur->email,
+            'tagline' => $cur->tagline,
+            'footer_note' => $cur->footer_note,
+            'thanks_note' => $cur->thanks_note,
+            'order_prefix' => $cur->order_prefix,
+            'default_tax_percent' => $cur->default_tax_percent,
+            'nota_show_header_kop' => '1',
+            'nota_show_logo' => '1',
+            'nota_show_tagline' => '1',
+            'nota_show_customer_address' => '1',
+            'nota_show_terbilang' => '1',
+            'nota_show_signatures' => '1',
+            'nota_show_digital_signatures' => '1',
+            'nota_show_footer_notes' => '1',
+            'nota_signature_scale' => 1.5,
+            'nota_signature_offset_x_pt' => 25,
+            'nota_signature_offset_y_pt' => -12,
+        ])->assertRedirect(route('settings.index'));
+
+        $after = $builder->build($order, Setting::current(), now('Asia/Jakarta'), true);
+        $this->assertSame($before[0]['texts'], $after[0]['texts']);
+        $this->assertSame($before[0]['lines'], $after[0]['lines']);
+        if (! empty($after[0]['signatures'])) {
+            $this->assertEquals(round($before[0]['signatures'][0]['x'] + 25, 1), round($after[0]['signatures'][0]['x'], 1));
+            $this->assertEquals(round($before[0]['signatures'][0]['y'] - 12, 1), round($after[0]['signatures'][0]['y'], 1));
+            $this->assertEquals(111.0, $after[0]['signatures'][0]['w']);
+            $this->assertEquals(39.0, $after[0]['signatures'][0]['h']);
+        }
+
+        // Bersihkan file TTD uji WebP
+        if ($cur->signaturePath('left')) {
+            $this->from('/settings')->delete('/settings/signature/left')->assertRedirect(route('settings.index'));
+        }
     }
 }

@@ -7,6 +7,7 @@ use App\Models\Setting;
 use App\Services\NotaLayoutBuilder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
 use Illuminate\View\View;
 
 class SettingController extends Controller
@@ -60,7 +61,9 @@ class SettingController extends Controller
             'nota_doc_title' => 'nullable|string|max:40',
             'nota_signature_left' => 'nullable|string|max:40',
             'nota_signature_right' => 'nullable|string|max:40',
-            'nota_signature_scale' => 'nullable|numeric|min:0.5|max:1.8',
+            'nota_signature_scale' => 'nullable|numeric|min:0.5|max:2.2',
+            'nota_signature_offset_x_pt' => 'nullable|integer|min:-120|max:120',
+            'nota_signature_offset_y_pt' => 'nullable|integer|min:-120|max:120',
             'dotmatrix_printer_name' => 'nullable|string|max:120',
             'dotmatrix_paper' => 'nullable|in:9.5x11,9.5x5.5',
             'dotmatrix_quality' => 'nullable|in:draft,nlq',
@@ -151,6 +154,8 @@ class SettingController extends Controller
             'signature_left_path' => $currentCfg['signature_left_path'] ?? null,
             'signature_right_path' => $currentCfg['signature_right_path'] ?? null,
             'signature_scale' => (float) ($data['nota_signature_scale'] ?? ($currentCfg['signature_scale'] ?? 1.0)),
+            'signature_offset_x_pt' => (int) ($data['nota_signature_offset_x_pt'] ?? ($currentCfg['signature_offset_x_pt'] ?? 0)),
+            'signature_offset_y_pt' => (int) ($data['nota_signature_offset_y_pt'] ?? ($currentCfg['signature_offset_y_pt'] ?? 0)),
             'dotmatrix_printer_name' => trim((string) ($data['dotmatrix_printer_name'] ?? '')) ?: 'EPSON LX-310',
             'dotmatrix_paper' => ($data['dotmatrix_paper'] ?? '9.5x5.5') === '9.5x11' ? '9.5x11' : '9.5x5.5',
             'dotmatrix_quality' => ($data['dotmatrix_quality'] ?? 'nlq') === 'draft' ? 'draft' : 'nlq',
@@ -175,11 +180,13 @@ class SettingController extends Controller
     public function uploadLogo(Request $request): RedirectResponse
     {
         $request->validate([
-            'logo' => 'required|image|mimes:png,jpg,jpeg|max:1024',
+            'logo' => 'required|image|mimes:png,jpg,jpeg,webp|max:2048',
         ], [
             'logo.required' => 'Pilih file logo terlebih dahulu.',
-            'logo.image' => 'File harus berupa gambar PNG atau JPG.',
-            'logo.max' => 'Ukuran file logo maksimal 1 MB.',
+            'logo.image' => 'File harus berupa gambar PNG, JPG, atau WEBP.',
+            'logo.mimes' => 'Format file logo harus PNG, JPG/JPEG, atau WEBP.',
+            'logo.max' => 'Ukuran file logo maksimal 2 MB.',
+            'logo.uploaded' => 'Gagal mengupload file logo (pastikan ukuran tidak melebihi batas server).',
         ]);
 
         $file = $request->file('logo');
@@ -193,10 +200,7 @@ class SettingController extends Controller
             @unlink(public_path($settings->logo_path));
         }
 
-        $ext = strtolower($file->getClientOriginalExtension() ?: 'png');
-        $filename = 'logo-nota-'.time().'.'.$ext;
-        $file->move($dir, $filename);
-
+        $filename = $this->storeUploadedImage($file, $dir, 'logo-nota-'.time());
         $settings->update(['logo_path' => 'uploads/'.$filename]);
 
         return back()->with('success', 'Logo nota berhasil diperbarui.');
@@ -219,11 +223,13 @@ class SettingController extends Controller
         $label = $side === 'right' ? 'Penerima' : 'Petugas';
 
         $request->validate([
-            'signature' => 'required|image|mimes:png,jpg,jpeg|max:1024',
+            'signature' => 'required|image|mimes:png,jpg,jpeg,webp|max:2048',
         ], [
             'signature.required' => "Pilih file TTD {$label} terlebih dahulu.",
-            'signature.image' => 'File TTD harus berupa gambar PNG atau JPG.',
-            'signature.max' => 'Ukuran file TTD maksimal 1 MB.',
+            'signature.image' => 'File TTD harus berupa gambar PNG, JPG, atau WEBP.',
+            'signature.mimes' => 'Format file TTD harus PNG, JPG/JPEG, atau WEBP.',
+            'signature.max' => 'Ukuran file TTD maksimal 2 MB.',
+            'signature.uploaded' => 'Gagal mengupload file TTD (pastikan ukuran tidak melebihi batas server).',
         ]);
 
         $file = $request->file('signature');
@@ -240,14 +246,38 @@ class SettingController extends Controller
             @unlink(public_path($cfg[$key]));
         }
 
-        $ext = strtolower($file->getClientOriginalExtension() ?: 'png');
-        $filename = "ttd-{$side}-".time().'.'.$ext;
-        $file->move($dir, $filename);
+        $filename = $this->storeUploadedImage($file, $dir, "ttd-{$side}-".time());
 
         $cfg[$key] = 'uploads/'.$filename;
         $settings->update(['nota_config' => $cfg]);
 
         return back()->with('success', "TTD Digital {$label} berhasil diupload.");
+    }
+
+    /** Simpan gambar upload dan konversi WEBP ke PNG agar kompatibel di Browser, DomPDF, dan printer ESC/P. */
+    private function storeUploadedImage(UploadedFile $file, string $dir, string $baseName): string
+    {
+        $ext = strtolower($file->guessExtension() ?: $file->getClientOriginalExtension() ?: 'png');
+        $mime = strtolower((string) $file->getMimeType());
+
+        if (($ext === 'webp' || $mime === 'image/webp') && function_exists('imagecreatefromwebp') && function_exists('imagepng')) {
+            $img = @imagecreatefromwebp($file->getRealPath());
+            if ($img !== false) {
+                imagealphablending($img, false);
+                imagesavealpha($img, true);
+                $pngName = $baseName.'.png';
+                imagepng($img, $dir.DIRECTORY_SEPARATOR.$pngName);
+                imagedestroy($img);
+
+                return $pngName;
+            }
+        }
+
+        $safeExt = in_array($ext, ['png', 'jpg', 'jpeg', 'webp'], true) ? $ext : 'png';
+        $filename = $baseName.'.'.$safeExt;
+        $file->move($dir, $filename);
+
+        return $filename;
     }
 
     public function resetSignature(string $side): RedirectResponse

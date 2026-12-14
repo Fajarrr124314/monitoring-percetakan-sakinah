@@ -347,6 +347,8 @@ class NotaLayoutBuilder
 
                     if ($includeDigitalSig) {
                         $sigImgScale = (float) ($cfg['signature_scale'] ?? 1.0);
+                        $sigOffX = (int) ($cfg['signature_offset_x_pt'] ?? 0);
+                        $sigOffY = (int) ($cfg['signature_offset_y_pt'] ?? 0);
                         foreach (['left' => ['sig_left_img', 18.0], 'right' => ['sig_right_img', 140.0]] as $side => [$sKey, $baseX]) {
                             if (in_array($sKey, $hiddenElements, true)) {
                                 continue;
@@ -360,8 +362,8 @@ class NotaLayoutBuilder
                             $digitalSignatures[] = [
                                 'key' => $sKey,
                                 'src' => $sUri,
-                                'x' => $baseX + $dx + $sgx,
-                                'y' => ($sigY + 2.0) + $dy + $sgy,
+                                'x' => $baseX + $dx + $sigOffX + $sgx,
+                                'y' => ($sigY + 2.0) + $dy + $sigOffY + $sgy,
                                 'w' => round(74.0 * $sigImgScale, 1),
                                 'h' => round(26.0 * $sigImgScale, 1),
                             ];

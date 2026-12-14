@@ -50,9 +50,11 @@
                             <img
                                 src="{{ $sig['src'] }}"
                                 alt="TTD Digital"
-                                class="nota-logo-node"
+                                class="nota-sig-node"
                                 data-nota-group="signatures"
                                 data-nota-key="{{ $sig['key'] }}"
+                                data-base-w="74.0"
+                                data-base-h="26.0"
                                 style="position: absolute; left: {{ $sig['x'] }}pt; top: {{ $sig['y'] }}pt; width: {{ $sig['w'] }}pt; height: {{ $sig['h'] }}pt; object-fit: contain; object-position: left center;"
                             >
                         @endforeach

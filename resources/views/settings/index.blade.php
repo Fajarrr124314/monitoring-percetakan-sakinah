@@ -77,6 +77,9 @@
                         ['id' => 'cfgLogoOffsetY', 'numId' => 'numLogoOffsetY', 'name' => 'nota_logo_offset_y_pt', 'label' => 'Geser Logo Atas/Bawah (pt)', 'min' => -80, 'max' => 80, 'step' => 1, 'val' => old('nota_logo_offset_y_pt', $notaConfig['logo_offset_y_pt']), 'accent' => '#0E82C4'],
                         ['id' => 'cfgHeaderOffsetX', 'numId' => 'numHeaderOffsetX', 'name' => 'nota_header_offset_x_pt', 'label' => 'Geser Header/Kop Kiri/Kanan (pt)', 'min' => -80, 'max' => 80, 'step' => 1, 'val' => old('nota_header_offset_x_pt', $notaConfig['header_offset_x_pt']), 'accent' => '#B80C6E'],
                         ['id' => 'cfgHeaderOffsetY', 'numId' => 'numHeaderOffsetY', 'name' => 'nota_header_offset_y_pt', 'label' => 'Geser Header/Kop Atas/Bawah (pt)', 'min' => -80, 'max' => 80, 'step' => 1, 'val' => old('nota_header_offset_y_pt', $notaConfig['header_offset_y_pt']), 'accent' => '#B80C6E'],
+                        ['id' => 'cfgSigScale', 'numId' => 'numSigScale', 'name' => 'nota_signature_scale', 'label' => 'Besar TTD Digital (0.5 - 2.2, Tidak Ubah Nota)', 'min' => 0.5, 'max' => 2.2, 'step' => 0.05, 'val' => old('nota_signature_scale', $notaConfig['signature_scale'] ?? 1.0), 'accent' => '#0E94D4'],
+                        ['id' => 'cfgSigOffsetX', 'numId' => 'numSigOffsetX', 'name' => 'nota_signature_offset_x_pt', 'label' => 'Geser TTD Digital Kiri/Kanan (pt)', 'min' => -120, 'max' => 120, 'step' => 1, 'val' => old('nota_signature_offset_x_pt', $notaConfig['signature_offset_x_pt'] ?? 0), 'accent' => '#0E82C4'],
+                        ['id' => 'cfgSigOffsetY', 'numId' => 'numSigOffsetY', 'name' => 'nota_signature_offset_y_pt', 'label' => 'Geser TTD Digital Atas/Bawah (pt)', 'min' => -120, 'max' => 120, 'step' => 1, 'val' => old('nota_signature_offset_y_pt', $notaConfig['signature_offset_y_pt'] ?? 0), 'accent' => '#0E82C4'],
                     ];
                 @endphp
 
@@ -129,16 +132,6 @@
                         <label class="sakinah-label">TTD Kanan</label>
                         <input type="text" name="nota_signature_right" value="{{ old('nota_signature_right', $notaConfig['signature_right']) }}" placeholder="Penerima" class="sakinah-input">
                     </div>
-                </div>
-                <div class="mt-2">
-                    <label class="sakinah-label flex items-center justify-between">
-                        <span>Ukuran TTD Digital</span>
-                        <span id="lblSigScale" class="font-mono text-[#0E94D4]">{{ number_format((float) ($notaConfig['signature_scale'] ?? 1.0), 2) }}&times;</span>
-                    </label>
-                    <input type="range" name="nota_signature_scale" min="0.5" max="1.8" step="0.05"
-                           value="{{ old('nota_signature_scale', $notaConfig['signature_scale'] ?? 1.0) }}"
-                           oninput="document.getElementById('lblSigScale').textContent = parseFloat(this.value).toFixed(2) + '×'"
-                           class="w-full accent-[#0E94D4]">
                 </div>
             </div>
 
@@ -232,8 +225,8 @@
         <form method="POST" action="{{ route('settings.logo') }}" enctype="multipart/form-data" class="space-y-3">
             @csrf
             <div>
-                <label class="sakinah-label">Pilih File Logo (PNG / JPG, maks 1 MB)</label>
-                <input type="file" name="logo" accept="image/png,image/jpeg" required
+                <label class="sakinah-label">Pilih File Logo (PNG / JPG / WEBP, maks 2 MB)</label>
+                <input type="file" name="logo" accept="image/png,image/jpeg,image/webp" required
                        onchange="if(this.files[0]) document.getElementById('logoPreviewImg').src = URL.createObjectURL(this.files[0]);"
                        class="block w-full text-xs text-[#5C4B48] file:mr-3 file:cursor-pointer file:rounded-lg file:border-0 file:bg-[#F3EFE8] file:px-3 file:py-2 file:font-semibold file:text-[#3B2322] hover:file:bg-[#E6DFD5]">
             </div>
@@ -257,8 +250,8 @@
     {{-- Upload TTD Digital (Petugas & Penerima) --}}
     <div class="sakinah-card p-5 space-y-4">
         <div class="border-b border-[#EFE9E0] pb-2">
-            <h2 class="text-sm font-bold text-[#241414]">TTD Digital Nota &amp; Surat Jalan (PNG / JPG)</h2>
-            <p class="text-[11px] text-[#6E5C59] mt-0.5">Upload gambar tanda tangan di sini sekali saja, geser posisinya di pratinjau kanan, lalu atur per-nota lewat toggle <strong>Sertakan TTD</strong> (ikut tercetak di Web, PDF, dan LX-310).</p>
+            <h2 class="text-sm font-bold text-[#241414]">TTD Digital Nota &amp; Surat Jalan (PNG / JPG / WEBP)</h2>
+            <p class="text-[11px] text-[#6E5C59] mt-0.5">Upload gambar tanda tangan di sini sekali saja (maks 2 MB), atur posisi &amp; besarnya lewat stick bar atau pratinjau kanan, lalu atur per-nota lewat toggle <strong>Sertakan TTD</strong> (ikut tercetak di Web, PDF, dan LX-310).</p>
         </div>
 
         <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -276,7 +269,7 @@
 
                     <form method="POST" action="{{ route('settings.signature.upload', $side) }}" enctype="multipart/form-data" class="space-y-2">
                         @csrf
-                        <input type="file" name="signature" accept="image/png,image/jpeg" required
+                        <input type="file" name="signature" accept="image/png,image/jpeg,image/webp" required
                                onchange="if(this.files[0]){ const img=document.getElementById('sigPreview_{{ $side }}'); img.src=URL.createObjectURL(this.files[0]); img.classList.remove('hidden'); document.getElementById('sigEmpty_{{ $side }}')?.classList.add('hidden'); }"
                                class="block w-full text-[11px] text-[#5C4B48] file:mr-2 file:cursor-pointer file:rounded-lg file:border-0 file:bg-white file:px-2.5 file:py-1.5 file:font-semibold file:text-[#3B2322]">
                         <button type="submit" class="btn-cyan w-full py-1.5 text-xs">Simpan TTD {{ $sigMeta['label'] }}</button>
@@ -460,6 +453,8 @@ const __baseLogoOx = {{ (int) $notaConfig['logo_offset_x_pt'] }};
 const __baseLogoOy = {{ (int) $notaConfig['logo_offset_y_pt'] }};
 const __baseHdrOx = {{ (int) $notaConfig['header_offset_x_pt'] }};
 const __baseHdrOy = {{ (int) $notaConfig['header_offset_y_pt'] }};
+const __baseSigOx = {{ (int) ($notaConfig['signature_offset_x_pt'] ?? 0) }};
+const __baseSigOy = {{ (int) ($notaConfig['signature_offset_y_pt'] ?? 0) }};
 const __baseElemOffsets = @json($notaConfig['element_offsets'] ?? []);
 const __baseTextOverrides = @json($notaConfig['text_overrides'] ?? []);
 const __baseHiddenElements = @json($notaConfig['hidden_elements'] ?? []);
@@ -495,6 +490,9 @@ function resetNotaDefaults() {
         cfgLogoOffsetY: 0, numLogoOffsetY: 0,
         cfgHeaderOffsetX: 0, numHeaderOffsetX: 0,
         cfgHeaderOffsetY: 0, numHeaderOffsetY: 0,
+        cfgSigScale: 1, numSigScale: 1,
+        cfgSigOffsetX: 0, numSigOffsetX: 0,
+        cfgSigOffsetY: 0, numSigOffsetY: 0,
     };
     Object.entries(defaults).forEach(([id, val]) => {
         const el = document.getElementById(id);
@@ -523,6 +521,9 @@ function captureNotaSnapshot() {
         loy: parseInt(document.getElementById('numLogoOffsetY')?.value ?? 0) || 0,
         hox: parseInt(document.getElementById('numHeaderOffsetX')?.value ?? 0) || 0,
         hoy: parseInt(document.getElementById('numHeaderOffsetY')?.value ?? 0) || 0,
+        sigScale: parseFloat(document.getElementById('numSigScale')?.value ?? 1) || 1,
+        sox: parseInt(document.getElementById('numSigOffsetX')?.value ?? 0) || 0,
+        soy: parseInt(document.getElementById('numSigOffsetY')?.value ?? 0) || 0,
         elemOffsets: JSON.parse(JSON.stringify(__elemOffsets)),
         textOverrides: JSON.parse(JSON.stringify(__textOverrides)),
         hiddenElements: [...__hiddenElements],
@@ -677,6 +678,9 @@ function undoNotaDrag() {
         ['numLogoOffsetY', 'cfgLogoOffsetY', snap.loy],
         ['numHeaderOffsetX', 'cfgHeaderOffsetX', snap.hox],
         ['numHeaderOffsetY', 'cfgHeaderOffsetY', snap.hoy],
+        ['numSigScale', 'cfgSigScale', snap.sigScale ?? 1],
+        ['numSigOffsetX', 'cfgSigOffsetX', snap.sox ?? 0],
+        ['numSigOffsetY', 'cfgSigOffsetY', snap.soy ?? 0],
     ];
     map.forEach(([nId, rId, val]) => {
         const n = document.getElementById(nId);
@@ -818,6 +822,9 @@ function applyLiveNotaPreview() {
     const loy = parseInt(document.getElementById('numLogoOffsetY')?.value ?? 0) || 0;
     const hox = parseInt(document.getElementById('numHeaderOffsetX')?.value ?? 0) || 0;
     const hoy = parseInt(document.getElementById('numHeaderOffsetY')?.value ?? 0) || 0;
+    const sigScale = Math.max(0.5, Math.min(2.2, parseFloat(document.getElementById('numSigScale')?.value ?? 1) || 1));
+    const sox = parseInt(document.getElementById('numSigOffsetX')?.value ?? 0) || 0;
+    const soy = parseInt(document.getElementById('numSigOffsetY')?.value ?? 0) || 0;
 
     const fontMap = {
         sans: 'Arial, Helvetica, sans-serif',
@@ -832,6 +839,8 @@ function applyLiveNotaPreview() {
     const ldy = dy + (loy - __baseLogoOy);
     const hdx = dx + (hox - __baseHdrOx);
     const hdy = dy + (hoy - __baseHdrOy);
+    const sdx = dx + (sox - __baseSigOx);
+    const sdy = dy + (soy - __baseSigOy);
 
     document.querySelectorAll('.nota-page').forEach(page => {
         page.style.fontFamily = fontMap[fam] || fontMap.sans;
@@ -844,6 +853,19 @@ function applyLiveNotaPreview() {
             const gx = (Number(gCur.x) || 0) - (Number(gBase.x) || 0);
             const gy = (Number(gCur.y) || 0) - (Number(gBase.y) || 0);
             logo.style.transform = `translate(${ldx + gx}pt, ${ldy + gy}pt)`;
+        });
+        page.querySelectorAll('.nota-sig-node').forEach(sig => {
+            const key = sig.getAttribute('data-nota-key') || 'sig_left_img';
+            sig.style.display = __hiddenElements.includes(key) ? 'none' : '';
+            const bw = parseFloat(sig.getAttribute('data-base-w') || '74');
+            const bh = parseFloat(sig.getAttribute('data-base-h') || '26');
+            sig.style.width = `${(bw * sigScale).toFixed(1)}pt`;
+            sig.style.height = `${(bh * sigScale).toFixed(1)}pt`;
+            const gCur = __elemOffsets[key] || { x: 0, y: 0 };
+            const gBase = __baseElemOffsets[key] || { x: 0, y: 0 };
+            const gx = (Number(gCur.x) || 0) - (Number(gBase.x) || 0);
+            const gy = (Number(gCur.y) || 0) - (Number(gBase.y) || 0);
+            sig.style.transform = `translate(${sdx + gx}pt, ${sdy + gy}pt)`;
         });
         page.querySelectorAll('.nota-line-node').forEach(ln => {
             const key = ln.getAttribute('data-nota-key') || ln.getAttribute('data-nota-group') || 'table';
@@ -895,6 +917,14 @@ function applyLiveNotaPreview() {
             logo.style.display = __hiddenElements.includes(key) ? 'none' : '';
             const gCur = __elemOffsets[key] || { x: 0, y: 0 };
             logo.style.transform = `translate(${lox + (Number(gCur.x) || 0)}pt, ${loy + (Number(gCur.y) || 0)}pt)`;
+        });
+        sj.querySelectorAll('.nota-sig-node').forEach(sig => {
+            const key = sig.getAttribute('data-nota-key') || 'sj_sig_left_img';
+            sig.style.display = __hiddenElements.includes(key) ? 'none' : '';
+            sig.style.height = `${Math.round(34 * sigScale)}px`;
+            sig.style.maxWidth = `${Math.round(110 * sigScale)}px`;
+            const gCur = __elemOffsets[key] || { x: 0, y: 0 };
+            sig.style.transform = `translate(${sox + (Number(gCur.x) || 0)}pt, ${soy + (Number(gCur.y) || 0)}pt)`;
         });
         sj.querySelectorAll('.nota-text-node').forEach(node => {
             const key = node.getAttribute('data-nota-key');
