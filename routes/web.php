@@ -93,6 +93,8 @@ Route::middleware(['auth', 'active'])->group(function () {
         Route::post('/settings', [SettingController::class, 'update'])->name('settings.update');
         Route::post('/settings/logo', [SettingController::class, 'uploadLogo'])->name('settings.logo');
         Route::delete('/settings/logo', [SettingController::class, 'resetLogo'])->name('settings.logo.reset');
+        Route::post('/settings/signature/{side}', [SettingController::class, 'uploadSignature'])->whereIn('side', ['left', 'right'])->name('settings.signature.upload');
+        Route::delete('/settings/signature/{side}', [SettingController::class, 'resetSignature'])->whereIn('side', ['left', 'right'])->name('settings.signature.reset');
 
         Route::resource('users', UserController::class)->only(['index', 'store', 'update', 'destroy']);
         Route::get('/activity-logs', [ActivityLogController::class, 'index'])->name('activity-logs.index');

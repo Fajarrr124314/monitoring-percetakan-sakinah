@@ -30,7 +30,17 @@ class CustomerController extends Controller
         return view('customers.index', compact('customers', 'q', 'businessName', 'priceTiers'));
     }
 
-    public function suratJalan(Customer $customer): View
+    private function resolveTtdFlag(Request $request, Setting $settings): bool
+    {
+        $ttd = $request->query('ttd');
+        if ($ttd !== null && $ttd !== '') {
+            return in_array(strtolower((string) $ttd), ['1', 'true', 'yes', 'on'], true);
+        }
+
+        return (bool) ($settings->notaConfig()['show_digital_signatures'] ?? true);
+    }
+
+    public function suratJalan(Request $request, Customer $customer): View
     {
         $orders = $customer->orders()
             ->with('items')
@@ -42,6 +52,8 @@ class CustomerController extends Controller
 
         $settings = Setting::current();
         $contactPhone = trim((string) ($customer->phone ?: ($orders->first()?->contact_phone ?? '')));
+        $withTtd = $this->resolveTtdFlag($request, $settings);
+        $ttdQuery = ['ttd' => $withTtd ? '1' : '0'];
 
         return view('orders.surat-jalan', [
             'customer' => $customer,
@@ -51,13 +63,14 @@ class CustomerController extends Controller
             'contactPhone' => $contactPhone,
             'sjNumber' => 'SJ-'.str_pad((string) $customer->id, 4, '0', STR_PAD_LEFT).'-'.now('Asia/Jakarta')->format('ymd'),
             'totalItemsCount' => $orders->sum(fn ($o) => $o->items->count()),
-            'rawEscpUrl' => route('customers.surat-jalan.raw-escp', $customer),
-            'rawPreviewUrl' => route('customers.surat-jalan.raw-preview', $customer),
-            'rawWindowsUrl' => route('customers.surat-jalan.raw-windows', $customer),
+            'withTtd' => $withTtd,
+            'rawEscpUrl' => route('customers.surat-jalan.raw-escp', array_merge(['customer' => $customer->id], $ttdQuery)),
+            'rawPreviewUrl' => route('customers.surat-jalan.raw-preview', array_merge(['customer' => $customer->id], $ttdQuery)),
+            'rawWindowsUrl' => route('customers.surat-jalan.raw-windows', array_merge(['customer' => $customer->id], $ttdQuery)),
         ]);
     }
 
-    public function rawSuratJalanPreview(Customer $customer, EscpRawPrinter $escp)
+    public function rawSuratJalanPreview(Request $request, Customer $customer, EscpRawPrinter $escp)
     {
         $orders = $customer->orders()
             ->with('items')
@@ -71,20 +84,22 @@ class CustomerController extends Controller
         $contactPhone = trim((string) ($customer->phone ?: ($orders->first()?->contact_phone ?? '')));
         $sjNo = 'SJ-'.str_pad((string) $customer->id, 4, '0', STR_PAD_LEFT).'-'.now('Asia/Jakarta')->format('ymd');
         $sender = auth()->user()?->name ?? 'Admin';
-        $res = $escp->formatSuratJalan($orders, $customer, $settings, $sjNo, $contactPhone, $sender);
+        $withTtd = $this->resolveTtdFlag($request, $settings);
+        $ttdQuery = ['ttd' => $withTtd ? '1' : '0'];
+        $res = $escp->formatSuratJalan($orders, $customer, $settings, $sjNo, $contactPhone, $sender, $withTtd);
 
         return view('orders.raw-preview', [
             'title' => 'Pratinjau RAW Surat Jalan — '.$sjNo,
             'subtitle' => ($customer->name ?? '-').' · ESC/P 10 CPI (80 Kolom)',
             'payload' => $res,
             'filename' => $sjNo,
-            'rawEscpUrl' => route('customers.surat-jalan.raw-escp', $customer),
-            'rawWindowsUrl' => route('customers.surat-jalan.raw-windows', $customer),
-            'backUrl' => route('customers.surat-jalan', $customer),
+            'rawEscpUrl' => route('customers.surat-jalan.raw-escp', array_merge(['customer' => $customer->id], $ttdQuery)),
+            'rawWindowsUrl' => route('customers.surat-jalan.raw-windows', array_merge(['customer' => $customer->id], $ttdQuery)),
+            'backUrl' => route('customers.surat-jalan', array_merge(['customer' => $customer->id], $ttdQuery)),
         ]);
     }
 
-    public function rawSuratJalanEscp(Customer $customer, EscpRawPrinter $escp): JsonResponse
+    public function rawSuratJalanEscp(Request $request, Customer $customer, EscpRawPrinter $escp): JsonResponse
     {
         $orders = $customer->orders()
             ->with('items')
@@ -98,7 +113,8 @@ class CustomerController extends Controller
         $contactPhone = trim((string) ($customer->phone ?: ($orders->first()?->contact_phone ?? '')));
         $sjNo = 'SJ-'.str_pad((string) $customer->id, 4, '0', STR_PAD_LEFT).'-'.now('Asia/Jakarta')->format('ymd');
         $sender = auth()->user()?->name ?? 'Admin';
-        $res = $escp->formatSuratJalan($orders, $customer, $settings, $sjNo, $contactPhone, $sender);
+        $withTtd = $this->resolveTtdFlag($request, $settings);
+        $res = $escp->formatSuratJalan($orders, $customer, $settings, $sjNo, $contactPhone, $sender, $withTtd);
 
         return response()->json([
             'ok' => true,
@@ -127,7 +143,8 @@ class CustomerController extends Controller
         $sjNo = 'SJ-'.str_pad((string) $customer->id, 4, '0', STR_PAD_LEFT).'-'.now('Asia/Jakarta')->format('ymd');
         $sender = auth()->user()?->name ?? 'Admin';
         $target = trim((string) $request->input('printer_name', $settings->notaConfig()['dotmatrix_printer_name'] ?? 'EPSON LX-310'));
-        $res = $escp->formatSuratJalan($orders, $customer, $settings, $sjNo, $contactPhone, $sender);
+        $withTtd = $this->resolveTtdFlag($request, $settings);
+        $res = $escp->formatSuratJalan($orders, $customer, $settings, $sjNo, $contactPhone, $sender, $withTtd);
         $send = $escp->sendToWindowsShare($res['raw'], $target);
 
         return back()->with($send['ok'] ? 'success' : 'error', $send['message']);

@@ -117,10 +117,12 @@ class NotaLayoutBuilder
         ?Setting $settings = null,
         ?Carbon $printedAt = null,
         string $orientation = 'landscape',
+        ?bool $withSignatures = null,
     ): array {
         $order->loadMissing(['customer', 'items']);
         $s = $settings ?? Setting::current();
         $cfg = $s->notaConfig();
+        $includeDigitalSig = $withSignatures ?? (bool) ($cfg['show_digital_signatures'] ?? true);
         $fontScale = (float) $cfg['font_scale'];
         $dx = (float) $cfg['offset_x_pt'];
         $dy = (float) $cfg['offset_y_pt'];
@@ -337,10 +339,34 @@ class NotaLayoutBuilder
                     $t(571.5, $sy, $sv, $totSize, ['align' => 'right', 'bold' => $sbold, 'maxWidth' => 98, 'group' => 'totals']);
                 }
 
+                $digitalSignatures = [];
                 if ($cfg['show_signatures']) {
                     $sigY = $y0 + max(count($words), 2) * 11 + ($compact ? 6 : 14);
                     $t(21.5, $sigY, $cfg['signature_left'], $totSize, ['group' => 'signatures']);
                     $t(145, $sigY, $cfg['signature_right'], $totSize, ['group' => 'signatures']);
+
+                    if ($includeDigitalSig) {
+                        $sigImgScale = (float) ($cfg['signature_scale'] ?? 1.0);
+                        foreach (['left' => ['sig_left_img', 18.0], 'right' => ['sig_right_img', 140.0]] as $side => [$sKey, $baseX]) {
+                            if (in_array($sKey, $hiddenElements, true)) {
+                                continue;
+                            }
+                            $sUri = $s->signatureDataUri($side);
+                            if ($sUri === '') {
+                                continue;
+                            }
+                            $sgx = (float) ($elemOffsets[$sKey]['x'] ?? $elemOffsets['signatures']['x'] ?? 0);
+                            $sgy = (float) ($elemOffsets[$sKey]['y'] ?? $elemOffsets['signatures']['y'] ?? 0);
+                            $digitalSignatures[] = [
+                                'key' => $sKey,
+                                'src' => $sUri,
+                                'x' => $baseX + $dx + $sgx,
+                                'y' => ($sigY + 2.0) + $dy + $sgy,
+                                'w' => round(74.0 * $sigImgScale, 1),
+                                'h' => round(26.0 * $sigImgScale, 1),
+                            ];
+                        }
+                    }
                 }
                 if ($cfg['show_footer_notes']) {
                     $F = max($y0 + max(0, count($summaryRows) - 1) * $lineStep + 5.0, $L + 74);
@@ -374,6 +400,7 @@ class NotaLayoutBuilder
                 'lines' => $lines,
                 'logo' => ['x' => 22.0 + $dx + $logoDx + $logoGx, 'y' => 21.0 + $dy + $logoDy + $logoGy, 'w' => 54.0, 'h' => 48.0],
                 'show_logo' => $isFirst && $cfg['show_header_kop'] && $cfg['show_logo'] && ! in_array('logo', $hiddenElements, true),
+                'signatures' => $isLast ? ($digitalSignatures ?? []) : [],
                 'watermark' => $watermark,
             ];
             $start += $count;

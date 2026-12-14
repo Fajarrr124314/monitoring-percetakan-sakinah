@@ -46,6 +46,17 @@
                             >
                         @endif
 
+                        @foreach ($p['signatures'] ?? [] as $sig)
+                            <img
+                                src="{{ $sig['src'] }}"
+                                alt="TTD Digital"
+                                class="nota-logo-node"
+                                data-nota-group="signatures"
+                                data-nota-key="{{ $sig['key'] }}"
+                                style="position: absolute; left: {{ $sig['x'] }}pt; top: {{ $sig['y'] }}pt; width: {{ $sig['w'] }}pt; height: {{ $sig['h'] }}pt; object-fit: contain; object-position: left center;"
+                            >
+                        @endforeach
+
                         @foreach ($p['lines'] as $l)
                             <div class="nota-line-node" data-nota-group="{{ $l['group'] ?? 'table' }}" data-nota-key="{{ $l['key'] ?? ('line_'.$loop->index) }}" style="position: absolute; left: {{ $l['x1'] }}pt; top: {{ $l['y'] - 0.3 }}pt; width: {{ $l['x2'] - $l['x1'] }}pt; border-top: 0.75pt solid {{ $l['color'] === '#808080' ? '#333333' : $l['color'] }};"></div>
                         @endforeach

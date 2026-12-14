@@ -170,14 +170,35 @@
 
         {{-- Tanda Tangan --}}
         @if ($sjCfg['show_signatures'])
+            @php
+                $sjIncludeTtd = $withTtd ?? (bool) ($sjCfg['show_digital_signatures'] ?? true);
+                $sjSigScale = (float) ($sjCfg['signature_scale'] ?? 1.0);
+                $sjSigLeftSrc = $sjIncludeTtd ? $settings->signatureDataUri('left') : '';
+                $sjSigRightSrc = $sjIncludeTtd ? $settings->signatureDataUri('right') : '';
+                $sjSigH = round(34 * $sjSigScale);
+            @endphp
             <div class="mt-6 grid grid-cols-2 gap-12 text-center text-xs max-w-lg">
                 <div class="flex flex-col items-center">
-                    <div class="nota-text-node w-fit font-bold" data-nota-key="sj_sig_left" style="{{ $sjStyle('sj_sig_left') }}">{{ $sjText('sj_sig_left', 'Petugas') }}</div>
-                    <div class="mt-10 font-mono text-xs tracking-widest">( &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; )</div>
+                    <div class="nota-text-node w-fit font-bold" data-nota-key="sj_sig_left" style="{{ $sjStyle('sj_sig_left') }}">{{ $sjText('sj_sig_left', $sjCfg['signature_left'] ?: 'Petugas') }}</div>
+                    @if ($sjSigLeftSrc !== '')
+                        <div class="mt-1 flex items-center justify-center" style="min-height: {{ max(36, $sjSigH + 4) }}px;">
+                            <img src="{{ $sjSigLeftSrc }}" alt="TTD Petugas" data-nota-key="sj_sig_left_img" class="nota-logo-node object-contain" style="height: {{ $sjSigH }}px; width: auto; max-width: 110px; {{ $sjStyle('sj_sig_left_img') }}">
+                        </div>
+                    @else
+                        <div class="mt-10"></div>
+                    @endif
+                    <div class="font-mono text-xs tracking-widest">( &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; )</div>
                 </div>
                 <div class="flex flex-col items-center">
-                    <div class="nota-text-node w-fit font-bold" data-nota-key="sj_sig_right" style="{{ $sjStyle('sj_sig_right') }}">{{ $sjText('sj_sig_right', 'Penerima') }}</div>
-                    <div class="nota-text-node w-fit mt-10 font-semibold" data-nota-key="sj_sig_right_name" style="{{ $sjStyle('sj_sig_right_name') }}">{{ $sjText('sj_sig_right_name', $customer?->name ?? 'Penerima') }}</div>
+                    <div class="nota-text-node w-fit font-bold" data-nota-key="sj_sig_right" style="{{ $sjStyle('sj_sig_right') }}">{{ $sjText('sj_sig_right', $sjCfg['signature_right'] ?: 'Penerima') }}</div>
+                    @if ($sjSigRightSrc !== '')
+                        <div class="mt-1 flex items-center justify-center" style="min-height: {{ max(36, $sjSigH + 4) }}px;">
+                            <img src="{{ $sjSigRightSrc }}" alt="TTD Penerima" data-nota-key="sj_sig_right_img" class="nota-logo-node object-contain" style="height: {{ $sjSigH }}px; width: auto; max-width: 110px; {{ $sjStyle('sj_sig_right_img') }}">
+                        </div>
+                    @else
+                        <div class="mt-10"></div>
+                    @endif
+                    <div class="nota-text-node w-fit font-semibold" data-nota-key="sj_sig_right_name" style="{{ $sjStyle('sj_sig_right_name') }}">{{ $sjText('sj_sig_right_name', $customer?->name ?? 'Penerima') }}</div>
                 </div>
             </div>
         @endif

@@ -47,10 +47,14 @@ class Setting extends Model
         'show_customer_address' => true,
         'show_terbilang' => true,
         'show_signatures' => true,
+        'show_digital_signatures' => true,
         'show_footer_notes' => true,
         'doc_title' => 'Invoice',
         'signature_left' => 'Petugas',
         'signature_right' => 'Penerima',
+        'signature_left_path' => null,
+        'signature_right_path' => null,
+        'signature_scale' => 1.0,
         'dotmatrix_printer_name' => 'EPSON LX-310',
         'dotmatrix_paper' => '9.5x5.5',
         'dotmatrix_quality' => 'nlq',
@@ -128,9 +132,17 @@ class Setting extends Model
         }
         $cfg['custom_texts'] = $cleanCustomTexts;
 
-        foreach (['show_header_kop', 'show_logo', 'show_tagline', 'show_customer_address', 'show_terbilang', 'show_signatures', 'show_footer_notes'] as $boolKey) {
+        foreach (['show_header_kop', 'show_logo', 'show_tagline', 'show_customer_address', 'show_terbilang', 'show_signatures', 'show_digital_signatures', 'show_footer_notes'] as $boolKey) {
             $cfg[$boolKey] = (bool) $cfg[$boolKey];
         }
+
+        $cfg['signature_scale'] = max(0.5, min(1.8, (float) ($cfg['signature_scale'] ?? 1.0)));
+        $cfg['signature_left_path'] = is_string($cfg['signature_left_path'] ?? null) && $cfg['signature_left_path'] !== ''
+            ? $cfg['signature_left_path']
+            : null;
+        $cfg['signature_right_path'] = is_string($cfg['signature_right_path'] ?? null) && $cfg['signature_right_path'] !== ''
+            ? $cfg['signature_right_path']
+            : null;
 
         $cfg['doc_title'] = trim((string) ($cfg['doc_title'] ?? '')) ?: 'Invoice';
         $cfg['signature_left'] = trim((string) ($cfg['signature_left'] ?? '')) ?: 'Petugas';
@@ -182,21 +194,7 @@ class Setting extends Model
     /** Data URI gambar logo nota (dipakai bersama oleh preview HTML & DomPDF). */
     public function logoDataUri(): string
     {
-        $path = $this->logo_path
-            ? public_path($this->logo_path)
-            : public_path('images/logo-nota-default.png');
-
-        if (! is_file($path)) {
-            $path = public_path('images/logo-nota-default.png');
-        }
-        if (! is_file($path)) {
-            return '';
-        }
-
-        $ext = strtolower(pathinfo($path, PATHINFO_EXTENSION));
-        $mime = $ext === 'jpg' || $ext === 'jpeg' ? 'image/jpeg' : 'image/png';
-
-        return 'data:'.$mime.';base64,'.base64_encode((string) file_get_contents($path));
+        return $this->resolveImageDataUri($this->logo_path, 'images/logo-nota-default.png');
     }
 
     public function logoPublicUrl(): string
@@ -206,5 +204,42 @@ class Setting extends Model
         }
 
         return asset('images/logo-nota-default.png');
+    }
+
+    public function signaturePath(string $side = 'left'): ?string
+    {
+        $key = $side === 'right' ? 'signature_right_path' : 'signature_left_path';
+        $rel = $this->notaConfig()[$key] ?? null;
+
+        return $rel && is_file(public_path($rel)) ? $rel : null;
+    }
+
+    public function signatureDataUri(string $side = 'left'): string
+    {
+        return $this->resolveImageDataUri($this->signaturePath($side));
+    }
+
+    public function signaturePublicUrl(string $side = 'left'): ?string
+    {
+        $rel = $this->signaturePath($side);
+
+        return $rel ? asset($rel).'?v='.filemtime(public_path($rel)) : null;
+    }
+
+    private function resolveImageDataUri(?string $relPath, ?string $fallbackRelPath = null): string
+    {
+        $path = $relPath ? public_path($relPath) : ($fallbackRelPath ? public_path($fallbackRelPath) : '');
+
+        if ($path === '' || ! is_file($path)) {
+            $path = $fallbackRelPath ? public_path($fallbackRelPath) : '';
+        }
+        if ($path === '' || ! is_file($path)) {
+            return '';
+        }
+
+        $ext = strtolower(pathinfo($path, PATHINFO_EXTENSION));
+        $mime = $ext === 'jpg' || $ext === 'jpeg' ? 'image/jpeg' : 'image/png';
+
+        return 'data:'.$mime.';base64,'.base64_encode((string) file_get_contents($path));
     }
 }

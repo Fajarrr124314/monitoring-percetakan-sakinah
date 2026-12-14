@@ -130,6 +130,16 @@
                         <input type="text" name="nota_signature_right" value="{{ old('nota_signature_right', $notaConfig['signature_right']) }}" placeholder="Penerima" class="sakinah-input">
                     </div>
                 </div>
+                <div class="mt-2">
+                    <label class="sakinah-label flex items-center justify-between">
+                        <span>Ukuran TTD Digital</span>
+                        <span id="lblSigScale" class="font-mono text-[#0E94D4]">{{ number_format((float) ($notaConfig['signature_scale'] ?? 1.0), 2) }}&times;</span>
+                    </label>
+                    <input type="range" name="nota_signature_scale" min="0.5" max="1.8" step="0.05"
+                           value="{{ old('nota_signature_scale', $notaConfig['signature_scale'] ?? 1.0) }}"
+                           oninput="document.getElementById('lblSigScale').textContent = parseFloat(this.value).toFixed(2) + '×'"
+                           class="w-full accent-[#0E94D4]">
+                </div>
             </div>
 
             <div class="grid grid-cols-2 gap-2.5 rounded-xl border border-[#EFE9E0] bg-[#FAF7F2] p-3.5 text-xs">
@@ -156,6 +166,10 @@
                 <label class="inline-flex items-center gap-2 font-semibold text-[#3B2322] cursor-pointer">
                     <input type="checkbox" name="nota_show_signatures" value="1" @checked($notaConfig['show_signatures']) class="rounded border-[#DDD5CA]">
                     <span>Kolom Tanda Tangan</span>
+                </label>
+                <label class="inline-flex items-center gap-2 font-semibold text-[#0E82C4] cursor-pointer">
+                    <input type="checkbox" name="nota_show_digital_signatures" value="1" @checked($notaConfig['show_digital_signatures'] ?? true) class="rounded border-[#DDD5CA]">
+                    <span>Sertakan TTD Digital (Default)</span>
                 </label>
                 <label class="inline-flex items-center gap-2 font-semibold text-[#3B2322] cursor-pointer col-span-2">
                     <input type="checkbox" name="nota_show_footer_notes" value="1" @checked($notaConfig['show_footer_notes']) class="rounded border-[#DDD5CA]">
@@ -238,6 +252,49 @@
                 <button type="submit" class="btn-paper w-full text-xs">Kembalikan ke Logo Bawaan</button>
             </form>
         @endif
+    </div>
+
+    {{-- Upload TTD Digital (Petugas & Penerima) --}}
+    <div class="sakinah-card p-5 space-y-4">
+        <div class="border-b border-[#EFE9E0] pb-2">
+            <h2 class="text-sm font-bold text-[#241414]">TTD Digital Nota &amp; Surat Jalan (PNG / JPG)</h2>
+            <p class="text-[11px] text-[#6E5C59] mt-0.5">Upload gambar tanda tangan di sini sekali saja, geser posisinya di pratinjau kanan, lalu atur per-nota lewat toggle <strong>Sertakan TTD</strong> (ikut tercetak di Web, PDF, dan LX-310).</p>
+        </div>
+
+        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            @foreach (['left' => ['label' => $notaConfig['signature_left'] ?: 'Petugas', 'url' => $sigLeftUrl ?? null], 'right' => ['label' => $notaConfig['signature_right'] ?: 'Penerima', 'url' => $sigRightUrl ?? null]] as $side => $sigMeta)
+                <div class="rounded-xl border border-[#E6DFD5] bg-[#FAF7F2]/60 p-3.5 space-y-3">
+                    <div class="text-xs font-extrabold text-[#241414]">TTD {{ $sigMeta['label'] }}</div>
+                    <div class="flex h-20 items-center justify-center rounded-lg border border-dashed border-[#D9D0C4] bg-white p-2">
+                        @if ($sigMeta['url'])
+                            <img id="sigPreview_{{ $side }}" src="{{ $sigMeta['url'] }}" alt="TTD {{ $sigMeta['label'] }}" class="h-full max-w-full object-contain">
+                        @else
+                            <img id="sigPreview_{{ $side }}" src="" alt="" class="hidden h-full max-w-full object-contain">
+                            <span id="sigEmpty_{{ $side }}" class="text-[11px] text-[#94827C]">Belum ada TTD</span>
+                        @endif
+                    </div>
+
+                    <form method="POST" action="{{ route('settings.signature.upload', $side) }}" enctype="multipart/form-data" class="space-y-2">
+                        @csrf
+                        <input type="file" name="signature" accept="image/png,image/jpeg" required
+                               onchange="if(this.files[0]){ const img=document.getElementById('sigPreview_{{ $side }}'); img.src=URL.createObjectURL(this.files[0]); img.classList.remove('hidden'); document.getElementById('sigEmpty_{{ $side }}')?.classList.add('hidden'); }"
+                               class="block w-full text-[11px] text-[#5C4B48] file:mr-2 file:cursor-pointer file:rounded-lg file:border-0 file:bg-white file:px-2.5 file:py-1.5 file:font-semibold file:text-[#3B2322]">
+                        <button type="submit" class="btn-cyan w-full py-1.5 text-xs">Simpan TTD {{ $sigMeta['label'] }}</button>
+                    </form>
+
+                    @if ($sigMeta['url'])
+                        <form method="POST" action="{{ route('settings.signature.reset', $side) }}"
+                              data-confirm="Gambar TTD Digital {{ $sigMeta['label'] }} akan dihapus."
+                              data-confirm-title="Hapus TTD {{ $sigMeta['label'] }}?"
+                              data-confirm-button="Ya, Hapus">
+                            @csrf
+                            @method('DELETE')
+                            <button type="submit" class="btn-paper w-full py-1 text-[11px] text-rose-700">Hapus TTD</button>
+                        </form>
+                    @endif
+                </div>
+            @endforeach
+        </div>
     </div>
     </div>
 

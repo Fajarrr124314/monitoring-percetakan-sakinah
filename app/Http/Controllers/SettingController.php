@@ -14,14 +14,17 @@ class SettingController extends Controller
     public function index(NotaLayoutBuilder $notaBuilder): View
     {
         $settings = Setting::current();
+        $notaConfig = $settings->notaConfig();
         $sampleOrder = Order::with(['customer', 'items'])->latest('id')->first();
         $previewPages = $sampleOrder ? $notaBuilder->build($sampleOrder, $settings, now('Asia/Jakarta')) : [];
 
         return view('settings.index', [
             'settings' => $settings,
-            'notaConfig' => $settings->notaConfig(),
+            'notaConfig' => $notaConfig,
             'logoUrl' => $settings->logoPublicUrl(),
             'logoDataUri' => $settings->logoDataUri(),
+            'sigLeftUrl' => $settings->signaturePublicUrl('left'),
+            'sigRightUrl' => $settings->signaturePublicUrl('right'),
             'previewPages' => $previewPages,
             'sampleOrder' => $sampleOrder,
         ]);
@@ -57,6 +60,7 @@ class SettingController extends Controller
             'nota_doc_title' => 'nullable|string|max:40',
             'nota_signature_left' => 'nullable|string|max:40',
             'nota_signature_right' => 'nullable|string|max:40',
+            'nota_signature_scale' => 'nullable|numeric|min:0.5|max:1.8',
             'dotmatrix_printer_name' => 'nullable|string|max:120',
             'dotmatrix_paper' => 'nullable|in:9.5x11,9.5x5.5',
             'dotmatrix_quality' => 'nullable|in:draft,nlq',
@@ -115,6 +119,8 @@ class SettingController extends Controller
             }
         }
 
+        $currentCfg = Setting::current()->notaConfig();
+
         $notaConfig = [
             'font_family' => $data['nota_font_family'] ?? 'sans',
             'font_scale' => (float) ($data['nota_font_scale'] ?? 1.0),
@@ -137,10 +143,14 @@ class SettingController extends Controller
             'show_customer_address' => $request->boolean('nota_show_customer_address'),
             'show_terbilang' => $request->boolean('nota_show_terbilang'),
             'show_signatures' => $request->boolean('nota_show_signatures'),
+            'show_digital_signatures' => $request->boolean('nota_show_digital_signatures'),
             'show_footer_notes' => $request->boolean('nota_show_footer_notes'),
             'doc_title' => trim((string) ($data['nota_doc_title'] ?? '')) ?: 'Invoice',
             'signature_left' => trim((string) ($data['nota_signature_left'] ?? '')) ?: 'Petugas',
             'signature_right' => trim((string) ($data['nota_signature_right'] ?? '')) ?: 'Penerima',
+            'signature_left_path' => $currentCfg['signature_left_path'] ?? null,
+            'signature_right_path' => $currentCfg['signature_right_path'] ?? null,
+            'signature_scale' => (float) ($data['nota_signature_scale'] ?? ($currentCfg['signature_scale'] ?? 1.0)),
             'dotmatrix_printer_name' => trim((string) ($data['dotmatrix_printer_name'] ?? '')) ?: 'EPSON LX-310',
             'dotmatrix_paper' => ($data['dotmatrix_paper'] ?? '9.5x5.5') === '9.5x11' ? '9.5x11' : '9.5x5.5',
             'dotmatrix_quality' => ($data['dotmatrix_quality'] ?? 'nlq') === 'draft' ? 'draft' : 'nlq',
@@ -201,5 +211,61 @@ class SettingController extends Controller
         $settings->update(['logo_path' => null]);
 
         return back()->with('success', 'Logo nota dikembalikan ke logo bawaan Percetakan Sakinah.');
+    }
+
+    public function uploadSignature(Request $request, string $side): RedirectResponse
+    {
+        $side = $side === 'right' ? 'right' : 'left';
+        $label = $side === 'right' ? 'Penerima' : 'Petugas';
+
+        $request->validate([
+            'signature' => 'required|image|mimes:png,jpg,jpeg|max:1024',
+        ], [
+            'signature.required' => "Pilih file TTD {$label} terlebih dahulu.",
+            'signature.image' => 'File TTD harus berupa gambar PNG atau JPG.',
+            'signature.max' => 'Ukuran file TTD maksimal 1 MB.',
+        ]);
+
+        $file = $request->file('signature');
+        $dir = public_path('uploads');
+        if (! is_dir($dir)) {
+            mkdir($dir, 0755, true);
+        }
+
+        $settings = Setting::current();
+        $cfg = $settings->notaConfig();
+        $key = $side === 'right' ? 'signature_right_path' : 'signature_left_path';
+
+        if (! empty($cfg[$key]) && is_file(public_path($cfg[$key]))) {
+            @unlink(public_path($cfg[$key]));
+        }
+
+        $ext = strtolower($file->getClientOriginalExtension() ?: 'png');
+        $filename = "ttd-{$side}-".time().'.'.$ext;
+        $file->move($dir, $filename);
+
+        $cfg[$key] = 'uploads/'.$filename;
+        $settings->update(['nota_config' => $cfg]);
+
+        return back()->with('success', "TTD Digital {$label} berhasil diupload.");
+    }
+
+    public function resetSignature(string $side): RedirectResponse
+    {
+        $side = $side === 'right' ? 'right' : 'left';
+        $label = $side === 'right' ? 'Penerima' : 'Petugas';
+
+        $settings = Setting::current();
+        $cfg = $settings->notaConfig();
+        $key = $side === 'right' ? 'signature_right_path' : 'signature_left_path';
+
+        if (! empty($cfg[$key]) && is_file(public_path($cfg[$key]))) {
+            @unlink(public_path($cfg[$key]));
+        }
+
+        $cfg[$key] = null;
+        $settings->update(['nota_config' => $cfg]);
+
+        return back()->with('success', "TTD Digital {$label} berhasil dihapus.");
     }
 }

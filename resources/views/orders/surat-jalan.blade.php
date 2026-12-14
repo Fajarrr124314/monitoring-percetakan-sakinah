@@ -13,7 +13,17 @@
                 {{ $customer?->name ?? 'Pelanggan' }} · {{ $orders->count() }} Order ({{ $totalItemsCount }} Item)
             </span>
         </div>
+        @php
+            $ttdActive = $withTtd ?? (bool) ($settings->notaConfig()['show_digital_signatures'] ?? true);
+            $hasSigImage = $settings->signaturePath('left') || $settings->signaturePath('right');
+        @endphp
         <div class="flex flex-wrap items-center gap-2">
+            @if ($hasSigImage)
+                <a href="{{ request()->fullUrlWithQuery(['ttd' => $ttdActive ? '0' : '1']) }}"
+                   class="inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-2 text-xs font-bold transition {{ $ttdActive ? 'border-[#0E94D4] bg-sky-50 text-[#0E82C4]' : 'border-[#DDD5CA] bg-white text-[#6E5C59]' }}">
+                    <span>{{ $ttdActive ? '✓ Sertakan TTD' : 'Tanpa TTD' }}</span>
+                </a>
+            @endif
             <button type="button" onclick="window.print()" class="btn-espresso">Cetak Browser (Print)</button>
             @if (!empty($rawPreviewUrl))
                 <a href="{{ $rawPreviewUrl }}" target="_blank" rel="noopener" class="btn-sakinah">
@@ -44,6 +54,7 @@
         'contactPhone' => $contactPhone,
         'orders' => $orders,
         'sjNumber' => $sjNumber,
+        'withTtd' => $ttdActive,
     ])
 </div>
 

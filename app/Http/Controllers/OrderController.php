@@ -465,16 +465,27 @@ class OrderController extends Controller
             ->with('success', "Order {$order->order_no} berhasil dibuat dan nota siap dicetak.");
     }
 
-    public function show(Order $order): View
+    private function resolveTtdFlag(Request $request, Setting $settings): bool
+    {
+        if ($request->has('ttd')) {
+            return $request->boolean('ttd');
+        }
+
+        return (bool) ($settings->notaConfig()['show_digital_signatures'] ?? true);
+    }
+
+    public function show(Request $request, Order $order): View
     {
         $order->load(['customer', 'items', 'logs', 'payments']);
         $settings = Setting::current();
-        $pages = $this->notaBuilder->build($order, $settings, now('Asia/Jakarta'));
+        $withTtd = $this->resolveTtdFlag($request, $settings);
+        $pages = $this->notaBuilder->build($order, $settings, now('Asia/Jakarta'), 'landscape', $withTtd);
 
         return view('orders.show', [
             'order' => $order,
             'settings' => $settings,
             'pages' => $pages,
+            'withTtd' => $withTtd,
             'logoDataUri' => $settings->logoDataUri(),
         ]);
     }
@@ -876,64 +887,72 @@ class OrderController extends Controller
         return back()->with('success', 'Data pembayaran berhasil diperbarui.');
     }
 
-    public function suratJalan(Order $order): View
+    public function suratJalan(Request $request, Order $order): View
     {
         $order->load(['customer', 'items']);
         $settings = Setting::current();
+        $withTtd = $this->resolveTtdFlag($request, $settings);
+        $ttdParam = ['ttd' => $withTtd ? '1' : '0'];
 
         return view('orders.surat-jalan', [
             'customer' => $order->customer,
             'orders' => collect([$order]),
             'settings' => $settings,
+            'withTtd' => $withTtd,
             'logoDataUri' => $settings->logoDataUri(),
             'contactPhone' => $order->contact_phone,
             'sjNumber' => 'SJ-'.$order->order_no,
             'totalItemsCount' => $order->items->count(),
-            'rawEscpUrl' => route('orders.surat-jalan.raw-escp', $order),
-            'rawPreviewUrl' => route('orders.surat-jalan.raw-preview', $order),
-            'rawWindowsUrl' => route('orders.surat-jalan.raw-windows', $order),
+            'rawEscpUrl' => route('orders.surat-jalan.raw-escp', array_merge(['order' => $order], $ttdParam)),
+            'rawPreviewUrl' => route('orders.surat-jalan.raw-preview', array_merge(['order' => $order], $ttdParam)),
+            'rawWindowsUrl' => route('orders.surat-jalan.raw-windows', array_merge(['order' => $order], $ttdParam)),
         ]);
     }
 
-    public function rawPreview(Order $order, EscpRawPrinter $escp)
+    public function rawPreview(Request $request, Order $order, EscpRawPrinter $escp)
     {
         $settings = Setting::current();
-        $res = $escp->formatNota($order, $settings, now('Asia/Jakarta'));
+        $withTtd = $this->resolveTtdFlag($request, $settings);
+        $ttdParam = ['ttd' => $withTtd ? '1' : '0'];
+        $res = $escp->formatNota($order, $settings, now('Asia/Jakarta'), $withTtd);
 
         return view('orders.raw-preview', [
             'title' => 'Pratinjau RAW LX-310 — '.($order->order_no ?: ('Nota #'.$order->id)),
             'subtitle' => ($order->customer?->name ?? '-').' · ESC/P 10 CPI (80 Kolom)',
             'payload' => $res,
             'filename' => $order->order_no ?: ('nota-'.$order->id),
-            'rawEscpUrl' => route('orders.raw-escp', $order),
-            'rawWindowsUrl' => route('orders.raw-windows', $order),
-            'backUrl' => route('orders.show', $order),
+            'rawEscpUrl' => route('orders.raw-escp', array_merge(['order' => $order], $ttdParam)),
+            'rawWindowsUrl' => route('orders.raw-windows', array_merge(['order' => $order], $ttdParam)),
+            'backUrl' => route('orders.show', array_merge(['order' => $order], $ttdParam)),
         ]);
     }
 
-    public function rawSuratJalanPreview(Order $order, EscpRawPrinter $escp)
+    public function rawSuratJalanPreview(Request $request, Order $order, EscpRawPrinter $escp)
     {
         $order->load(['customer', 'items']);
         $settings = Setting::current();
+        $withTtd = $this->resolveTtdFlag($request, $settings);
+        $ttdParam = ['ttd' => $withTtd ? '1' : '0'];
         $sjNo = 'SJ-'.$order->order_no;
         $sender = auth()->user()?->name ?? 'Admin';
-        $res = $escp->formatSuratJalan(collect([$order]), $order->customer, $settings, $sjNo, (string) $order->contact_phone, $sender);
+        $res = $escp->formatSuratJalan(collect([$order]), $order->customer, $settings, $sjNo, (string) $order->contact_phone, $sender, $withTtd);
 
         return view('orders.raw-preview', [
             'title' => 'Pratinjau RAW Surat Jalan — '.$sjNo,
             'subtitle' => ($order->customer?->name ?? '-').' · ESC/P 10 CPI (80 Kolom)',
             'payload' => $res,
             'filename' => $sjNo,
-            'rawEscpUrl' => route('orders.surat-jalan.raw-escp', $order),
-            'rawWindowsUrl' => route('orders.surat-jalan.raw-windows', $order),
-            'backUrl' => route('orders.surat-jalan', $order),
+            'rawEscpUrl' => route('orders.surat-jalan.raw-escp', array_merge(['order' => $order], $ttdParam)),
+            'rawWindowsUrl' => route('orders.surat-jalan.raw-windows', array_merge(['order' => $order], $ttdParam)),
+            'backUrl' => route('orders.surat-jalan', array_merge(['order' => $order], $ttdParam)),
         ]);
     }
 
-    public function rawEscp(Order $order, EscpRawPrinter $escp): JsonResponse
+    public function rawEscp(Request $request, Order $order, EscpRawPrinter $escp): JsonResponse
     {
         $settings = Setting::current();
-        $res = $escp->formatNota($order, $settings, now('Asia/Jakarta'));
+        $withTtd = $this->resolveTtdFlag($request, $settings);
+        $res = $escp->formatNota($order, $settings, now('Asia/Jakarta'), $withTtd);
 
         return response()->json([
             'ok' => true,
@@ -947,13 +966,14 @@ class OrderController extends Controller
         ]);
     }
 
-    public function rawSuratJalanEscp(Order $order, EscpRawPrinter $escp): JsonResponse
+    public function rawSuratJalanEscp(Request $request, Order $order, EscpRawPrinter $escp): JsonResponse
     {
         $order->load(['customer', 'items']);
         $settings = Setting::current();
+        $withTtd = $this->resolveTtdFlag($request, $settings);
         $sjNo = 'SJ-'.$order->order_no;
         $sender = auth()->user()?->name ?? 'Admin';
-        $res = $escp->formatSuratJalan(collect([$order]), $order->customer, $settings, $sjNo, (string) $order->contact_phone, $sender);
+        $res = $escp->formatSuratJalan(collect([$order]), $order->customer, $settings, $sjNo, (string) $order->contact_phone, $sender, $withTtd);
 
         return response()->json([
             'ok' => true,
@@ -970,8 +990,9 @@ class OrderController extends Controller
     public function printWindows(Request $request, Order $order, EscpRawPrinter $escp): RedirectResponse
     {
         $settings = Setting::current();
+        $withTtd = $this->resolveTtdFlag($request, $settings);
         $target = trim((string) $request->input('printer_name', $settings->notaConfig()['dotmatrix_printer_name'] ?? 'EPSON LX-310'));
-        $res = $escp->formatNota($order, $settings, now('Asia/Jakarta'));
+        $res = $escp->formatNota($order, $settings, now('Asia/Jakarta'), $withTtd);
         $send = $escp->sendToWindowsShare($res['raw'], $target);
 
         return back()->with($send['ok'] ? 'success' : 'error', $send['message']);
@@ -981,10 +1002,11 @@ class OrderController extends Controller
     {
         $order->load(['customer', 'items']);
         $settings = Setting::current();
+        $withTtd = $this->resolveTtdFlag($request, $settings);
         $target = trim((string) $request->input('printer_name', $settings->notaConfig()['dotmatrix_printer_name'] ?? 'EPSON LX-310'));
         $sjNo = 'SJ-'.$order->order_no;
         $sender = auth()->user()?->name ?? 'Admin';
-        $res = $escp->formatSuratJalan(collect([$order]), $order->customer, $settings, $sjNo, (string) $order->contact_phone, $sender);
+        $res = $escp->formatSuratJalan(collect([$order]), $order->customer, $settings, $sjNo, (string) $order->contact_phone, $sender, $withTtd);
         $send = $escp->sendToWindowsShare($res['raw'], $target);
 
         return back()->with($send['ok'] ? 'success' : 'error', $send['message']);
@@ -994,7 +1016,8 @@ class OrderController extends Controller
     {
         $orientation = $request->query('orientation', 'landscape') === 'portrait' ? 'portrait' : 'landscape';
         $settings = Setting::current();
-        $pages = $this->notaBuilder->build($order, $settings, now('Asia/Jakarta'), $orientation);
+        $withTtd = $this->resolveTtdFlag($request, $settings);
+        $pages = $this->notaBuilder->build($order, $settings, now('Asia/Jakarta'), $orientation, $withTtd);
         $logoDataUri = $settings->logoDataUri();
 
         $pdf = Pdf::loadView('orders.pdf', [

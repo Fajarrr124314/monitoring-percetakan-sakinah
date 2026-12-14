@@ -1696,4 +1696,101 @@ class PercetakanAppTest extends TestCase
         $this->actingAs($kasir)->get('/employees')->assertForbidden();
         $this->actingAs($kasir)->get("/employees/payrolls/{$payroll->id}/pdf")->assertForbidden();
     }
+
+    public function test_digital_signature_upload_and_toggle_across_nota_pdf_surat_jalan_and_escp(): void
+    {
+        $admin = User::where('role', 'admin')->firstOrFail();
+        $this->actingAs($admin);
+
+        // Buat gambar PNG valid berisi goresan gelap agar terdeteksi oleh encoder ESC/P 1-bit
+        $tmpFile = tempnam(sys_get_temp_dir(), 'ttd_test_').'.png';
+        $img = imagecreatetruecolor(160, 60);
+        $white = imagecolorallocate($img, 255, 255, 255);
+        $black = imagecolorallocate($img, 10, 10, 10);
+        imagefilledrectangle($img, 0, 0, 159, 59, $white);
+        imageline($img, 15, 40, 145, 18, $black);
+        imageline($img, 20, 48, 130, 26, $black);
+        imagepng($img, $tmpFile);
+        imagedestroy($img);
+
+        $upload = new UploadedFile($tmpFile, 'ttd-petugas.png', 'image/png', null, true);
+
+        $this->from('/settings')
+            ->post('/settings/signature/left', ['signature' => $upload])
+            ->assertRedirect(route('settings.index'));
+
+        $setting = Setting::current();
+        $sigPath = $setting->signaturePath('left');
+        $this->assertNotNull($sigPath);
+        $this->assertFileExists(public_path($sigPath));
+
+        $order = Order::firstOrFail();
+        $customer = $order->customer;
+
+        // Nota web: ttd=1 tampilkan gambar TTD Digital, ttd=0 sembunyikan
+        $this->get("/orders/{$order->id}?ttd=1")
+            ->assertOk()
+            ->assertSee('✓ Sertakan TTD')
+            ->assertSee('data-nota-key="sig_left_img"', false);
+
+        $this->get("/orders/{$order->id}?ttd=0")
+            ->assertOk()
+            ->assertSee('Tanpa TTD')
+            ->assertDontSee('data-nota-key="sig_left_img"', false);
+
+        // Nota PDF dengan TTD
+        $pdfRes = $this->get("/orders/{$order->id}/pdf?ttd=1");
+        $pdfRes->assertOk();
+        $this->assertStringStartsWith('%PDF', $pdfRes->getContent());
+
+        // ESC/P RAW Nota: ttd=1 menyertakan [TTD Digital], ttd=0 tidak
+        $this->getJson("/orders/{$order->id}/raw-escp?ttd=1")
+            ->assertOk()
+            ->assertJsonPath('ok', true)
+            ->assertSee('[TTD Digital]');
+
+        $rawNotaNoTtd = $this->getJson("/orders/{$order->id}/raw-escp?ttd=0")
+            ->assertOk()
+            ->json('preview');
+        $this->assertStringNotContainsString('[TTD Digital]', (string) $rawNotaNoTtd);
+
+        // Surat Jalan per Order: HTML & ESC/P RAW
+        $this->get("/orders/{$order->id}/surat-jalan?ttd=1")
+            ->assertOk()
+            ->assertSee('data-nota-key="sj_sig_left_img"', false);
+        $this->get("/orders/{$order->id}/surat-jalan?ttd=0")
+            ->assertOk()
+            ->assertDontSee('data-nota-key="sj_sig_left_img"', false);
+
+        $sjRawWithTtd = $this->getJson("/orders/{$order->id}/surat-jalan/raw-escp?ttd=1")
+            ->assertOk()
+            ->json('preview');
+        $this->assertStringContainsString('[TTD]', (string) $sjRawWithTtd);
+
+        $sjRawWithoutTtd = $this->getJson("/orders/{$order->id}/surat-jalan/raw-escp?ttd=0")
+            ->assertOk()
+            ->json('preview');
+        $this->assertStringNotContainsString('[TTD]', (string) $sjRawWithoutTtd);
+
+        // Surat Jalan per Pelanggan: HTML & ESC/P RAW
+        $this->get("/customers/{$customer->id}/surat-jalan?ttd=1")
+            ->assertOk()
+            ->assertSee('data-nota-key="sj_sig_left_img"', false);
+        $this->get("/customers/{$customer->id}/surat-jalan?ttd=0")
+            ->assertOk()
+            ->assertDontSee('data-nota-key="sj_sig_left_img"', false);
+
+        $custRawWithTtd = $this->getJson("/customers/{$customer->id}/surat-jalan/raw-escp?ttd=1")
+            ->assertOk()
+            ->json('preview');
+        $this->assertStringContainsString('[TTD]', (string) $custRawWithTtd);
+
+        // Reset TTD menghapus path & file fisik
+        $this->from('/settings')
+            ->delete('/settings/signature/left')
+            ->assertRedirect(route('settings.index'));
+        $this->assertNull(Setting::current()->signaturePath('left'));
+        $this->assertFileDoesNotExist(public_path($sigPath));
+        @unlink($tmpFile);
+    }
 }

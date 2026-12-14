@@ -24,7 +24,19 @@
             @endif
         </div>
 
+        @php
+            $ttdActive = $withTtd ?? (bool) ($settings->notaConfig()['show_digital_signatures'] ?? true);
+            $ttdParam = ['ttd' => $ttdActive ? '1' : '0'];
+            $hasSigImage = $settings->signaturePath('left') || $settings->signaturePath('right');
+        @endphp
         <div class="flex flex-wrap items-center gap-2">
+            @if ($hasSigImage)
+                <a href="{{ route('orders.show', ['order' => $order, 'ttd' => $ttdActive ? '0' : '1']) }}"
+                   class="inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-2 text-xs font-bold transition {{ $ttdActive ? 'border-[#0E94D4] bg-sky-50 text-[#0E82C4]' : 'border-[#DDD5CA] bg-white text-[#6E5C59]' }}"
+                   title="Klik untuk menyalakan / mematikan TTD Digital pada nota, PDF, dan LX-310 ini">
+                    <span>{{ $ttdActive ? '✓ Sertakan TTD' : 'Tanpa TTD' }}</span>
+                </a>
+            @endif
             @if ($orderWa = NotaFormatter::orderWhatsappUrl($order, $settings))
                 <a href="{{ $orderWa }}"
                    target="_blank"
@@ -38,24 +50,24 @@
                 <a href="{{ route('orders.edit', $order) }}" class="btn-paper">Edit Order</a>
             @endif
             <button type="button" onclick="window.print()" class="btn-espresso">Cetak Browser (Print)</button>
-            <a href="{{ route('orders.raw-preview', $order) }}" target="_blank" rel="noopener" class="btn-sakinah" title="Buka tab pratinjau logo 1-bit & teks 80 kolom lalu cetak lewat QZ Tray">
+            <a href="{{ route('orders.raw-preview', array_merge(['order' => $order], $ttdParam)) }}" target="_blank" rel="noopener" class="btn-sakinah" title="Buka tab pratinjau logo 1-bit & teks 80 kolom lalu cetak lewat QZ Tray">
                 Cetak RAW LX-310 (QZ Tray)
             </a>
-            <button type="button" onclick="DotMatrixPrint.printViaQz('{{ route('orders.raw-escp', $order) }}', this)" class="btn-paper" title="Langsung kirim ESC/P ke Epson LX-310 lewat QZ Tray tanpa buka tab pratinjau">
+            <button type="button" onclick="DotMatrixPrint.printViaQz('{{ route('orders.raw-escp', array_merge(['order' => $order], $ttdParam)) }}', this)" class="btn-paper" title="Langsung kirim ESC/P ke Epson LX-310 lewat QZ Tray tanpa buka tab pratinjau">
                 Cetak Langsung QZ
             </button>
-            <button type="button" onclick="DotMatrixPrint.openPreviewModal('{{ route('orders.raw-escp', $order) }}')" class="btn-paper" title="Lihat pratinjau modal atau unduh file .prn">
+            <button type="button" onclick="DotMatrixPrint.openPreviewModal('{{ route('orders.raw-escp', array_merge(['order' => $order], $ttdParam)) }}')" class="btn-paper" title="Lihat pratinjau modal atau unduh file .prn">
                 Unduh .PRN
             </button>
-            <form method="POST" action="{{ route('orders.raw-windows', $order) }}" class="inline">
+            <form method="POST" action="{{ route('orders.raw-windows', array_merge(['order' => $order], $ttdParam)) }}" class="inline">
                 @csrf
                 <button type="submit" class="btn-paper" title="Kirim ESC/P langsung ke share printer Windows ({{ $settings->notaConfig()['dotmatrix_printer_name'] }})">
                     Kirim Share Windows
                 </button>
             </form>
-            <a href="{{ route('orders.surat-jalan', $order) }}" class="btn-paper">Surat Jalan</a>
-            <a href="{{ route('orders.pdf', ['order' => $order, 'orientation' => 'landscape']) }}" target="_blank" class="btn-cyan">PDF Landscape</a>
-            <a href="{{ route('orders.pdf', ['order' => $order, 'orientation' => 'portrait']) }}" target="_blank" class="btn-magenta">PDF Portrait A4</a>
+            <a href="{{ route('orders.surat-jalan', array_merge(['order' => $order], $ttdParam)) }}" class="btn-paper">Surat Jalan</a>
+            <a href="{{ route('orders.pdf', array_merge(['order' => $order, 'orientation' => 'landscape'], $ttdParam)) }}" target="_blank" class="btn-cyan">PDF Landscape</a>
+            <a href="{{ route('orders.pdf', array_merge(['order' => $order, 'orientation' => 'portrait'], $ttdParam)) }}" target="_blank" class="btn-magenta">PDF Portrait A4</a>
         </div>
     </div>
 

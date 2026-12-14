@@ -47,8 +47,12 @@ class EscpRawPrinter
      *
      * @return array{raw: string, base64: string, preview: string, printer: string, paper: string, quality: string}
      */
-    public function formatNota(Order $order, ?Setting $settings = null, ?Carbon $printedAt = null): array
-    {
+    public function formatNota(
+        Order $order,
+        ?Setting $settings = null,
+        ?Carbon $printedAt = null,
+        ?bool $withSignatures = null,
+    ): array {
         $order->loadMissing(['customer', 'items']);
         $s = $settings ?? Setting::current();
         $cfg = $s->notaConfig();
@@ -264,13 +268,30 @@ class EscpRawPrinter
                     ? $this->wrapText('Terbilang: '.NotaFormatter::terbilang((int) $order->total), 42)
                     : [];
 
+                $sigLeftData = ['bands' => [], 'cols' => 0, 'preview_data_uri' => null];
+                $sigRightData = ['bands' => [], 'cols' => 0, 'preview_data_uri' => null];
+                $sigBandStartRow = null;
+
                 $leftBlock = $terbilangLines;
                 if ($cfg['show_signatures']) {
                     $leftBlock[] = '';
                     $sigL = $this->padCenter($this->ascii($cfg['signature_left'] ?: 'Petugas'), 18);
                     $sigR = $this->padCenter($this->ascii($cfg['signature_right'] ?: 'Penerima'), 18);
                     $leftBlock[] = ' '.$sigL.'   '.$sigR;
-                    $leftBlock[] = '';
+
+                    $includeDigitalSig = $withSignatures ?? (bool) ($cfg['show_digital_signatures'] ?? true);
+                    if ($includeDigitalSig) {
+                        $sigLeftData = $this->buildEscpSignatureData($s, 'left', 24);
+                        $sigRightData = $this->buildEscpSignatureData($s, 'right', 24);
+                    }
+
+                    if ($sigLeftData['bands'] !== [] || $sigRightData['bands'] !== []) {
+                        $sigBandStartRow = count($leftBlock);
+                        $leftBlock[] = '';
+                        $leftBlock[] = '';
+                    } else {
+                        $leftBlock[] = '';
+                    }
                     $leftBlock[] = ' (________________)   (________________)';
                 }
 
@@ -287,18 +308,64 @@ class EscpRawPrinter
 
                 $maxRows = max(count($leftBlock), count($summaryRows));
                 for ($si = 0; $si < $maxRows; $si++) {
+                    if ($sigBandStartRow !== null && $si === $sigBandStartRow) {
+                        $sigComposed = $this->composeDualSignatureBands($sigLeftData, $sigRightData, 10, 31);
+                        $sigBands = $sigComposed['bands'];
+                        $bCols = $sigComposed['widthCols'];
+                        $row0Right = isset($summaryRows[$si])
+                            ? $this->padRight($summaryRows[$si][0], 16).' : '.$this->padLeft($summaryRows[$si][1], 15)
+                            : '';
+                        $row0Bold = $summaryRows[$si][2] ?? false;
+                        $row1Right = isset($summaryRows[$si + 1])
+                            ? $this->padRight($summaryRows[$si + 1][0], 16).' : '.$this->padLeft($summaryRows[$si + 1][1], 15)
+                            : '';
+                        $row1Bold = $summaryRows[$si + 1][2] ?? false;
+
+                        $prvLines[] = $this->padRight('[TTD Digital]', 44).($row0Right !== '' ? '  '.$row0Right : '');
+                        $prvLines[] = str_repeat(' ', 44).($row1Right !== '' ? '  '.$row1Right : '');
+
+                        $r0Fmt = $row0Right !== '' ? ($row0Bold ? self::BOLD_ON.$row0Right.self::BOLD_OFF : $row0Right) : '';
+                        $r1Fmt = $row1Right !== '' ? ($row1Bold ? self::BOLD_ON.$row1Right.self::BOLD_OFF : $row1Right) : '';
+
+                        $b0 = $sigBands[0] ?? '';
+                        $b1 = $sigBands[1] ?? '';
+                        $b2 = $sigBands[2] ?? '';
+                        $b0Pad = max(1, 46 - ($b0 !== '' ? $bCols : 0));
+
+                        $block = "\x1B\x33\x18".$b0.($r0Fmt !== '' ? str_repeat(' ', $b0Pad).$r0Fmt : '').self::CRLF;
+                        if ($r1Fmt !== '') {
+                            $block .= $b1."\x1B\x33\x0C".self::CRLF;
+                            $block .= str_repeat(' ', 46).$r1Fmt."\x1B\x33\x0C".self::CRLF;
+                        } else {
+                            $block .= $b1.self::CRLF;
+                        }
+                        $block .= $b2."\x1B\x33\x18";
+                        $rawLines[] = $block;
+                        // Pulihkan 6 LPI setelah CRLF pemisah baris untuk baris berikutnya
+                        if (isset($leftBlock[$si + 2]) || isset($summaryRows[$si + 2])) {
+                            $leftBlock[$si + 2] = $leftBlock[$si + 2] ?? '';
+                        }
+                        $restoreLpiNext = true;
+
+                        $si++;
+
+                        continue;
+                    }
+
                     $leftPart = $this->padRight($leftBlock[$si] ?? '', 44);
+                    $lpiPrefix = ! empty($restoreLpiNext) ? self::LPI_6 : '';
+                    $restoreLpiNext = false;
                     if (isset($summaryRows[$si])) {
                         [$lbl, $val, $isBold] = $summaryRows[$si];
                         $rightCol = $this->padRight($lbl, 16).' : '.$this->padLeft($val, 15);
                         $lineText = $leftPart.'  '.$rightCol;
                         if ($isBold) {
-                            $emit($lineText, self::BOLD_ON.$lineText.self::BOLD_OFF);
+                            $emit($lineText, $lpiPrefix.self::BOLD_ON.$lineText.self::BOLD_OFF);
                         } else {
-                            $emit($lineText);
+                            $emit($lineText, $lpiPrefix.$lineText);
                         }
                     } else {
-                        $emit($leftPart);
+                        $emit($leftPart, $lpiPrefix.$leftPart);
                     }
                 }
 
@@ -354,7 +421,8 @@ class EscpRawPrinter
         Setting $s,
         string $sjNumber,
         string $contactPhone = '',
-        string $senderName = 'Admin'
+        string $senderName = 'Admin',
+        ?bool $withSignatures = null,
     ): array {
         $cfg = $s->notaConfig();
         $paper = $cfg['dotmatrix_paper'] ?? '9.5x11';
@@ -470,12 +538,25 @@ class EscpRawPrinter
         $emit(str_repeat(' ', 44).$this->lr('Jml. Jenis :', number_format($totalJenis, 2, '.', ''), 30));
         if ($cfg['show_signatures']) {
             $emit('');
-            $sigL = $this->padCenter('Petugas', 24);
-            $sigR = $this->padCenter('Penerima', 24);
+            $sigL = $this->padCenter($this->ascii($cfg['signature_left'] ?: 'Petugas'), 24);
+            $sigR = $this->padCenter($this->ascii($cfg['signature_right'] ?: 'Penerima'), 24);
             $emit('   '.$sigL.str_repeat(' ', 14).$sigR);
-            $emit('');
-            $emit('');
-            $emit('   '.$this->padCenter('(                 )', 24).str_repeat(' ', 14).$this->padCenter($this->cut($this->ascii($customer?->name ?? 'Penerima'), 24), 24));
+
+            $includeDigitalSig = $withSignatures ?? (bool) ($cfg['show_digital_signatures'] ?? true);
+            $sjSigL = $includeDigitalSig ? $this->buildEscpSignatureData($s, 'left', 24) : ['bands' => [], 'cols' => 0];
+            $sjSigR = $includeDigitalSig ? $this->buildEscpSignatureData($s, 'right', 24) : ['bands' => [], 'cols' => 0];
+            if ($sjSigL['bands'] !== [] || $sjSigR['bands'] !== []) {
+                $sjComposed = $this->composeDualSignatureBands($sjSigL, $sjSigR, 15, 53);
+                $sjBands = $sjComposed['bands'];
+                $prvLines[] = '   '.$this->padCenter('[TTD]', 24).str_repeat(' ', 14).$this->padCenter($sjSigR['bands'] !== [] ? '[TTD]' : '', 24);
+                $rawLines[] = "\x1B\x33\x18".implode(self::CRLF, [$sjBands[0] ?? '', $sjBands[1] ?? '', $sjBands[2] ?? '']);
+                $sjNameLine = '   '.$this->padCenter('(                 )', 24).str_repeat(' ', 14).$this->padCenter($this->cut($this->ascii($customer?->name ?? 'Penerima'), 24), 24);
+                $emit($sjNameLine, self::LPI_6.$sjNameLine);
+            } else {
+                $emit('');
+                $emit('');
+                $emit('   '.$this->padCenter('(                 )', 24).str_repeat(' ', 14).$this->padCenter($this->cut($this->ascii($customer?->name ?? 'Penerima'), 24), 24));
+            }
         }
 
         $raw = $this->buildInitSequence($paper, $quality).implode(self::CRLF, $rawLines).self::FF;
@@ -621,17 +702,60 @@ class EscpRawPrinter
      */
     private function buildEscpLogoData(Setting $s, int $targetHeightPx = 40): array
     {
-        if (! function_exists('imagecreatefromstring')) {
-            return ['bands' => [], 'cols' => 0, 'preview_data_uri' => null];
-        }
-
         $path = $s->logo_path
             ? public_path($s->logo_path)
             : public_path('images/logo-nota-default.png');
         if (! is_file($path)) {
             $path = public_path('images/logo-nota-default.png');
         }
-        if (! is_file($path)) {
+
+        return $this->buildEscpBitmapData($path, $targetHeightPx, 1.0);
+    }
+
+    private function buildEscpSignatureData(Setting $s, string $side, int $targetHeightPx = 24): array
+    {
+        $rel = $s->signaturePath($side);
+
+        return $rel ? $this->buildEscpBitmapData(public_path($rel), $targetHeightPx, 1.3) : ['bands' => [], 'cols' => 0, 'preview_data_uri' => null];
+    }
+
+    /**
+     * Gabungkan pita grafik 1-bit TTD Kiri & Kanan pada satu baris sejajar kolom tanda tangan.
+     *
+     * @return array{bands: array<int, string>, widthCols: int}
+     */
+    private function composeDualSignatureBands(array $left, array $right, int $centerLeftCol, int $centerRightCol): array
+    {
+        $colsL = (int) ($left['cols'] ?? 0);
+        $colsR = (int) ($right['cols'] ?? 0);
+        $offsetL = $colsL > 0 ? max(1, (int) round($centerLeftCol - $colsL / 2)) : 0;
+        $offsetR = $colsR > 0 ? max($offsetL + $colsL + 2, (int) round($centerRightCol - $colsR / 2)) : 0;
+
+        $bandCount = max(count($left['bands'] ?? []), count($right['bands'] ?? []), 3);
+        $bands = [];
+        for ($bi = 0; $bi < $bandCount; $bi++) {
+            $line = '';
+            $cursor = 0;
+            if ($colsL > 0 && isset($left['bands'][$bi])) {
+                $line .= str_repeat(' ', $offsetL).$left['bands'][$bi];
+                $cursor = $offsetL + $colsL;
+            }
+            if ($colsR > 0 && isset($right['bands'][$bi])) {
+                $gap = max(1, $offsetR - $cursor);
+                $line .= str_repeat(' ', $gap).$right['bands'][$bi];
+            }
+            $bands[$bi] = $line;
+        }
+
+        return [
+            'bands' => $bands,
+            'widthCols' => $colsR > 0 ? ($offsetR + $colsR) : ($offsetL + $colsL),
+        ];
+    }
+
+    private function buildEscpBitmapData(?string $path, int $targetHeightPx = 40, float $maxWidthInches = 1.0): array
+    {
+        if (! $path || ! is_file($path) || ! function_exists('imagecreatefromstring')) {
             return ['bands' => [], 'cols' => 0, 'preview_data_uri' => null];
         }
 
@@ -702,9 +826,9 @@ class EscpRawPrinter
         $dstH = max(16, min(48, $targetHeightPx));
         $physH = $dstH / 72.0;
         $physW = $physH * ($cropW / max(1, $cropH));
-        // Batasi maks 1.0 inci (60 px = 10 kolom) agar teks kop kanan leluasa
-        if ($physW > 1.0) {
-            $physW = 1.0;
+        // Batasi lebar maks agar proporsional di 10 CPI
+        if ($physW > $maxWidthInches) {
+            $physW = $maxWidthInches;
             $dstH = max(16, (int) round(($physW * ($cropH / max(1, $cropW))) * 72.0));
         }
         // Bulatkan lebar ke kelipatan 6 px (= 0.1 inci = tepat 1 kolom 10 CPI!) agar tidak zig-zag

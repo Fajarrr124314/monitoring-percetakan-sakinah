@@ -52,6 +52,18 @@
             ">
         @endif
 
+        @foreach ($p['signatures'] ?? [] as $sig)
+            <img src="{{ $sig['src'] }}" alt="TTD" style="
+                position: absolute;
+                left: {{ $sig['x'] * $scale + $offsetX }}pt;
+                top: {{ $sig['y'] * $scale + $offsetY }}pt;
+                max-width: {{ $sig['w'] * $scale }}pt;
+                max-height: {{ $sig['h'] * $scale }}pt;
+                width: auto;
+                height: auto;
+            ">
+        @endforeach
+
         @foreach ($p['lines'] as $l)
             <div style="
                 position: absolute;
