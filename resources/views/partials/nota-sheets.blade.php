@@ -42,6 +42,7 @@
                                 class="nota-logo-node"
                                 data-nota-group="logo"
                                 data-nota-key="logo"
+                                data-nota-drag="1"
                                 style="position: absolute; left: {{ $p['logo']['x'] }}pt; top: {{ $p['logo']['y'] }}pt; width: {{ $p['logo']['w'] }}pt; height: {{ $p['logo']['h'] }}pt; object-fit: contain; object-position: left center;"
                             >
                         @endif
@@ -53,6 +54,7 @@
                                 class="nota-sig-node"
                                 data-nota-group="signatures"
                                 data-nota-key="{{ $sig['key'] }}"
+                                data-nota-drag="1"
                                 data-base-w="74.0"
                                 data-base-h="26.0"
                                 style="position: absolute; left: {{ $sig['x'] }}pt; top: {{ $sig['y'] }}pt; width: {{ $sig['w'] }}pt; height: {{ $sig['h'] }}pt; object-fit: contain; object-position: left center;"
@@ -71,6 +73,7 @@
                                     ? 'right: '.round($notaW - $t['x'], 2).'pt;'
                                     : 'left: '.$t['x'].'pt;';
                                 $top = $t['y'] - $baseline * $t['size'];
+                                $canDrag = in_array($t['group'] ?? 'body', ['signatures', 'custom'], true);
                             @endphp
                             <div class="nota-text-node"
                                  data-base-size="{{ $t['size'] }}"
@@ -78,6 +81,7 @@
                                  data-nota-role="{{ $t['role'] ?? 'body' }}"
                                  data-nota-group="{{ $t['group'] ?? 'body' }}"
                                  data-nota-key="{{ $t['key'] ?? ('text_'.$loop->index) }}"
+                                 @if ($canDrag) data-nota-drag="1" @endif
                                  style="
                                 position: absolute;
                                 top: {{ $top }}pt;

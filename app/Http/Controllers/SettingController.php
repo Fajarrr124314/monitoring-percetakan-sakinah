@@ -73,7 +73,7 @@ class SettingController extends Controller
         $cleanElemOffsets = [];
         if (is_array($decodedElemOffsets)) {
             foreach ($decodedElemOffsets as $gKey => $gVal) {
-                if (is_string($gKey) && is_array($gVal)) {
+                if (is_string($gKey) && is_array($gVal) && Setting::isSafeCustomLayoutKey($gKey)) {
                     $cleanElemOffsets[$gKey] = [
                         'x' => max(-250, min(250, (int) ($gVal['x'] ?? 0))),
                         'y' => max(-250, min(250, (int) ($gVal['y'] ?? 0))),
@@ -96,7 +96,7 @@ class SettingController extends Controller
         $cleanHidden = [];
         if (is_array($decodedHidden)) {
             foreach ($decodedHidden as $hKey) {
-                if (is_string($hKey) && $hKey !== '') {
+                if (is_string($hKey) && $hKey !== '' && Setting::isSafeCustomLayoutKey($hKey)) {
                     $cleanHidden[] = $hKey;
                 }
             }

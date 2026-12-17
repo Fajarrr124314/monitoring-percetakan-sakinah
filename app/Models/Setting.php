@@ -62,6 +62,29 @@ class Setting extends Model
         'dotmatrix_quality' => 'nlq',
     ];
 
+    /** Hanya izinkan offset/sembunyikan untuk elemen aman (logo, TTD, teks custom) agar struktur tabel & nota tidak rusak. */
+    public static function isSafeCustomLayoutKey(string $key): bool
+    {
+        if (in_array($key, [
+            'logo',
+            'sj_logo',
+            'signatures',
+            'sig_left_img',
+            'sig_right_img',
+            'sj_sig_left_img',
+            'sj_sig_right_img',
+            'sj_sig_left',
+            'sj_sig_right',
+            'sj_sig_right_name',
+            'signatures_1',
+            'signatures_2',
+        ], true)) {
+            return true;
+        }
+
+        return str_starts_with($key, 'custom_');
+    }
+
     /** Ambil konfigurasi tata letak & font nota dengan nilai default aman. */
     public function notaConfig(): array
     {
@@ -84,7 +107,7 @@ class Setting extends Model
         $cleanOffsets = [];
         if (is_array($cfg['element_offsets'] ?? null)) {
             foreach ($cfg['element_offsets'] as $gKey => $gVal) {
-                if (is_string($gKey) && is_array($gVal)) {
+                if (is_string($gKey) && is_array($gVal) && self::isSafeCustomLayoutKey($gKey)) {
                     $cleanOffsets[$gKey] = [
                         'x' => max(-250, min(250, (int) ($gVal['x'] ?? 0))),
                         'y' => max(-250, min(250, (int) ($gVal['y'] ?? 0))),
@@ -107,7 +130,7 @@ class Setting extends Model
         $cleanHidden = [];
         if (is_array($cfg['hidden_elements'] ?? null)) {
             foreach ($cfg['hidden_elements'] as $hKey) {
-                if (is_string($hKey) && $hKey !== '') {
+                if (is_string($hKey) && $hKey !== '' && self::isSafeCustomLayoutKey($hKey)) {
                     $cleanHidden[] = $hKey;
                 }
             }

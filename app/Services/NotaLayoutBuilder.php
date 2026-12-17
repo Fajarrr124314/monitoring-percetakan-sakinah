@@ -158,14 +158,15 @@ class NotaLayoutBuilder
                     $grp = $opts['group'] ?? 'body';
                     $grpTextCounts[$grp] = ($grpTextCounts[$grp] ?? 0) + 1;
                     $key = $opts['key'] ?? ($grp.'_'.$grpTextCounts[$grp]);
-                    if (in_array($key, $hiddenElements, true)) {
+                    $allowCustom = Setting::isSafeCustomLayoutKey($key) || Setting::isSafeCustomLayoutKey($grp);
+                    if ($allowCustom && in_array($key, $hiddenElements, true)) {
                         return;
                     }
-                    if (isset($textOverrides[$key]) && $textOverrides[$key] !== '') {
+                    if ($allowCustom && isset($textOverrides[$key]) && $textOverrides[$key] !== '') {
                         $text = $textOverrides[$key];
                     }
-                    $gx = (float) ($elemOffsets[$key]['x'] ?? $elemOffsets[$grp]['x'] ?? 0);
-                    $gy = (float) ($elemOffsets[$key]['y'] ?? $elemOffsets[$grp]['y'] ?? 0);
+                    $gx = $allowCustom ? (float) ($elemOffsets[$key]['x'] ?? $elemOffsets[$grp]['x'] ?? 0) : 0.0;
+                    $gy = $allowCustom ? (float) ($elemOffsets[$key]['y'] ?? $elemOffsets[$grp]['y'] ?? 0) : 0.0;
                     $minPrintSize = max(8.5, $size);
                     $texts[] = array_merge([
                         'x' => $x + $dx + $gx,
@@ -184,11 +185,12 @@ class NotaLayoutBuilder
             $line = static function (float $x1, float $x2, float $y, string $color = self::GRAY, string $group = 'table') use (&$lines, &$grpLineCounts, $dx, $dy, $elemOffsets, $hiddenElements): void {
                 $grpLineCounts[$group] = ($grpLineCounts[$group] ?? 0) + 1;
                 $key = 'line_'.$group.'_'.$grpLineCounts[$group];
-                if (in_array($key, $hiddenElements, true)) {
+                $allowCustom = Setting::isSafeCustomLayoutKey($key) || Setting::isSafeCustomLayoutKey($group);
+                if ($allowCustom && in_array($key, $hiddenElements, true)) {
                     return;
                 }
-                $gx = (float) ($elemOffsets[$key]['x'] ?? $elemOffsets[$group]['x'] ?? 0);
-                $gy = (float) ($elemOffsets[$key]['y'] ?? $elemOffsets[$group]['y'] ?? 0);
+                $gx = $allowCustom ? (float) ($elemOffsets[$key]['x'] ?? $elemOffsets[$group]['x'] ?? 0) : 0.0;
+                $gy = $allowCustom ? (float) ($elemOffsets[$key]['y'] ?? $elemOffsets[$group]['y'] ?? 0) : 0.0;
                 $lines[] = ['x1' => $x1 + $dx + $gx, 'x2' => $x2 + $dx + $gx, 'y' => $y + $dy + $gy, 'color' => $color, 'group' => $group, 'key' => $key];
             };
 

@@ -358,8 +358,8 @@
     <div class="flex max-h-[94vh] w-full max-w-6xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl dark:border-[#3A2B29] dark:bg-[#1E1615]">
         <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-slate-50 px-5 py-3.5 dark:border-[#352725] dark:bg-[#241A19]">
             <div>
-                <h3 class="text-sm font-extrabold text-slate-900 dark:text-[#F5EFE8]">Custom Geser, Ubah Nama &amp; Hapus Baris (Layar Besar)</h3>
-                <p class="text-[11px] text-slate-500 dark:text-[#B8A8A0]">Klik &amp; geser bebas setiap baris. Klik baris untuk <strong>ubah nama teks</strong> atau <strong>hilangkan/hapus</strong>, atau tekan <kbd class="rounded border px-1 font-mono text-[10px]">Ctrl+Z</kbd> untuk Undo.</p>
+                <h3 class="text-sm font-extrabold text-slate-900 dark:text-[#F5EFE8]">Custom Geser Logo, TTD &amp; Teks Tambahan (Layar Besar)</h3>
+                <p class="text-[11px] text-slate-500 dark:text-[#B8A8A0]">Klik &amp; geser bebas <strong>Logo, TTD Digital, Label TTD, dan Teks Tambahan</strong>. Kolom tabel &amp; komposisi nota dikunci otomatis agar tetap rapi. Tekan <kbd class="rounded border px-1 font-mono text-[10px]">Ctrl+Z</kbd> untuk Undo.</p>
             </div>
             <div class="flex flex-wrap items-center gap-2">
                 <button type="button" onclick="toggleAddTextBar()" class="btn-cyan py-1.5 px-3 text-xs">
@@ -418,12 +418,12 @@
 <style>
     #settingsPreviewNotaPane .nota-wrap { padding: 0 !important; background: transparent !important; overflow: visible !important; }
     #settingsPreviewNotaPane .no-print { margin-bottom: 8px !important; }
-    .nota-drag-active [data-nota-key] {
-        outline: 1pt dashed rgba(14, 148, 212, 0.35);
+    .nota-drag-active [data-nota-drag="1"] {
+        outline: 1pt dashed rgba(14, 148, 212, 0.45);
         outline-offset: 1.5pt;
         cursor: move !important;
     }
-    .nota-drag-active [data-nota-key]:hover {
+    .nota-drag-active [data-nota-drag="1"]:hover {
         outline: 1.5pt dashed #B80C6E;
         background: rgba(184, 12, 110, 0.08);
         z-index: 20;
@@ -586,6 +586,7 @@ function renderDynamicCustomTextNode(item) {
     div.setAttribute('data-nota-role', 'body');
     div.setAttribute('data-nota-group', 'custom');
     div.setAttribute('data-nota-key', item.id);
+    div.setAttribute('data-nota-drag', '1');
     div.setAttribute('data-custom-dyn', '1');
     div.setAttribute('data-orig-text', display);
     div.style.cssText = `position: absolute; left: ${item.x}pt; top: ${item.y}pt; font-size: ${item.size || 8.5}pt; font-weight: ${item.bold ? 700 : 400}; color: #000000; white-space: nowrap; width: fit-content;`;
@@ -949,9 +950,9 @@ function applyLiveNotaPreview() {
     let dragging = null;
     function onPointerDown(e) {
         if (!__notaDragMode) return;
-        const keyEl = e.target.closest('[data-nota-key]');
+        const keyEl = e.target.closest('[data-nota-drag="1"]');
         const pageEl = e.target.closest('.nota-page, .sj-sheet');
-        if (!pageEl) return;
+        if (!pageEl || !keyEl) return;
         e.preventDefault();
 
         if (keyEl) selectNotaElement(keyEl);
@@ -1040,7 +1041,7 @@ function applyLiveNotaPreview() {
 
     document.addEventListener('dblclick', (e) => {
         if (!__notaDragMode) return;
-        const keyEl = e.target.closest('.nota-text-node[data-nota-key]');
+        const keyEl = e.target.closest('.nota-text-node[data-nota-drag="1"]');
         if (keyEl) {
             selectNotaElement(keyEl);
             const inp = document.getElementById('dragSelectedTextInp');

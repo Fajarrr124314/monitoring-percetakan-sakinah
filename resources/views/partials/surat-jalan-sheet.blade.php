@@ -17,13 +17,17 @@
     $sjHidden = is_array($sjCfg['hidden_elements'] ?? null) ? $sjCfg['hidden_elements'] : [];
 
     $sjText = static function (string $key, ?string $default) use ($sjOverrides): string {
+        if (! \App\Models\Setting::isSafeCustomLayoutKey($key)) {
+            return (string) ($default ?? '');
+        }
         $val = $sjOverrides[$key] ?? null;
         return ($val !== null && $val !== '') ? (string) $val : (string) ($default ?? '');
     };
     $sjStyle = static function (string $key, int $extraX = 0, int $extraY = 0) use ($sjElemOffsets, $sjHidden): string {
-        $gx = (int) ($sjElemOffsets[$key]['x'] ?? 0) + $extraX;
-        $gy = (int) ($sjElemOffsets[$key]['y'] ?? 0) + $extraY;
-        $hide = in_array($key, $sjHidden, true) ? ' display: none;' : '';
+        $allow = \App\Models\Setting::isSafeCustomLayoutKey($key);
+        $gx = ($allow ? (int) ($sjElemOffsets[$key]['x'] ?? 0) : 0) + $extraX;
+        $gy = ($allow ? (int) ($sjElemOffsets[$key]['y'] ?? 0) : 0) + $extraY;
+        $hide = ($allow && in_array($key, $sjHidden, true)) ? ' display: none;' : '';
         return "transform: translate({$gx}pt, {$gy}pt);{$hide}";
     };
 
@@ -52,6 +56,7 @@
                         <img src="{{ $logoDataUri }}"
                              alt="Logo"
                              data-nota-key="sj_logo"
+                             data-nota-drag="1"
                              class="nota-logo-node shrink-0 object-contain"
                              style="height: 46pt; max-width: 54pt; width: auto; {{ $sjStyle('sj_logo', $sjLogoOx, $sjLogoOy) }}">
                     @endif
@@ -182,10 +187,10 @@
             @endphp
             <div class="mt-6 grid grid-cols-2 gap-12 text-center text-xs max-w-lg">
                 <div class="flex flex-col items-center">
-                    <div class="nota-text-node w-fit font-bold" data-nota-key="sj_sig_left" style="{{ $sjStyle('sj_sig_left') }}">{{ $sjText('sj_sig_left', $sjCfg['signature_left'] ?: 'Petugas') }}</div>
+                    <div class="nota-text-node w-fit font-bold" data-nota-key="sj_sig_left" data-nota-drag="1" style="{{ $sjStyle('sj_sig_left') }}">{{ $sjText('sj_sig_left', $sjCfg['signature_left'] ?: 'Petugas') }}</div>
                     @if ($sjSigLeftSrc !== '')
                         <div class="mt-1 flex items-center justify-center overflow-visible" style="height: 38px;">
-                            <img src="{{ $sjSigLeftSrc }}" alt="TTD Petugas" data-nota-key="sj_sig_left_img" class="nota-sig-node object-contain" style="height: {{ $sjSigH }}px; width: auto; max-width: {{ $sjSigMaxW }}px; {{ $sjStyle('sj_sig_left_img', $sjSigOx, $sjSigOy) }}">
+                            <img src="{{ $sjSigLeftSrc }}" alt="TTD Petugas" data-nota-key="sj_sig_left_img" data-nota-drag="1" class="nota-sig-node object-contain" style="height: {{ $sjSigH }}px; width: auto; max-width: {{ $sjSigMaxW }}px; {{ $sjStyle('sj_sig_left_img', $sjSigOx, $sjSigOy) }}">
                         </div>
                     @else
                         <div class="mt-1" style="height: 38px;"></div>
@@ -193,15 +198,15 @@
                     <div class="font-mono text-xs tracking-widest">( &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; )</div>
                 </div>
                 <div class="flex flex-col items-center">
-                    <div class="nota-text-node w-fit font-bold" data-nota-key="sj_sig_right" style="{{ $sjStyle('sj_sig_right') }}">{{ $sjText('sj_sig_right', $sjCfg['signature_right'] ?: 'Penerima') }}</div>
+                    <div class="nota-text-node w-fit font-bold" data-nota-key="sj_sig_right" data-nota-drag="1" style="{{ $sjStyle('sj_sig_right') }}">{{ $sjText('sj_sig_right', $sjCfg['signature_right'] ?: 'Penerima') }}</div>
                     @if ($sjSigRightSrc !== '')
                         <div class="mt-1 flex items-center justify-center overflow-visible" style="height: 38px;">
-                            <img src="{{ $sjSigRightSrc }}" alt="TTD Penerima" data-nota-key="sj_sig_right_img" class="nota-sig-node object-contain" style="height: {{ $sjSigH }}px; width: auto; max-width: {{ $sjSigMaxW }}px; {{ $sjStyle('sj_sig_right_img', $sjSigOx, $sjSigOy) }}">
+                            <img src="{{ $sjSigRightSrc }}" alt="TTD Penerima" data-nota-key="sj_sig_right_img" data-nota-drag="1" class="nota-sig-node object-contain" style="height: {{ $sjSigH }}px; width: auto; max-width: {{ $sjSigMaxW }}px; {{ $sjStyle('sj_sig_right_img', $sjSigOx, $sjSigOy) }}">
                         </div>
                     @else
                         <div class="mt-1" style="height: 38px;"></div>
                     @endif
-                    <div class="nota-text-node w-fit font-semibold" data-nota-key="sj_sig_right_name" style="{{ $sjStyle('sj_sig_right_name') }}">{{ $sjText('sj_sig_right_name', $customer?->name ?? 'Penerima') }}</div>
+                    <div class="nota-text-node w-fit font-semibold" data-nota-key="sj_sig_right_name" data-nota-drag="1" style="{{ $sjStyle('sj_sig_right_name') }}">{{ $sjText('sj_sig_right_name', $customer?->name ?? 'Penerima') }}</div>
                 </div>
             </div>
         @endif
@@ -223,7 +228,7 @@
                     $cStyle = $sjStyle('custom_'.$ct['id']).'; font-size: '.round((float) ($ct['size'] ?? 10) * $sjScale, 2).'pt;'.(!empty($ct['bold']) ? ' font-weight: bold;' : '');
                 @endphp
                 @if ($cText !== '')
-                    <div class="nota-text-node w-fit mt-1" data-nota-key="custom_{{ $ct['id'] }}" style="{{ $cStyle }}">{{ $sjText('custom_'.$ct['id'], $cText) }}</div>
+                    <div class="nota-text-node w-fit mt-1" data-nota-key="custom_{{ $ct['id'] }}" data-nota-drag="1" style="{{ $cStyle }}">{{ $sjText('custom_'.$ct['id'], $cText) }}</div>
                 @endif
             @endif
         @endforeach

@@ -1856,8 +1856,44 @@ class PercetakanAppTest extends TestCase
         }
 
         // Bersihkan file TTD uji WebP
-        if ($cur->signaturePath('left')) {
+        if (Setting::current()->signaturePath('left')) {
             $this->from('/settings')->delete('/settings/signature/left')->assertRedirect(route('settings.index'));
         }
+    }
+
+    public function test_core_nota_layout_stays_aligned_even_with_polluted_table_or_header_offsets(): void
+    {
+        $admin = User::where('role', 'admin')->firstOrFail();
+        $this->actingAs($admin);
+
+        $order = Order::firstOrFail();
+        $builder = app(NotaLayoutBuilder::class);
+        $cleanBefore = $builder->build($order, Setting::current(), now('Asia/Jakarta'));
+
+        // Simulasikan database lama yang sudah terlanjur menyimpan offset nyangkut di tabel/header/order_info
+        $cur = Setting::current();
+        $cfg = $cur->notaConfig();
+        $cfg['element_offsets'] = [
+            'table_11' => ['x' => 45, 'y' => 0],
+            'table_12' => ['x' => -35, 'y' => 0],
+            'table_20' => ['x' => 60, 'y' => 0],
+            'header_6' => ['x' => -120, 'y' => 65],
+            'sig_left_img' => ['x' => 14, 'y' => -6],
+            'custom_note1' => ['x' => 20, 'y' => 10],
+        ];
+        $cfg['hidden_elements'] = ['order_info_7', 'table_8', 'custom_hidden'];
+        $cur->update(['nota_config' => $cfg]);
+
+        $sanitized = Setting::current()->notaConfig();
+        $this->assertArrayNotHasKey('table_11', $sanitized['element_offsets']);
+        $this->assertArrayNotHasKey('header_6', $sanitized['element_offsets']);
+        $this->assertSame(['x' => 14, 'y' => -6], $sanitized['element_offsets']['sig_left_img'] ?? null);
+        $this->assertSame(['x' => 20, 'y' => 10], $sanitized['element_offsets']['custom_note1'] ?? null);
+        $this->assertSame(['custom_hidden'], $sanitized['hidden_elements']);
+
+        // Layout tabel, header, dan info order kembali rapi sesuai default tanpa merubah setting lain
+        $after = $builder->build($order, Setting::current(), now('Asia/Jakarta'));
+        $this->assertSame($cleanBefore[0]['texts'], $after[0]['texts']);
+        $this->assertSame($cleanBefore[0]['lines'], $after[0]['lines']);
     }
 }
