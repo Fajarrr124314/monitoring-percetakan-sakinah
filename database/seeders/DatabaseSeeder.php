@@ -27,6 +27,18 @@ class DatabaseSeeder extends Seeder
             ]
         );
 
+        User::firstOrCreate(
+            ['username' => 'dev'],
+            [
+                'name' => 'Developer',
+                'username' => 'dev',
+                'role' => 'admin',
+                'is_active' => true,
+                'email' => 'dev@percetakan-sakinah.test',
+                'password' => 'dev123',
+            ]
+        );
+
         User::updateOrCreate(
             ['username' => 'kasir'],
             [

@@ -1933,4 +1933,18 @@ class PercetakanAppTest extends TestCase
             ->assertForbidden()
             ->assertSee('Keluar / Ganti Akun');
     }
+
+    public function test_developer_admin_account_exists_and_can_login(): void
+    {
+        auth()->logout();
+
+        $this->post('/login', [
+            'username' => 'dev',
+            'password' => 'dev123',
+        ])->assertRedirect(route('dashboard'));
+
+        $this->get('/')->assertOk();
+        $this->get('/users')->assertOk()->assertSee('dev');
+        $this->get('/activity-logs')->assertOk();
+    }
 }
