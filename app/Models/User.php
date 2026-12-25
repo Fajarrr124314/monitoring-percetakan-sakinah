@@ -44,6 +44,20 @@ class User extends Authenticatable
         'desain' => ['dashboard', 'orders_create', 'orders_index', 'stocks'],
     ];
 
+    public const MENU_ROUTES = [
+        'dashboard' => 'dashboard',
+        'orders_create' => 'orders.create',
+        'orders_index' => 'orders.index',
+        'monitor' => 'monitor.index',
+        'receivables' => 'receivables.index',
+        'stocks' => 'stocks.index',
+        'products' => 'products.index',
+        'customers' => 'customers.index',
+        'cashbook' => 'cashbook.index',
+        'hpp' => 'hpp.index',
+        'reports' => 'reports.index',
+    ];
+
     public function isAdmin(): bool
     {
         return ($this->role ?? 'admin') === 'admin';
@@ -75,6 +89,22 @@ class User extends Authenticatable
         }
 
         return in_array($menuKey, $this->effectiveMenus(), true);
+    }
+
+    /** Tentukan rute beranda pertama yang boleh diakses akun ini. */
+    public function preferredHomeRouteName(): ?string
+    {
+        if ($this->isAdmin() || $this->hasMenuAccess('dashboard')) {
+            return 'dashboard';
+        }
+
+        foreach (self::MENU_ROUTES as $menuKey => $routeName) {
+            if ($this->hasMenuAccess($menuKey)) {
+                return $routeName;
+            }
+        }
+
+        return null;
     }
 
     /**

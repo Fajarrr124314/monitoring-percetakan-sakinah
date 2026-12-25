@@ -50,7 +50,16 @@ class AuthController extends Controller
             $request->session()->regenerate();
             ActivityLog::record('auth', 'login', "Login ke sistem ({$user->username})", $user, $user->username, $user->name);
 
-            return redirect()->intended(route('dashboard'));
+            $homeRoute = $user?->preferredHomeRouteName() ?? 'dashboard';
+            $intended = redirect()->getIntendedUrl();
+            if ($intended && $homeRoute !== 'dashboard') {
+                $intendedPath = trim((string) parse_url($intended, PHP_URL_PATH), '/');
+                if ($intendedPath === '') {
+                    $request->session()->forget('url.intended');
+                }
+            }
+
+            return redirect()->intended(route($homeRoute));
         }
 
         return back()

@@ -54,7 +54,7 @@
             <div class="flex min-h-0 flex-1 flex-col">
                 {{-- Brand Card --}}
                 <div class="sidebar-brand-wrap flex items-center justify-between gap-2 border-b border-white/15 px-3.5 py-3">
-                    <a href="{{ route('dashboard') }}" class="flex min-w-0 items-center gap-2.5 group" title="Percetakan Sakinah">
+                    <a href="{{ route(auth()->user()?->preferredHomeRouteName() ?? 'dashboard') }}" class="flex min-w-0 items-center gap-2.5 group" title="Percetakan Sakinah">
                         <div class="sidebar-logo-box keep-light-logo flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white p-1 shadow-sm ring-1 ring-white/30 transition-all duration-200">
                             <img src="{{ asset('images/logo-sakinah-mark.png') }}" alt="Logo Percetakan Sakinah" class="h-full w-full object-contain">
                         </div>

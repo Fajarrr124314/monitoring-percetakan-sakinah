@@ -1896,4 +1896,41 @@ class PercetakanAppTest extends TestCase
         $this->assertSame($cleanBefore[0]['texts'], $after[0]['texts']);
         $this->assertSame($cleanBefore[0]['lines'], $after[0]['lines']);
     }
+
+    public function test_user_without_dashboard_access_redirects_to_allowed_menu_and_403_has_recovery_actions(): void
+    {
+        $kasir = User::where('username', 'kasir')->firstOrFail();
+        $kasir->update([
+            'password' => 'kasir12345',
+            'allowed_menus' => ['orders_create', 'orders_index'],
+        ]);
+
+        // Mengakses root `/` saat guest (yang biasanya mengisi intended URL ke `/`) lalu login sebagai kasir tanpa Dashboard
+        auth()->logout();
+        $this->get('/')->assertRedirect(route('login'));
+        $this->post('/login', [
+            'username' => 'kasir',
+            'password' => 'kasir12345',
+        ])->assertRedirect(route('orders.create'));
+
+        // Mengakses `/` langsung saat sudah login sebagai kasir tidak lagi menghasilkan 403
+        $this->actingAs($kasir->fresh())
+            ->get('/')
+            ->assertRedirect(route('orders.create'));
+
+        // Mengakses halaman terlarang menampilkan halaman 403 dengan tombol menuju menu tersedia & tombol keluar
+        $this->actingAs($kasir->fresh())
+            ->get('/settings')
+            ->assertForbidden()
+            ->assertSee('Buka Menu yang Tersedia')
+            ->assertSee('Keluar / Ganti Akun')
+            ->assertSee(route('orders.create'), false);
+
+        // Jika akun benar-benar tidak punya satupun menu aktif, `/` memberi 403 dengan tombol keluar agar tidak terjebak
+        $kasir->update(['allowed_menus' => []]);
+        $this->actingAs($kasir->fresh())
+            ->get('/')
+            ->assertForbidden()
+            ->assertSee('Keluar / Ganti Akun');
+    }
 }

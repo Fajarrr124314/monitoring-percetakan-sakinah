@@ -25,6 +25,13 @@ class EnsureMenuAccess
             }
         }
 
+        if ($request->routeIs('dashboard')) {
+            $fallbackRoute = $user->preferredHomeRouteName();
+            if ($fallbackRoute && $fallbackRoute !== 'dashboard') {
+                return redirect()->route($fallbackRoute);
+            }
+        }
+
         abort(403, 'Akun Anda tidak memiliki akses ke fitur ini.');
     }
 }
