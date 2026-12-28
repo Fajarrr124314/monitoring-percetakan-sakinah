@@ -1789,14 +1789,39 @@ function refreshStockBadges(freshProducts) {
     });
 }
 
-function refreshCustomerDropdown(freshCustomers) {
-    if (!Array.isArray(freshCustomers)) return;
-    POS_CUSTOMERS = freshCustomers;
+function refreshCustomerDropdown(freshCustomers, newCustomer = null) {
     const sel = document.getElementById('mCustomerId');
-    if (!sel) return;
-    sel.innerHTML = '<option value="">-- Pilih Data Pelanggan --</option>' + freshCustomers.map(c =>
-        `<option value="${c.id}">${posEscape(c.name)}${c.phone ? ` (${posEscape(c.phone)})` : ''}</option>`
-    ).join('') + '<option value="new">+ Tambah Pelanggan Baru...</option>';
+    if (Array.isArray(freshCustomers)) {
+        POS_CUSTOMERS = freshCustomers;
+        if (sel) {
+            sel.innerHTML = '<option value="">-- Pilih Data Pelanggan --</option>' + freshCustomers.map(c =>
+                `<option value="${c.id}">${posEscape(c.name)}${c.phone ? ` (${posEscape(c.phone)})` : ''}</option>`
+            ).join('') + '<option value="new">+ Tambah Pelanggan Baru...</option>';
+        }
+        return;
+    }
+
+    if (newCustomer && newCustomer.id) {
+        const idx = POS_CUSTOMERS.findIndex(c => String(c.id) === String(newCustomer.id));
+        if (idx >= 0) {
+            POS_CUSTOMERS[idx] = newCustomer;
+        } else {
+            POS_CUSTOMERS.push(newCustomer);
+        }
+        if (sel) {
+            let opt = sel.querySelector(`option[value="${newCustomer.id}"]`);
+            const label = `${newCustomer.name}${newCustomer.phone ? ` (${newCustomer.phone})` : ''}`;
+            if (opt) {
+                opt.textContent = label;
+            } else {
+                opt = document.createElement('option');
+                opt.value = String(newCustomer.id);
+                opt.textContent = label;
+                const newOpt = sel.querySelector('option[value="new"]');
+                sel.insertBefore(opt, newOpt || null);
+            }
+        }
+    }
 }
 
 function resetStep2Fields() {
@@ -1925,7 +1950,7 @@ async function submitPosOrder() {
         }
 
         refreshStockBadges(data.products);
-        refreshCustomerDropdown(data.customers);
+        refreshCustomerDropdown(data.customers, data.new_customer);
         clearPosCart();
         resetStep2Fields();
         closePosModal();

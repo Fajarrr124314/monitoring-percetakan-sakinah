@@ -18,6 +18,7 @@ use App\Services\OrderService;
 use App\Services\StockService;
 use App\Services\XlsxWriter;
 use Barryvdh\DomPDF\Facade\Pdf;
+use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -33,7 +34,7 @@ class OrderController extends Controller
         private readonly NotaLayoutBuilder $notaBuilder
     ) {}
 
-    private function filteredQuery(Request $request)
+    private function filteredQuery(Request $request, bool $withRelationsAndOrder = true)
     {
         $q = trim((string) $request->query('q', ''));
         $status = (string) $request->query('status', 'semua');
@@ -43,7 +44,9 @@ class OrderController extends Controller
         $end = (string) $request->query('end', '');
         $sort = (string) $request->query('sort', 'latest');
 
-        $query = Order::with(['customer', 'items']);
+        $query = $withRelationsAndOrder
+            ? Order::with(['customer', 'items'])
+            : Order::query();
 
         if ($customerId !== '' && ctype_digit($customerId)) {
             $query->where('customer_id', (int) $customerId);
@@ -59,10 +62,14 @@ class OrderController extends Controller
             $query->where('status', '!=', 'batal')
                 ->whereRaw('(down_payment + cash_paid + noncash_paid) < total');
         }
-        if ($start !== '') {
+        if ($start !== '' && preg_match('/^\d{4}-\d{2}-\d{2}$/', $start)) {
+            $query->where('order_date', '>=', Carbon::createFromFormat('Y-m-d', $start, 'Asia/Jakarta')->startOfDay());
+        } elseif ($start !== '') {
             $query->whereDate('order_date', '>=', $start);
         }
-        if ($end !== '') {
+        if ($end !== '' && preg_match('/^\d{4}-\d{2}-\d{2}$/', $end)) {
+            $query->where('order_date', '<=', Carbon::createFromFormat('Y-m-d', $end, 'Asia/Jakarta')->endOfDay());
+        } elseif ($end !== '') {
             $query->whereDate('order_date', '<=', $end);
         }
         if ($q !== '') {
@@ -83,17 +90,19 @@ class OrderController extends Controller
             });
         }
 
-        match ($sort) {
-            'oldest' => $query->orderBy('order_date')->orderBy('id'),
-            'due_asc' => $query->orderByRaw('CASE WHEN due_at IS NULL THEN 1 ELSE 0 END, due_at ASC')->orderByDesc('id'),
-            'total_desc' => $query->orderByDesc('total')->orderByDesc('id'),
-            'total_asc' => $query->orderBy('total')->orderByDesc('id'),
-            'customer_asc' => $query->orderBy(
-                Customer::select('name')->whereColumn('customers.id', 'orders.customer_id')->limit(1)
-            )->orderByDesc('order_date'),
-            'status' => $query->orderByRaw("CASE status WHEN 'order' THEN 1 WHEN 'desain' THEN 2 WHEN 'produksi' THEN 3 WHEN 'finishing' THEN 4 WHEN 'selesai' THEN 5 ELSE 6 END")->orderByDesc('order_date'),
-            default => $query->orderByDesc('order_date')->orderByDesc('id'),
-        };
+        if ($withRelationsAndOrder) {
+            match ($sort) {
+                'oldest' => $query->orderBy('order_date')->orderBy('id'),
+                'due_asc' => $query->orderByRaw('CASE WHEN due_at IS NULL THEN 1 ELSE 0 END, due_at ASC')->orderByDesc('id'),
+                'total_desc' => $query->orderByDesc('total')->orderByDesc('id'),
+                'total_asc' => $query->orderBy('total')->orderByDesc('id'),
+                'customer_asc' => $query->orderBy(
+                    Customer::select('name')->whereColumn('customers.id', 'orders.customer_id')->limit(1)
+                )->orderByDesc('order_date'),
+                'status' => $query->orderByRaw("CASE status WHEN 'order' THEN 1 WHEN 'desain' THEN 2 WHEN 'produksi' THEN 3 WHEN 'finishing' THEN 4 WHEN 'selesai' THEN 5 ELSE 6 END")->orderByDesc('order_date'),
+                default => $query->orderByDesc('order_date')->orderByDesc('id'),
+            };
+        }
 
         return $query;
     }
@@ -111,25 +120,46 @@ class OrderController extends Controller
             $groupBy = 'none';
         }
 
-        $baseQuery = $this->filteredQuery($request);
+        $summaryRow = $this->filteredQuery($request, false)
+            ->selectRaw("
+                COUNT(*) as cnt,
+                COALESCE(SUM(CASE WHEN status != 'batal' THEN total ELSE 0 END), 0) as total_amount,
+                COALESCE(SUM(CASE WHEN status != 'batal' THEN (down_payment + cash_paid + noncash_paid) ELSE 0 END), 0) as total_paid
+            ")
+            ->first();
 
-        $allMatching = (clone $baseQuery)->get();
-        $totalAmount = 0;
-        $totalPaid = 0;
-        foreach ($allMatching as $o) {
-            if ($o->status !== 'batal') {
-                $totalAmount += (int) $o->total;
-                $totalPaid += $o->paid;
-            }
-        }
+        $totalCount = (int) ($summaryRow?->cnt ?? 0);
+        $totalAmount = (int) ($summaryRow?->total_amount ?? 0);
+        $totalPaid = (int) ($summaryRow?->total_paid ?? 0);
 
-        $orders = ($viewMode === 'table' && $groupBy === 'none')
-            ? $baseQuery->paginate(25)->withQueryString()
-            : $allMatching;
-
+        $baseQuery = $this->filteredQuery($request, true);
+        $orders = null;
         $groupedOrders = collect();
-        if ($viewMode === 'table' && $groupBy !== 'none') {
-            $groupedOrders = $allMatching->groupBy(function (Order $o) use ($groupBy) {
+        $groupedPaginator = null;
+        $notaPages = [];
+        $notaPaginator = null;
+        $sjOrders = collect();
+        $settings = Setting::current();
+
+        if ($viewMode === 'nota') {
+            $notaPaginator = (clone $baseQuery)
+                ->where('status', '!=', 'batal')
+                ->paginate(20)
+                ->withQueryString();
+            $printedAt = now('Asia/Jakarta');
+            foreach ($notaPaginator as $o) {
+                foreach ($this->notaBuilder->build($o, $settings, $printedAt, 'landscape', null, false) as $page) {
+                    $notaPages[] = $page;
+                }
+            }
+        } elseif ($viewMode === 'surat_jalan') {
+            $sjOrders = (clone $baseQuery)
+                ->where('status', '!=', 'batal')
+                ->paginate(20)
+                ->withQueryString();
+        } elseif ($groupBy !== 'none') {
+            $groupedPaginator = $baseQuery->paginate(100)->withQueryString();
+            $groupedOrders = $groupedPaginator->getCollection()->groupBy(function (Order $o) use ($groupBy) {
                 return match ($groupBy) {
                     'customer' => 'cust_'.($o->customer_id ?? 0),
                     'status' => 'st_'.$o->status,
@@ -159,22 +189,8 @@ class OrderController extends Controller
                     'due' => max(0, $grpTotal - $grpPaid),
                 ];
             })->values();
-        }
-
-        $notaPages = [];
-        $sjOrders = collect();
-        $settings = Setting::current();
-        if ($viewMode === 'nota') {
-            $printedAt = now('Asia/Jakarta');
-            foreach ($allMatching as $o) {
-                if ($o->status !== 'batal') {
-                    foreach ($this->notaBuilder->build($o, $settings, $printedAt) as $page) {
-                        $notaPages[] = $page;
-                    }
-                }
-            }
-        } elseif ($viewMode === 'surat_jalan') {
-            $sjOrders = $allMatching->where('status', '!=', 'batal')->values();
+        } else {
+            $orders = $baseQuery->paginate(25)->withQueryString();
         }
 
         $customers = Customer::orderBy('name')->get(['id', 'name', 'phone']);
@@ -182,12 +198,14 @@ class OrderController extends Controller
         return view('orders.index', [
             'orders' => $orders,
             'groupedOrders' => $groupedOrders,
+            'groupedPaginator' => $groupedPaginator,
             'customers' => $customers,
             'viewMode' => $viewMode,
             'notaPages' => $notaPages,
+            'notaPaginator' => $notaPaginator,
             'sjOrders' => $sjOrders,
             'settings' => $settings,
-            'logoDataUri' => $settings->logoDataUri(),
+            'logoDataUri' => $settings->logoPublicUrl(),
             'filters' => [
                 'q' => (string) $request->query('q', ''),
                 'status' => (string) $request->query('status', 'semua'),
@@ -199,7 +217,7 @@ class OrderController extends Controller
                 'group_by' => $groupBy,
             ],
             'summary' => [
-                'count' => $allMatching->count(),
+                'count' => $totalCount,
                 'total' => $totalAmount,
                 'paid' => $totalPaid,
                 'due' => max(0, $totalAmount - $totalPaid),
@@ -351,7 +369,7 @@ class OrderController extends Controller
 
     public function create(Request $request): View
     {
-        $customers = Customer::orderBy('name')->get();
+        $customers = Customer::orderBy('name')->get(['id', 'name', 'phone', 'price_tier_id']);
         $products = Product::with('prices')->where('is_active', true)->orderBy('name')->get();
         $priceTiers = PriceTier::orderBy('sort_order')->orderBy('id')->get();
         $settings = Setting::current();
@@ -431,6 +449,15 @@ class OrderController extends Controller
 
         if ($request->expectsJson()) {
             $order->load(['customer', 'items']);
+            $touchedProductIds = $order->items->pluck('product_id')->filter()->unique()->values()->all();
+            $newCustomerPayload = ($validated['customer_id'] === 'new' || trim((string) ($validated['customer_phone'] ?? '')) !== '') && $order->customer
+                ? [
+                    'id' => $order->customer->id,
+                    'name' => $order->customer->name,
+                    'phone' => $order->customer->phone,
+                    'price_tier_id' => $order->customer->price_tier_id,
+                ]
+                : null;
 
             return response()->json([
                 'ok' => true,
@@ -448,15 +475,17 @@ class OrderController extends Controller
                     'status_label' => Order::STATUSES[$order->status] ?? $order->status,
                     'show_url' => route('orders.show', $order),
                 ],
-                'products' => Product::where('is_active', true)->orderBy('name')->get([
-                    'id',
-                    'stock',
-                    'min_stock',
-                    'track_stock',
-                    'pricing_unit',
-                    'unit_label',
-                ]),
-                'customers' => Customer::orderBy('name')->get(['id', 'name', 'phone', 'price_tier_id']),
+                'products' => $touchedProductIds === []
+                    ? []
+                    : Product::whereIn('id', $touchedProductIds)->get([
+                        'id',
+                        'stock',
+                        'min_stock',
+                        'track_stock',
+                        'pricing_unit',
+                        'unit_label',
+                    ]),
+                'new_customer' => $newCustomerPayload,
             ], 201);
         }
 
@@ -476,17 +505,17 @@ class OrderController extends Controller
 
     public function show(Request $request, Order $order): View
     {
-        $order->load(['customer', 'items', 'logs', 'payments']);
+        $order->load(['customer', 'items', 'logs']);
         $settings = Setting::current();
         $withTtd = $this->resolveTtdFlag($request, $settings);
-        $pages = $this->notaBuilder->build($order, $settings, now('Asia/Jakarta'), 'landscape', $withTtd);
+        $pages = $this->notaBuilder->build($order, $settings, now('Asia/Jakarta'), 'landscape', $withTtd, false);
 
         return view('orders.show', [
             'order' => $order,
             'settings' => $settings,
             'pages' => $pages,
             'withTtd' => $withTtd,
-            'logoDataUri' => $settings->logoDataUri(),
+            'logoDataUri' => $settings->logoPublicUrl(),
         ]);
     }
 
@@ -899,7 +928,7 @@ class OrderController extends Controller
             'orders' => collect([$order]),
             'settings' => $settings,
             'withTtd' => $withTtd,
-            'logoDataUri' => $settings->logoDataUri(),
+            'logoDataUri' => $settings->logoPublicUrl(),
             'contactPhone' => $order->contact_phone,
             'sjNumber' => 'SJ-'.$order->order_no,
             'totalItemsCount' => $order->items->count(),

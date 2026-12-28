@@ -180,8 +180,8 @@
             @php
                 $sjIncludeTtd = $withTtd ?? (bool) ($sjCfg['show_digital_signatures'] ?? true);
                 $sjSigScale = (float) ($sjCfg['signature_scale'] ?? 1.0);
-                $sjSigLeftSrc = $sjIncludeTtd ? $settings->signatureDataUri('left') : '';
-                $sjSigRightSrc = $sjIncludeTtd ? $settings->signatureDataUri('right') : '';
+                $sjSigLeftSrc = $sjIncludeTtd ? (string) ($settings->signaturePublicUrl('left') ?? '') : '';
+                $sjSigRightSrc = $sjIncludeTtd ? (string) ($settings->signaturePublicUrl('right') ?? '') : '';
                 $sjSigH = round(34 * $sjSigScale);
                 $sjSigMaxW = round(110 * $sjSigScale);
             @endphp

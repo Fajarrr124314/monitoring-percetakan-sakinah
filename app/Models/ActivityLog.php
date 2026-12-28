@@ -11,6 +11,8 @@ class ActivityLog extends Model
 {
     public $timestamps = false;
 
+    private static ?bool $hasTableCache = null;
+
     protected $fillable = [
         'user_id',
         'actor_name',
@@ -58,7 +60,10 @@ class ActivityLog extends Model
         ?string $actorName = null,
     ): void {
         try {
-            if (! Schema::hasTable('activity_logs')) {
+            if (self::$hasTableCache === null) {
+                self::$hasTableCache = Schema::hasTable('activity_logs');
+            }
+            if (! self::$hasTableCache) {
                 return;
             }
             $user = Auth::user();

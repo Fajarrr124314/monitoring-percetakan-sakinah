@@ -72,10 +72,12 @@ class StockService
         });
     }
 
-    public function syncOrderStock(Order $order, string $actor = 'Admin'): void
+    public function syncOrderStock(Order $order, string $actor = 'Admin', bool $isNew = false): void
     {
-        DB::transaction(function () use ($order, $actor): void {
-            $this->revertOrderStock($order, $actor);
+        DB::transaction(function () use ($order, $actor, $isNew): void {
+            if (! $isNew) {
+                $this->revertOrderStock($order, $actor);
+            }
 
             if ($order->status === 'batal') {
                 return;

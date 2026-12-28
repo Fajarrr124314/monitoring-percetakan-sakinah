@@ -223,6 +223,11 @@
             @empty
                 <div class="sakinah-card p-10 text-center text-xs text-[#6E5C59]">Belum ada data pesanan yang cocok.</div>
             @endforelse
+            @if (!empty($groupedPaginator) && $groupedPaginator->hasPages())
+                <div class="sakinah-card px-4 py-3">
+                    {{ $groupedPaginator->links() }}
+                </div>
+            @endif
         @else
             {{-- TABEL PESANAN STANDAR --}}
             <div class="sakinah-card overflow-hidden">
@@ -235,10 +240,18 @@
             </div>
         @endif
     @elseif ($viewMode === 'surat_jalan')
-        {{-- TAMPILAN SURAT JALAN GABUNGAN (SESUAI FILTER & SORTIR) --}}
+        {{-- TAMPILAN SURAT JALAN GABUNGAN (PER HALAMAN AGAR CEPAT & ANTI-500) --}}
         @if ($sjOrders->isEmpty())
             <div class="sakinah-card p-10 text-center text-sm text-[#6E5C59]">Tidak ada Surat Jalan aktif pada filter ini.</div>
         @else
+            @if (method_exists($sjOrders, 'hasPages') && $sjOrders->hasPages())
+                <div class="no-print sakinah-card px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+                    <span class="text-[#5C4B48]">
+                        Menampilkan Surat Jalan <strong>{{ $sjOrders->firstItem() }}–{{ $sjOrders->lastItem() }}</strong> dari <strong>{{ $sjOrders->total() }}</strong> order aktif (maks. 20 order per halaman agar cepat &amp; bebas error 500)
+                    </span>
+                    <div>{{ $sjOrders->links() }}</div>
+                </div>
+            @endif
             <div class="space-y-6 print:space-y-0">
                 @foreach ($sjOrders as $sjOrder)
                     <div class="print:break-after-page last:print:break-after-auto">
@@ -253,13 +266,27 @@
                     </div>
                 @endforeach
             </div>
+            @if (method_exists($sjOrders, 'hasPages') && $sjOrders->hasPages())
+                <div class="no-print sakinah-card px-4 py-3">{{ $sjOrders->links() }}</div>
+            @endif
         @endif
     @else
-        {{-- TAMPILAN NOTA GABUNGAN (SESUAI FILTER & SORTIR) --}}
+        {{-- TAMPILAN NOTA GABUNGAN (PER HALAMAN AGAR CEPAT & ANTI-500) --}}
         @if (count($notaPages) === 0)
             <div class="sakinah-card p-10 text-center text-sm text-[#6E5C59]">Tidak ada nota aktif pada filter ini.</div>
         @else
+            @if (!empty($notaPaginator) && $notaPaginator->hasPages())
+                <div class="no-print sakinah-card px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+                    <span class="text-[#5C4B48]">
+                        Menampilkan Nota <strong>{{ $notaPaginator->firstItem() }}–{{ $notaPaginator->lastItem() }}</strong> dari <strong>{{ $notaPaginator->total() }}</strong> order aktif (maks. 20 order per halaman agar cepat &amp; bebas error 500)
+                    </span>
+                    <div>{{ $notaPaginator->links() }}</div>
+                </div>
+            @endif
             @include('partials.nota-sheets', ['pages' => $notaPages, 'logoDataUri' => $logoDataUri])
+            @if (!empty($notaPaginator) && $notaPaginator->hasPages())
+                <div class="no-print sakinah-card px-4 py-3">{{ $notaPaginator->links() }}</div>
+            @endif
         @endif
     @endif
 </div>

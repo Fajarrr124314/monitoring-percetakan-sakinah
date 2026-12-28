@@ -118,6 +118,7 @@ class NotaLayoutBuilder
         ?Carbon $printedAt = null,
         string $orientation = 'landscape',
         ?bool $withSignatures = null,
+        bool $inlineImages = true,
     ): array {
         $order->loadMissing(['customer', 'items']);
         $s = $settings ?? Setting::current();
@@ -355,7 +356,9 @@ class NotaLayoutBuilder
                             if (in_array($sKey, $hiddenElements, true)) {
                                 continue;
                             }
-                            $sUri = $s->signatureDataUri($side);
+                            $sUri = $inlineImages
+                                ? $s->signatureDataUri($side)
+                                : (string) ($s->signaturePublicUrl($side) ?? '');
                             if ($sUri === '') {
                                 continue;
                             }

@@ -59,7 +59,7 @@ class CustomerController extends Controller
             'customer' => $customer,
             'orders' => $orders,
             'settings' => $settings,
-            'logoDataUri' => $settings->logoDataUri(),
+            'logoDataUri' => $settings->logoPublicUrl(),
             'contactPhone' => $contactPhone,
             'sjNumber' => 'SJ-'.str_pad((string) $customer->id, 4, '0', STR_PAD_LEFT).'-'.now('Asia/Jakarta')->format('ymd'),
             'totalItemsCount' => $orders->sum(fn ($o) => $o->items->count()),

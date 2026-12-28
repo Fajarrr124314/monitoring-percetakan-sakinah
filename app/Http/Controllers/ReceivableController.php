@@ -102,7 +102,7 @@ class ReceivableController extends Controller
             $printedAt = now('Asia/Jakarta');
 
             foreach ($notaOrders as $o) {
-                foreach ($this->notaBuilder->build($o, $settings, $printedAt) as $page) {
+                foreach ($this->notaBuilder->build($o, $settings, $printedAt, 'landscape', null, false) as $page) {
                     $notaPages[] = $page;
                 }
             }
@@ -117,7 +117,7 @@ class ReceivableController extends Controller
             'selectedOrderIds' => $selectedOrderIds,
             'notaPages' => $notaPages,
             'notaOrdersCount' => $notaOrdersCount,
-            'logoDataUri' => $settings->logoDataUri(),
+            'logoDataUri' => $settings->logoPublicUrl(),
             'filters' => [
                 'q' => $q,
                 'customer_id' => $customerId,

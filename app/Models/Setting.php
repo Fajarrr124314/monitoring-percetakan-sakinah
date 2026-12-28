@@ -25,6 +25,23 @@ class Setting extends Model
         'nota_config' => 'array',
     ];
 
+    private ?array $cachedNotaConfig = null;
+
+    /** @var array<string, string> */
+    private array $cachedDataUris = [];
+
+    /** @var array<string, ?string> */
+    private array $cachedPublicUrls = [];
+
+    protected static function booted(): void
+    {
+        static::saved(function (self $setting): void {
+            $setting->cachedNotaConfig = null;
+            $setting->cachedDataUris = [];
+            $setting->cachedPublicUrls = [];
+        });
+    }
+
     public const DEFAULT_NOTA_CONFIG = [
         'font_family' => 'sans',
         'font_scale' => 1.0,
@@ -85,9 +102,13 @@ class Setting extends Model
         return str_starts_with($key, 'custom_');
     }
 
-    /** Ambil konfigurasi tata letak & font nota dengan nilai default aman. */
+    /** Ambil konfigurasi tata letak & font nota dengan nilai default aman (di-cache per instance agar loop banyak nota tidak mengulang sanitasi). */
     public function notaConfig(): array
     {
+        if ($this->cachedNotaConfig !== null) {
+            return $this->cachedNotaConfig;
+        }
+
         $cfg = array_merge(self::DEFAULT_NOTA_CONFIG, is_array($this->nota_config) ? $this->nota_config : []);
 
         $cfg['font_family'] = in_array($cfg['font_family'], ['courier', 'sans', 'serif'], true) ? $cfg['font_family'] : 'sans';
@@ -178,7 +199,7 @@ class Setting extends Model
         $cfg['dotmatrix_paper'] = ($cfg['dotmatrix_paper'] ?? '9.5x5.5') === '9.5x11' ? '9.5x11' : '9.5x5.5';
         $cfg['dotmatrix_quality'] = ($cfg['dotmatrix_quality'] ?? 'nlq') === 'draft' ? 'draft' : 'nlq';
 
-        return $cfg;
+        return $this->cachedNotaConfig = $cfg;
     }
 
     public function notaCssFontFamily(): string
@@ -226,11 +247,15 @@ class Setting extends Model
 
     public function logoPublicUrl(): string
     {
-        if ($this->logo_path && is_file(public_path($this->logo_path))) {
-            return asset($this->logo_path).'?v='.filemtime(public_path($this->logo_path));
+        if (array_key_exists('logo', $this->cachedPublicUrls) && $this->cachedPublicUrls['logo'] !== null) {
+            return $this->cachedPublicUrls['logo'];
         }
 
-        return asset('images/logo-nota-default.png');
+        if ($this->logo_path && is_file(public_path($this->logo_path))) {
+            return $this->cachedPublicUrls['logo'] = asset($this->logo_path).'?v='.filemtime(public_path($this->logo_path));
+        }
+
+        return $this->cachedPublicUrls['logo'] = asset('images/logo-nota-default.png');
     }
 
     public function signaturePath(string $side = 'left'): ?string
@@ -248,25 +273,35 @@ class Setting extends Model
 
     public function signaturePublicUrl(string $side = 'left'): ?string
     {
+        $cacheKey = 'sig_'.$side;
+        if (array_key_exists($cacheKey, $this->cachedPublicUrls)) {
+            return $this->cachedPublicUrls[$cacheKey];
+        }
+
         $rel = $this->signaturePath($side);
 
-        return $rel ? asset($rel).'?v='.filemtime(public_path($rel)) : null;
+        return $this->cachedPublicUrls[$cacheKey] = ($rel ? asset($rel).'?v='.filemtime(public_path($rel)) : null);
     }
 
     private function resolveImageDataUri(?string $relPath, ?string $fallbackRelPath = null): string
     {
+        $cacheKey = ($relPath ?? '').'|'.($fallbackRelPath ?? '');
+        if (isset($this->cachedDataUris[$cacheKey])) {
+            return $this->cachedDataUris[$cacheKey];
+        }
+
         $path = $relPath ? public_path($relPath) : ($fallbackRelPath ? public_path($fallbackRelPath) : '');
 
         if ($path === '' || ! is_file($path)) {
             $path = $fallbackRelPath ? public_path($fallbackRelPath) : '';
         }
         if ($path === '' || ! is_file($path)) {
-            return '';
+            return $this->cachedDataUris[$cacheKey] = '';
         }
 
         $ext = strtolower(pathinfo($path, PATHINFO_EXTENSION));
         $mime = $ext === 'jpg' || $ext === 'jpeg' ? 'image/jpeg' : 'image/png';
 
-        return 'data:'.$mime.';base64,'.base64_encode((string) file_get_contents($path));
+        return $this->cachedDataUris[$cacheKey] = 'data:'.$mime.';base64,'.base64_encode((string) file_get_contents($path));
     }
 }

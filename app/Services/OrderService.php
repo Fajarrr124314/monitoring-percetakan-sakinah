@@ -271,7 +271,7 @@ class OrderService
             }
 
             $fresh = $order->fresh(['customer', 'items']);
-            $this->stocks->syncOrderStock($fresh, $attrs['creator_name']);
+            $this->stocks->syncOrderStock($fresh, $attrs['creator_name'], isNew: true);
             ActivityLog::record(
                 'order',
                 'create',

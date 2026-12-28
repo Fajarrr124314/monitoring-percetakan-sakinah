@@ -1947,4 +1947,78 @@ class PercetakanAppTest extends TestCase
         $this->get('/users')->assertOk()->assertSee('dev');
         $this->get('/activity-logs')->assertOk();
     }
+
+    public function test_bulk_nota_and_surat_jalan_are_paginated_and_pos_store_returns_compact_payload(): void
+    {
+        $cust = Customer::firstOrFail();
+        $prod = Product::where('code', '0200200003')->firstOrFail();
+
+        // Pastikan tersedia > 20 order aktif untuk menguji pagination batch 20 di view=nota dan view=surat_jalan
+        $existingCount = Order::where('status', '!=', 'batal')->count();
+        $need = max(0, 22 - $existingCount);
+        for ($i = 0; $i < $need; $i++) {
+            $o = Order::create([
+                'order_no' => 'BLK2612-'.str_pad((string) ($i + 1), 5, '0', STR_PAD_LEFT),
+                'customer_id' => $cust->id,
+                'title' => "Bulk Order {$i}",
+                'order_date' => now('Asia/Jakarta'),
+                'status' => 'order',
+                'creator_name' => 'Kasir',
+                'subtotal' => 25000,
+                'total' => 25000,
+                'total_hpp' => 13500,
+            ]);
+            $o->items()->create([
+                'product_id' => $prod->id,
+                'position' => 1,
+                'product_code' => $prod->code,
+                'product_name' => $prod->name,
+                'description' => 'Spanduk',
+                'pricing_unit' => 'm2',
+                'unit_label' => 'PCS',
+                'qty' => 1,
+                'width_cm' => 100,
+                'height_cm' => 100,
+                'unit_price' => 25000,
+                'unit_hpp' => 13500,
+                'subtotal' => 25000,
+                'hpp_total' => 13500,
+            ]);
+        }
+
+        $totalActive = Order::where('status', '!=', 'batal')->count();
+        $this->assertGreaterThan(20, $totalActive);
+
+        // view=nota dipaginasi 20 order per halaman agar tidak error 500
+        $resNotaP1 = $this->get('/orders?view=nota')->assertOk();
+        $resNotaP1->assertSee("dari <strong>{$totalActive}</strong> order aktif", false);
+        $this->assertCount(20, $resNotaP1->viewData('notaPaginator'));
+
+        $resNotaP2 = $this->get('/orders?view=nota&page=2')->assertOk();
+        $this->assertCount($totalActive - 20, $resNotaP2->viewData('notaPaginator'));
+
+        // view=surat_jalan juga dipaginasi 20 order per halaman
+        $resSjP1 = $this->get('/orders?view=surat_jalan')->assertOk();
+        $resSjP1->assertSee("dari <strong>{$totalActive}</strong> order aktif", false);
+        $this->assertCount(20, $resSjP1->viewData('sjOrders'));
+
+        // POST /orders JSON hanya mengembalikan produk terkait & new_customer (tanpa daftar semua pelanggan)
+        $storeRes = $this->postJson('/orders', [
+            'customer_id' => 'new',
+            'nc_name' => 'Pelanggan Kilat JSON',
+            'nc_phone' => '081122334455',
+            'items' => [[
+                'product_id' => $prod->id,
+                'description' => 'Banner Kilat',
+                'qty' => 1,
+                'width' => 100,
+                'height' => 100,
+                'dimension_unit' => 'cm',
+            ]],
+        ])->assertCreated();
+
+        $storeRes->assertJsonMissingPath('customers');
+        $storeRes->assertJsonPath('new_customer.name', 'Pelanggan Kilat JSON');
+        $this->assertCount(1, $storeRes->json('products'));
+    }
 }
