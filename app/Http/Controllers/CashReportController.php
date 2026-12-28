@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Order;
 use App\Models\OrderPayment;
+use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
@@ -15,23 +16,42 @@ class CashReportController extends Controller
         $start = (string) $request->query('start', $today);
         $end = (string) $request->query('end', $today);
 
-        $payments = OrderPayment::with(['order.customer'])
+        $startAt = preg_match('/^\d{4}-\d{2}-\d{2}$/', $start)
+            ? Carbon::createFromFormat('Y-m-d', $start, 'Asia/Jakarta')->startOfDay()
+            : now('Asia/Jakarta')->startOfDay();
+        $endAt = preg_match('/^\d{4}-\d{2}-\d{2}$/', $end)
+            ? Carbon::createFromFormat('Y-m-d', $end, 'Asia/Jakarta')->endOfDay()
+            : now('Asia/Jakarta')->endOfDay();
+
+        $paymentBase = OrderPayment::query()
             ->whereHas('order', fn ($q) => $q->where('status', '!=', 'batal'))
-            ->whereDate('paid_at', '>=', $start)
-            ->whereDate('paid_at', '<=', $end)
+            ->where('paid_at', '>=', $startAt)
+            ->where('paid_at', '<=', $endAt);
+
+        $byMethod = (clone $paymentBase)
+            ->selectRaw('method, COUNT(*) as cnt, COALESCE(SUM(amount), 0) as total')
+            ->groupBy('method')
+            ->get()
+            ->keyBy('method');
+
+        $dpTotal = (int) ($byMethod->get('dp')?->total ?? 0);
+        $tunaiTotal = (int) ($byMethod->get('tunai')?->total ?? 0);
+        $nonTunaiTotal = (int) ($byMethod->get('non_tunai')?->total ?? 0);
+        $paymentCount = (int) $byMethod->sum('cnt');
+
+        $orderStats = Order::query()
+            ->where('status', '!=', 'batal')
+            ->where('order_date', '>=', $startAt)
+            ->where('order_date', '<=', $endAt)
+            ->selectRaw('COUNT(*) as cnt, COALESCE(SUM(total), 0) as total_val')
+            ->first();
+
+        $payments = (clone $paymentBase)
+            ->with(['order.customer'])
             ->latest('paid_at')
             ->latest('id')
-            ->get();
-
-        $ordersInPeriod = Order::with('customer')
-            ->where('status', '!=', 'batal')
-            ->whereDate('order_date', '>=', $start)
-            ->whereDate('order_date', '<=', $end)
-            ->get();
-
-        $dpTotal = $payments->where('method', 'dp')->sum('amount');
-        $tunaiTotal = $payments->where('method', 'tunai')->sum('amount');
-        $nonTunaiTotal = $payments->where('method', 'non_tunai')->sum('amount');
+            ->paginate(50)
+            ->withQueryString();
 
         return view('cashbook.index', [
             'payments' => $payments,
@@ -42,9 +62,9 @@ class CashReportController extends Controller
                 'dp' => $dpTotal,
                 'tunai' => $tunaiTotal,
                 'non_tunai' => $nonTunaiTotal,
-                'payment_count' => $payments->count(),
-                'order_count' => $ordersInPeriod->count(),
-                'order_value' => $ordersInPeriod->sum('total'),
+                'payment_count' => $paymentCount,
+                'order_count' => (int) ($orderStats?->cnt ?? 0),
+                'order_value' => (int) ($orderStats?->total_val ?? 0),
             ],
         ]);
     }

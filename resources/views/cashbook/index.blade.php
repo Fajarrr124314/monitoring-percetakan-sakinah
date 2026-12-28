@@ -91,6 +91,11 @@
                 </tbody>
             </table>
         </div>
+        @if (method_exists($payments, 'hasPages') && $payments->hasPages())
+            <div class="border-t border-[#EFE9E0] px-4 py-3">
+                {{ $payments->links() }}
+            </div>
+        @endif
     </div>
 </div>
 @endsection

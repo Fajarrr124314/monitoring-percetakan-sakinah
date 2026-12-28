@@ -11,10 +11,22 @@ use App\Services\XlsxWriter;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 
 class ReportController extends Controller
 {
+    public function __construct(private readonly NotaLayoutBuilder $notaBuilder) {}
+
+    /** @return array{0: Carbon, 1: Carbon} */
+    private function dateRange(string $start, string $end): array
+    {
+        $startAt = Carbon::createFromFormat('Y-m-d', $start, 'Asia/Jakarta')->startOfDay();
+        $endAt = Carbon::createFromFormat('Y-m-d', $end, 'Asia/Jakarta')->endOfDay();
+
+        return [$startAt, $endAt];
+    }
+
     private const BULAN_ID = [
         1 => 'Januari',
         2 => 'Februari',
@@ -97,34 +109,45 @@ class ReportController extends Controller
     private function buildMonthlyArchives(): array
     {
         $nowMonth = now('Asia/Jakarta')->format('Y-m');
-        $allOrders = Order::query()
+        $isSqlite = DB::connection()->getDriverName() === 'sqlite';
+        $orderYmExpr = $isSqlite ? "strftime('%Y-%m', order_date)" : "DATE_FORMAT(order_date, '%Y-%m')";
+        $payYmExpr = $isSqlite ? "strftime('%Y-%m', paid_at)" : "DATE_FORMAT(paid_at, '%Y-%m')";
+
+        $orderRows = Order::query()
             ->toBase()
-            ->select(['order_date', 'total', 'total_hpp', 'down_payment', 'cash_paid', 'noncash_paid'])
             ->where('status', '!=', 'batal')
             ->whereNotNull('order_date')
-            ->orderByDesc('order_date')
+            ->selectRaw("
+                {$orderYmExpr} as ym,
+                COUNT(*) as cnt,
+                COALESCE(SUM(total), 0) as omzet,
+                COALESCE(SUM(total_hpp), 0) as hpp,
+                COALESCE(SUM(down_payment + cash_paid + noncash_paid), 0) as terbayar
+            ")
+            ->groupByRaw($orderYmExpr)
+            ->orderByDesc('ym')
             ->get();
 
         $paymentsByMonth = OrderPayment::query()
             ->toBase()
-            ->select(['paid_at', 'amount'])
             ->whereNotNull('paid_at')
-            ->get()
-            ->groupBy(fn (object $p) => Carbon::parse($p->paid_at, 'Asia/Jakarta')->format('Y-m'));
+            ->selectRaw("{$payYmExpr} as ym, COALESCE(SUM(amount), 0) as cash_in")
+            ->groupByRaw($payYmExpr)
+            ->pluck('cash_in', 'ym');
 
-        $grouped = $allOrders->groupBy(fn (object $o) => Carbon::parse($o->order_date, 'Asia/Jakarta')->format('Y-m'));
         $archives = [];
-
-        foreach ($grouped as $monthKey => $items) {
+        foreach ($orderRows as $row) {
+            $monthKey = (string) $row->ym;
+            if ($monthKey === '') {
+                continue;
+            }
             $sampleDate = Carbon::createFromFormat('Y-m-d', "{$monthKey}-01", 'Asia/Jakarta');
-            $omzet = (int) $items->sum('total');
-            $hpp = (int) $items->sum('total_hpp');
+            $omzet = (int) $row->omzet;
+            $hpp = (int) $row->hpp;
             $profit = $omzet - $hpp;
-            $terbayar = (int) $items->sum(
-                fn (object $o) => (int) $o->down_payment + (int) $o->cash_paid + (int) $o->noncash_paid
-            );
+            $terbayar = (int) $row->terbayar;
             $piutang = max(0, $omzet - $terbayar);
-            $cashIn = (int) ($paymentsByMonth->get($monthKey)?->sum('amount') ?? 0);
+            $cashIn = (int) ($paymentsByMonth[$monthKey] ?? 0);
 
             $archives[] = [
                 'month' => $monthKey,
@@ -132,7 +155,7 @@ class ReportController extends Controller
                 'start' => $sampleDate ? $sampleDate->copy()->startOfMonth()->toDateString() : "{$monthKey}-01",
                 'end' => $sampleDate ? $sampleDate->copy()->endOfMonth()->toDateString() : "{$monthKey}-28",
                 'is_current' => $monthKey === $nowMonth,
-                'count' => $items->count(),
+                'count' => (int) $row->cnt,
                 'omzet' => $omzet,
                 'hpp' => $hpp,
                 'profit' => $profit,
@@ -143,8 +166,6 @@ class ReportController extends Controller
             ];
         }
 
-        usort($archives, fn ($a, $b) => strcmp($b['month'], $a['month']));
-
         return $archives;
     }
 
@@ -153,16 +174,17 @@ class ReportController extends Controller
         $period = $this->resolvePeriod($request);
         $start = $period['start'];
         $end = $period['end'];
+        [$startAt, $endAt] = $this->dateRange($start, $end);
         $q = trim((string) $request->query('q', ''));
         $sort = (string) $request->query('sort', 'date_desc');
 
-        $query = Order::with('customer')
+        $baseQuery = Order::query()
             ->where('status', '!=', 'batal')
-            ->whereDate('order_date', '>=', $start)
-            ->whereDate('order_date', '<=', $end);
+            ->where('order_date', '>=', $startAt)
+            ->where('order_date', '<=', $endAt);
 
         if ($q !== '') {
-            $query->where(function ($sub) use ($q): void {
+            $baseQuery->where(function ($sub) use ($q): void {
                 $sub->where('order_no', 'like', "%{$q}%")
                     ->orWhere('title', 'like', "%{$q}%")
                     ->orWhere('customer_phone', 'like', "%{$q}%")
@@ -170,23 +192,25 @@ class ReportController extends Controller
             });
         }
 
+        $orderedQuery = (clone $baseQuery)->with('customer');
         match ($sort) {
-            'date_asc' => $query->orderBy('order_date')->orderBy('id'),
-            'total_desc' => $query->orderByDesc('total')->orderByDesc('id'),
-            'total_asc' => $query->orderBy('total')->orderBy('id'),
-            'order_no_asc' => $query->orderBy('order_no'),
-            default => $query->orderByDesc('order_date')->orderByDesc('id'),
+            'date_asc' => $orderedQuery->orderBy('order_date')->orderBy('id'),
+            'total_desc' => $orderedQuery->orderByDesc('total')->orderByDesc('id'),
+            'total_asc' => $orderedQuery->orderBy('total')->orderBy('id'),
+            'order_no_asc' => $orderedQuery->orderBy('order_no'),
+            default => $orderedQuery->orderByDesc('order_date')->orderByDesc('id'),
         };
 
-        $orders = $query->get();
-
         if ($request->query('view') === 'nota') {
-            $orders->load(['customer', 'items', 'payments']);
+            $orders = (clone $orderedQuery)
+                ->with(['customer', 'items'])
+                ->paginate(20)
+                ->withQueryString();
             $settings = Setting::current();
-            $builder = new NotaLayoutBuilder($settings);
+            $printedAt = now('Asia/Jakarta');
             $sheets = [];
             foreach ($orders as $order) {
-                foreach ($builder->buildOrderSheets($order) as $sheet) {
+                foreach ($this->notaBuilder->build($order, $settings, $printedAt, 'landscape', null, false) as $sheet) {
                     $sheets[] = $sheet;
                 }
             }
@@ -195,6 +219,7 @@ class ReportController extends Controller
                 'orders' => $orders,
                 'sheets' => $sheets,
                 'settings' => $settings,
+                'logoDataUri' => $settings->logoPublicUrl(),
                 'periodLabel' => $period['label'],
                 'start' => $start,
                 'end' => $end,
@@ -203,18 +228,20 @@ class ReportController extends Controller
             ]);
         }
 
-        $omzet = 0;
-        $hpp = 0;
-        $terbayar = 0;
-        foreach ($orders as $o) {
-            $omzet += (int) $o->total;
-            $hpp += (int) $o->total_hpp;
-            $terbayar += $o->paid;
-        }
+        $statsRow = (clone $baseQuery)
+            ->selectRaw('COUNT(*) as cnt, COALESCE(SUM(total), 0) as omzet, COALESCE(SUM(total_hpp), 0) as hpp, COALESCE(SUM(down_payment + cash_paid + noncash_paid), 0) as terbayar')
+            ->first();
+
+        $omzet = (int) ($statsRow?->omzet ?? 0);
+        $hpp = (int) ($statsRow?->hpp ?? 0);
+        $terbayar = (int) ($statsRow?->terbayar ?? 0);
+        $orderCount = (int) ($statsRow?->cnt ?? 0);
+
+        $orders = $orderedQuery->paginate(50)->withQueryString();
 
         $cashInPeriod = (int) OrderPayment::query()
-            ->whereDate('paid_at', '>=', $start)
-            ->whereDate('paid_at', '<=', $end)
+            ->where('paid_at', '>=', $startAt)
+            ->where('paid_at', '<=', $endAt)
             ->sum('amount');
 
         $archives = $this->buildMonthlyArchives();
@@ -229,7 +256,7 @@ class ReportController extends Controller
             'periodLabel' => $period['label'],
             'archives' => $archives,
             'summary' => [
-                'count' => $orders->count(),
+                'count' => $orderCount,
                 'omzet' => $omzet,
                 'hpp' => $hpp,
                 'profit' => $omzet - $hpp,
@@ -247,20 +274,21 @@ class ReportController extends Controller
         $period = $this->resolvePeriod($request);
         $start = $period['start'];
         $end = $period['end'];
+        [$startAt, $endAt] = $this->dateRange($start, $end);
         $settings = Setting::current();
         $printedAt = now('Asia/Jakarta');
 
         $orders = Order::with(['customer'])
             ->where('status', '!=', 'batal')
-            ->whereDate('order_date', '>=', $start)
-            ->whereDate('order_date', '<=', $end)
+            ->where('order_date', '>=', $startAt)
+            ->where('order_date', '<=', $endAt)
             ->orderBy('order_date')
             ->orderBy('id')
             ->get();
 
         $payments = OrderPayment::with(['order.customer'])
-            ->whereDate('paid_at', '>=', $start)
-            ->whereDate('paid_at', '<=', $end)
+            ->where('paid_at', '>=', $startAt)
+            ->where('paid_at', '<=', $endAt)
             ->orderBy('paid_at')
             ->orderBy('id')
             ->get();

@@ -81,14 +81,19 @@ class DashboardController extends Controller
             ->whereColumn('stock', '<=', 'min_stock')
             ->count();
 
+        $todayStart = $now->copy()->startOfDay();
+        $todayEnd = $now->copy()->endOfDay();
+
         $todayCashIn = (int) OrderPayment::query()
             ->whereHas('order', fn ($q) => $q->where('status', '!=', 'batal'))
-            ->whereDate('paid_at', $now->toDateString())
+            ->where('paid_at', '>=', $todayStart)
+            ->where('paid_at', '<=', $todayEnd)
             ->sum('amount');
 
         $todayOrderCount = Order::query()
             ->where('status', '!=', 'batal')
-            ->whereDate('order_date', $now->toDateString())
+            ->where('order_date', '>=', $todayStart)
+            ->where('order_date', '<=', $todayEnd)
             ->count();
 
         $chartStart = $now->copy()->startOfMonth()->subMonths(5);
@@ -97,8 +102,8 @@ class DashboardController extends Controller
             ->toBase()
             ->select(['order_date', 'total', 'total_hpp'])
             ->where('status', '!=', 'batal')
-            ->whereDate('order_date', '>=', $chartStart->toDateString())
-            ->whereDate('order_date', '<=', $chartEnd->toDateString())
+            ->where('order_date', '>=', $chartStart)
+            ->where('order_date', '<=', $chartEnd)
             ->get()
             ->groupBy(fn (object $o) => substr((string) $o->order_date, 0, 7));
 

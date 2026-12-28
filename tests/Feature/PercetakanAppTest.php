@@ -2002,6 +2002,17 @@ class PercetakanAppTest extends TestCase
         $resSjP1->assertSee("dari <strong>{$totalActive}</strong> order aktif", false);
         $this->assertCount(20, $resSjP1->viewData('sjOrders'));
 
+        // Laporan & Piutang mode cetak nota juga dipaginasi 20 order per halaman
+        $curMonth = now('Asia/Jakarta')->format('Y-m');
+        $repNota = $this->get("/reports?month={$curMonth}&view=nota")->assertOk();
+        $this->assertCount(20, $repNota->viewData('orders'));
+
+        $recNota = $this->get('/receivables?view=nota')->assertOk();
+        $this->assertCount(20, $recNota->viewData('notaPaginator'));
+
+        $this->get('/monitor')->assertOk();
+        $this->get('/cashbook')->assertOk();
+
         // POST /orders JSON hanya mengembalikan produk terkait & new_customer (tanpa daftar semua pelanggan)
         $storeRes = $this->postJson('/orders', [
             'customer_id' => 'new',

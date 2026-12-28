@@ -101,7 +101,18 @@
                 </div>
             </div>
         @else
+            @if (!empty($notaPaginator) && $notaPaginator->hasPages())
+                <div class="no-print sakinah-card px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+                    <span class="text-slate-600 dark:text-[#C7B8B1]">
+                        Menampilkan Nota Piutang <strong>{{ $notaPaginator->firstItem() }}–{{ $notaPaginator->lastItem() }}</strong> dari <strong>{{ $notaPaginator->total() }}</strong> nota (maks. 20 nota per halaman agar cepat &amp; anti-500)
+                    </span>
+                    <div>{{ $notaPaginator->links() }}</div>
+                </div>
+            @endif
             @include('partials.nota-sheets', ['pages' => $notaPages, 'logoDataUri' => $logoDataUri])
+            @if (!empty($notaPaginator) && $notaPaginator->hasPages())
+                <div class="no-print sakinah-card px-4 py-3">{{ $notaPaginator->links() }}</div>
+            @endif
         @endif
     @else
         {{-- Notifikasi Mengambang: Pembayaran Berhasil Dicatat --}}

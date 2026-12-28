@@ -60,7 +60,19 @@ class MonitorController extends Controller
             default => $query->orderByRaw('CASE WHEN due_at IS NULL THEN 1 ELSE 0 END, due_at ASC')->orderByDesc('id'),
         };
 
-        $orders = $query->get();
+        $isDefaultStageView = $groupBy === 'stage' && $q === '' && $customerId === '';
+        if ($isDefaultStageView) {
+            $activeOrders = (clone $query)
+                ->where('status', '!=', 'selesai')
+                ->get();
+            $finishedOrders = (clone $query)
+                ->where('status', 'selesai')
+                ->limit(15)
+                ->get();
+            $orders = $activeOrders->concat($finishedOrders);
+        } else {
+            $orders = (clone $query)->limit(250)->get();
+        }
 
         $grouped = [];
         foreach (array_keys($stages) as $key) {

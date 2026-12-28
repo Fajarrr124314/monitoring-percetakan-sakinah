@@ -31,7 +31,7 @@ class ReceivableController extends Controller
             ->values()
             ->all();
 
-        $query = Order::with(['customer', 'items'])
+        $baseUnpaidQuery = Order::query()
             ->where('status', '!=', 'batal')
             ->where('total', '>', 0)
             ->whereRaw('(down_payment + cash_paid + noncash_paid) < total')
@@ -39,11 +39,11 @@ class ReceivableController extends Controller
             ->orderByDesc('order_date');
 
         if ($customerId !== '' && ctype_digit($customerId)) {
-            $query->where('customer_id', (int) $customerId);
+            $baseUnpaidQuery->where('customer_id', (int) $customerId);
         }
 
         if ($q !== '') {
-            $query->where(function ($sub) use ($q) {
+            $baseUnpaidQuery->where(function ($sub) use ($q) {
                 $sub->where('order_no', 'like', "%{$q}%")
                     ->orWhere('title', 'like', "%{$q}%")
                     ->orWhere('customer_phone', 'like', "%{$q}%")
@@ -54,7 +54,7 @@ class ReceivableController extends Controller
             });
         }
 
-        $unpaidOrders = $query->get();
+        $unpaidOrders = (clone $baseUnpaidQuery)->with('customer')->get();
 
         $groups = $unpaidOrders->groupBy(fn (Order $o) => (int) ($o->customer_id ?? 0))
             ->map(function ($items) {
@@ -81,27 +81,32 @@ class ReceivableController extends Controller
             default => $groups->sortByDesc('due')->values(),
         };
 
-        $recentPayments = OrderPayment::with(['order.customer'])
-            ->whereHas('order', fn ($q) => $q->where('status', '!=', 'batal'))
-            ->latest('paid_at')
-            ->latest('id')
-            ->limit(20)
-            ->get();
+        $recentPayments = $viewMode === 'nota'
+            ? collect()
+            : OrderPayment::with(['order.customer'])
+                ->whereHas('order', fn ($q) => $q->where('status', '!=', 'batal'))
+                ->latest('paid_at')
+                ->latest('id')
+                ->limit(20)
+                ->get();
 
         $customers = Customer::orderBy('name')->get(['id', 'name']);
 
         $notaPages = [];
         $notaOrdersCount = 0;
+        $notaPaginator = null;
         $settings = Setting::current();
 
         if ($viewMode === 'nota') {
-            $notaOrders = $selectedOrderIds !== []
-                ? $unpaidOrders->whereIn('id', $selectedOrderIds)->values()
-                : $unpaidOrders;
-            $notaOrdersCount = $notaOrders->count();
+            $notaQuery = (clone $baseUnpaidQuery)->with(['customer', 'items']);
+            if ($selectedOrderIds !== []) {
+                $notaQuery->whereIn('id', $selectedOrderIds);
+            }
+            $notaPaginator = $notaQuery->paginate(20)->withQueryString();
+            $notaOrdersCount = $notaPaginator->total();
             $printedAt = now('Asia/Jakarta');
 
-            foreach ($notaOrders as $o) {
+            foreach ($notaPaginator as $o) {
                 foreach ($this->notaBuilder->build($o, $settings, $printedAt, 'landscape', null, false) as $page) {
                     $notaPages[] = $page;
                 }
@@ -116,6 +121,7 @@ class ReceivableController extends Controller
             'autoprint' => $autoprint,
             'selectedOrderIds' => $selectedOrderIds,
             'notaPages' => $notaPages,
+            'notaPaginator' => $notaPaginator,
             'notaOrdersCount' => $notaOrdersCount,
             'logoDataUri' => $settings->logoPublicUrl(),
             'filters' => [

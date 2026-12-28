@@ -233,6 +233,11 @@
                 </tbody>
             </table>
         </div>
+        @if (method_exists($orders, 'hasPages') && $orders->hasPages())
+            <div class="border-t border-slate-100 px-4 py-3 dark:border-[#322422]">
+                {{ $orders->links() }}
+            </div>
+        @endif
     </div>
 </div>
 @endsection

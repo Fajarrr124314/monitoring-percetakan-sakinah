@@ -44,20 +44,22 @@ class FinanceController extends Controller
     public function index(Request $request): View
     {
         $p = $this->period($request);
+        $startAt = Carbon::createFromFormat('Y-m-d', $p['start'], 'Asia/Jakarta')->startOfDay();
+        $endAt = Carbon::createFromFormat('Y-m-d', $p['end'], 'Asia/Jakarta')->endOfDay();
         $type = (string) $request->query('type', 'semua');
         $category = (string) $request->query('category', '');
 
         // 1. Kas masuk otomatis dari pembayaran order (DP/Tunai/Transfer) — terhubung ke Kasir
         $orderCashIn = (int) OrderPayment::query()
             ->whereHas('order', fn ($q) => $q->where('status', '!=', 'batal'))
-            ->whereDate('paid_at', '>=', $p['start'])
-            ->whereDate('paid_at', '<=', $p['end'])
+            ->where('paid_at', '>=', $startAt)
+            ->where('paid_at', '<=', $endAt)
             ->sum('amount');
 
         // 2. Transaksi kas manual + otomatis (kasbon/gaji)
         $periodTx = CashTransaction::query()
-            ->whereDate('trx_date', '>=', $p['start'])
-            ->whereDate('trx_date', '<=', $p['end']);
+            ->where('trx_date', '>=', $p['start'])
+            ->where('trx_date', '<=', $p['end']);
 
         $otherIn = (int) (clone $periodTx)->where('type', 'in')->sum('amount');
         $totalOut = (int) (clone $periodTx)->where('type', 'out')->sum('amount');
@@ -70,8 +72,8 @@ class FinanceController extends Controller
         // 3. Omzet & HPP order (basis tanggal order) untuk Laba
         $orderStats = Order::query()
             ->where('status', '!=', 'batal')
-            ->whereDate('order_date', '>=', $p['start'])
-            ->whereDate('order_date', '<=', $p['end'])
+            ->where('order_date', '>=', $startAt)
+            ->where('order_date', '<=', $endAt)
             ->selectRaw('COALESCE(SUM(total), 0) as omzet, COALESCE(SUM(total_hpp), 0) as hpp, COUNT(*) as cnt')
             ->first();
         $omzet = (int) ($orderStats?->omzet ?? 0);
@@ -79,8 +81,8 @@ class FinanceController extends Controller
 
         // Beban gaji = gaji kotor (termasuk bagian yang dipotong dari kasbon), agar kasbon tidak dihitung dua kali
         $salaryExpense = (int) Payroll::query()
-            ->whereDate('paid_at', '>=', $p['start'])
-            ->whereDate('paid_at', '<=', $p['end'])
+            ->where('paid_at', '>=', $p['start'])
+            ->where('paid_at', '<=', $p['end'])
             ->sum('gross_amount');
 
         // Beban operasional = pengeluaran selain pembelian bahan (sudah masuk HPP), gaji & kasbon

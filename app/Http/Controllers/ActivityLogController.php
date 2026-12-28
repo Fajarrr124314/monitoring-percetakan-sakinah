@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\ActivityLog;
 use App\Models\User;
+use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
@@ -16,6 +17,11 @@ class ActivityLogController extends Controller
         $actor = trim((string) $request->query('actor', ''));
         $date = trim((string) $request->query('date', ''));
 
+        $dateStart = preg_match('/^\d{4}-\d{2}-\d{2}$/', $date)
+            ? Carbon::createFromFormat('Y-m-d', $date, 'Asia/Jakarta')->startOfDay()
+            : null;
+        $dateEnd = $dateStart ? $dateStart->copy()->endOfDay() : null;
+
         $logs = ActivityLog::with('user:id,name,username,role')
             ->when($q !== '', function ($query) use ($q): void {
                 $query->where(function ($sub) use ($q): void {
@@ -26,7 +32,7 @@ class ActivityLogController extends Controller
             })
             ->when($module !== '', fn ($query) => $query->where('module', $module))
             ->when($actor !== '', fn ($query) => $query->where('actor_name', $actor))
-            ->when($date !== '', fn ($query) => $query->whereDate('created_at', $date))
+            ->when($dateStart && $dateEnd, fn ($query) => $query->where('created_at', '>=', $dateStart)->where('created_at', '<=', $dateEnd))
             ->latest('created_at')
             ->latest('id')
             ->paginate(40)

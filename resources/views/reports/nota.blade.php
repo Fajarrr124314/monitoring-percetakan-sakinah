@@ -9,12 +9,17 @@
     <div>
         <div class="text-sm font-extrabold text-slate-900">Arsip Print Nota: {{ $periodLabel }}</div>
         <div class="text-xs text-slate-500">
-            {{ $orders->count() }} order · {{ count($sheets) }} lembar nota ({{ $start }} s/d {{ $end }}{{ $q !== '' ? ' · Filter: "' . $q . '"' : '' }})
+            @if (method_exists($orders, 'total'))
+                Menampilkan {{ $orders->firstItem() ?? 0 }}–{{ $orders->lastItem() ?? 0 }} dari {{ $orders->total() }} order
+            @else
+                {{ $orders->count() }} order
+            @endif
+            · {{ count($sheets) }} lembar nota halaman ini ({{ $start }} s/d {{ $end }}{{ $q !== '' ? ' · Filter: "' . $q . '"' : '' }})
         </div>
     </div>
     <div class="flex flex-wrap items-center gap-2">
         <button type="button" onclick="window.print()" class="btn-sakinah text-xs">
-            Print Semua Nota ({{ count($sheets) }} Lembar)
+            Print Halaman Ini ({{ count($sheets) }} Lembar)
         </button>
         <a href="{{ route('reports.index', $selectedMonth !== '' ? ['month' => $selectedMonth] : ['start' => $start, 'end' => $end]) }}" class="btn-paper text-xs">
             Kembali ke Laporan
@@ -22,11 +27,23 @@
     </div>
 </div>
 
+@if (method_exists($orders, 'hasPages') && $orders->hasPages())
+    <div class="no-print mx-auto mb-4 max-w-[920px] rounded-xl border border-slate-200 bg-white px-4 py-2.5 shadow-sm">
+        {{ $orders->links() }}
+    </div>
+@endif
+
 @if (count($sheets) > 0)
-    @include('partials.nota-sheets', ['pages' => $sheets, 'settings' => $settings, 'logoDataUri' => $settings->logoDataUri()])
+    @include('partials.nota-sheets', ['pages' => $sheets, 'settings' => $settings, 'logoDataUri' => $logoDataUri ?? $settings->logoPublicUrl()])
 @else
     <div class="mx-auto max-w-[600px] rounded-xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500">
         Tidak ada nota yang ditemukan pada periode / filter ini.
+    </div>
+@endif
+
+@if (method_exists($orders, 'hasPages') && $orders->hasPages())
+    <div class="no-print mx-auto mt-4 max-w-[920px] rounded-xl border border-slate-200 bg-white px-4 py-2.5 shadow-sm">
+        {{ $orders->links() }}
     </div>
 @endif
 @endsection
